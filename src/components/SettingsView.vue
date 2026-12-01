@@ -47,6 +47,15 @@ const supported = permission.value !== 'unsupported'
     </section>
 
     <section class="card stack">
+      <h2>Настінний екран</h2>
+      <p class="muted">
+        Для старого телефона чи планшета на стіні: крупно — чи є світло, заряд і до скількох вистачить. Екран не гасне, а поки
+        сторінка відкрита, працюють і сценарії.
+      </p>
+      <div><a class="secondary" href="#wall">Відкрити настінний екран</a></div>
+    </section>
+
+    <section class="card stack">
       <h2>Налаштування станції · лише перегляд</h2>
       <StationSettingsList :settings="settings" />
       <p class="note">Змінити їх можна в застосунку BrightEMS — сайт навмисно нічого не записує в станцію.</p>

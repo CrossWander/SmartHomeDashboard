@@ -6,6 +6,7 @@ import EnergyView from './components/EnergyView.vue'
 import HomeBar from './components/HomeBar.vue'
 import HomeView from './components/HomeView.vue'
 import ScenariosView from './components/ScenariosView.vue'
+import WallView from './components/WallView.vue'
 
 type Mode = 'simple' | 'detail'
 const mode = ref<Mode>(localStorage.getItem('smd-mode') === 'detail' ? 'detail' : 'simple')
@@ -13,7 +14,7 @@ watch(mode, (m) => localStorage.setItem('smd-mode', m))
 
 // Pages, as in the mockups: the home overview with its sections, the scenarios, the station's page.
 type HomePage = 'home' | 'energy' | 'devices' | 'rooms' | 'scenarios'
-type Route = { page: HomePage } | { page: 'device'; tab: Tab }
+type Route = { page: HomePage } | { page: 'device'; tab: Tab } | { page: 'wall' }
 const SECTIONS = ['energy', 'devices', 'rooms', 'scenarios'] as const
 
 // The page lives in the URL hash: a reload or a bookmark opens it again, and the back button
@@ -26,6 +27,7 @@ function parse(hash: string): Route {
     return { page: 'device', tab: mode.value === 'simple' && DETAIL_ONLY.includes(tab) ? 'station' : tab }
   }
   if ((SECTIONS as readonly string[]).includes(h)) return { page: h as (typeof SECTIONS)[number] }
+  if (h === 'wall') return { page: 'wall' }
   return { page: 'home' }
 }
 const hashOf = (r: Route) => (r.page === 'device' ? `#${r.tab}` : r.page === 'home' ? '' : `#${r.page}`)
@@ -63,7 +65,8 @@ const deviceTab = computed({
 
 <template>
   <div class="page" :class="[`on-${route.page}`, { detail: mode === 'detail' }]">
-    <DevicePage v-if="route.page === 'device'" v-model:mode="mode" v-model:tab="deviceTab" />
+    <WallView v-if="route.page === 'wall'" />
+    <DevicePage v-else-if="route.page === 'device'" v-model:mode="mode" v-model:tab="deviceTab" />
     <template v-else>
       <HomeBar v-model:mode="mode" :page="route.page" />
       <HomeView v-if="route.page === 'home'" :mode="mode" />
