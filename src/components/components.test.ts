@@ -6,6 +6,7 @@ import { regsFrom, status } from '../devices/fossibot/fixtures'
 import { rememberReturn } from '../devices/fossibot/runway'
 import ChargeCard from './ChargeCard.vue'
 import DetailPanel from './DetailPanel.vue'
+import DevicesSection from './DevicesSection.vue'
 import FlowCard from './FlowCard.vue'
 import LineChart from './LineChart.vue'
 import RunwayCard from './RunwayCard.vue'
@@ -242,5 +243,18 @@ describe('ScenarioList', () => {
     const count = (html: string) => (html.match(/role="switch"/g) ?? []).length
     expect(count(await render(ScenarioList, { mode: 'simple' }))).toBe(0)
     expect(count(await render(ScenarioList, { mode: 'simple', editable: true }))).toBe(6)
+  })
+})
+
+describe('DevicesSection', () => {
+  test('the line under the heading is there in both modes: switching the mode does not shift the cards', async () => {
+    vi.stubGlobal('location', { search: '', hash: '' }) // the station looks for ?demo
+    // Both texts are always there, one hidden: the line is as tall as the longer one in either mode, at any width.
+    const simple = await render(DevicesSection, { mode: 'simple' })
+    expect(simple).toMatch(/class="off"[^>]*>Показано всі цифри/)
+    expect(simple).not.toMatch(/class="off"[^>]*>Потрібні всі цифри/)
+    const detail = await render(DevicesSection, { mode: 'detail' })
+    expect(detail).toMatch(/class="off"[^>]*>Потрібні всі цифри/)
+    expect(detail).not.toMatch(/class="off"[^>]*>Показано всі цифри/)
   })
 })

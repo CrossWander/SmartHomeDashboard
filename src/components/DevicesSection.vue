@@ -22,7 +22,11 @@ const ICON = {
   <section class="devices" aria-labelledby="dev-h">
     <div>
       <h2 id="dev-h">Пристрої · {{ cards.length }}</h2>
-      <div v-if="mode === 'simple'" class="hint">Потрібні всі цифри? Увімкніть «Детальний» угорі.</div>
+      <!-- Both texts in one cell, the other mode's hidden: the line keeps its height, so switching the mode does not move the cards. -->
+      <div class="hint">
+        <span :class="{ off: mode !== 'simple' }">Потрібні всі цифри? Увімкніть «Детальний» угорі.</span>
+        <span :class="{ off: mode !== 'detail' }">Показано всі цифри. Менше деталей — «Простий» угорі.</span>
+      </div>
     </div>
 
     <div class="group">
@@ -59,7 +63,9 @@ const ICON = {
 <style scoped>
 .devices { display: flex; flex-direction: column; gap: 18px; }
 h2 { font-size: 22px; }
-.hint { margin-top: 4px; font-size: 13px; color: var(--muted); }
+.hint { display: grid; margin-top: 4px; font-size: 13px; color: var(--muted); }
+.hint > span { grid-area: 1 / 1; }
+.hint .off { visibility: hidden; }
 .group { display: flex; flex-direction: column; gap: 10px; }
 h3 { display: flex; align-items: baseline; gap: 8px; font-family: inherit; font-size: 14px; font-weight: 600; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.06em; }
 h3 span { font-weight: 500; color: var(--muted); }
