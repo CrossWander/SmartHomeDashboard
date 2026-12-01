@@ -1,0 +1,83 @@
+<script setup lang="ts">
+// "Енергія": what the station gave and took by day, how long the grid was off, the latest outages.
+// Counted from the minutes the site recorded: while it is closed nothing is recorded, and that is said.
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { dailyEnergy } from '../devices/fossibot/history'
+import { formatDuration } from '../devices/fossibot/runway'
+import { useStation } from '../devices/fossibot/station'
+import OutagesCard, { day } from './OutagesCard.vue'
+
+const { history } = useStation()
+const now = ref(Date.now())
+let tick = 0
+onMounted(() => (tick = window.setInterval(() => (now.value = Date.now()), 60_000)))
+onUnmounted(() => clearInterval(tick))
+
+const days = computed(() => dailyEnergy(history.value, now.value))
+const today = computed(() => days.value[0])
+const num = (v: number) => v.toFixed(2).replace('.', ',')
+const kwh = (v: number) => `${num(v)} kWh`
+const name = (t: number) => {
+  const w = day(t, now.value)
+  return w[0].toUpperCase() + w.slice(1)
+}
+</script>
+
+<template>
+  <section class="card" aria-labelledby="en-h">
+    <h2 id="en-h">Енергія сьогодні</h2>
+    <div class="stats">
+      <div><div class="k">Віддала станція</div><div class="v">{{ kwh(today.outKWh) }}</div><div class="n">приладам, що від неї живляться</div></div>
+      <div><div class="k">Прийняла</div><div class="v">{{ kwh(today.inKWh) }}</div><div class="n">від мережі й сонця</div></div>
+      <div><div class="k">Без світла</div><div class="v">{{ formatDuration(today.offMin) }}</div><div class="n">за даними станції</div></div>
+    </div>
+    <p class="note">
+      Пораховано за {{ formatDuration(today.recordedMin) }} — лише поки сайт був відкритий і станцію підключено.
+    </p>
+  </section>
+
+  <section class="card" aria-labelledby="week-h">
+    <h2 id="week-h">За тиждень</h2>
+    <table>
+      <thead>
+        <tr><th scope="col">День</th><th scope="col">Віддала, kWh</th><th scope="col">Прийняла, kWh</th><th scope="col">Без світла</th></tr>
+      </thead>
+      <tbody>
+        <tr v-for="d in days" :key="d.day">
+          <th scope="row">{{ name(d.day) }}<span>{{ d.recordedMin ? `записано ${formatDuration(d.recordedMin)}` : 'немає даних' }}</span></th>
+          <td>{{ d.recordedMin ? num(d.outKWh) : '—' }}</td>
+          <td>{{ d.recordedMin ? num(d.inKWh) : '—' }}</td>
+          <td>{{ d.recordedMin || d.offMin ? formatDuration(d.offMin) : '—' }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <OutagesCard />
+
+  <p class="sub">Потік енергії всього дому — сонце, мережа, інвертор — з’явиться з Home Assistant.</p>
+</template>
+
+<style scoped>
+h2 { margin-bottom: 14px; }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.k { font-size: 13px; color: var(--muted); }
+.v { font-family: var(--display); font-size: 26px; font-weight: 700; }
+.n { font-size: 12px; color: var(--muted); }
+.note { margin: 14px 0 0; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { padding: 10px 8px; text-align: right; border-top: 1px solid var(--line); }
+td { white-space: nowrap; }
+td:last-child { white-space: normal; }
+thead th { border-top: 0; padding-top: 0; font-size: 12px; font-weight: 600; color: var(--muted); }
+th:first-child { text-align: left; padding-left: 0; }
+td:last-child, th:last-child { padding-right: 0; }
+tbody th { font-weight: 600; }
+tbody th span { display: block; font-size: 12px; font-weight: 400; color: var(--muted); }
+.sub { margin: 0; font-size: 14px; color: var(--muted); }
+@media (max-width: 600px) {
+  .stats { grid-template-columns: 1fr 1fr; }
+  .v { font-size: 22px; }
+  th, td { padding: 10px 4px; font-size: 13px; }
+}
+</style>

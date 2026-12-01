@@ -92,6 +92,33 @@ export function outages(points: Point[], nowMs: number): Outage[] {
   return out.reverse()
 }
 
+export type DayEnergy = { day: number; outKWh: number; inKWh: number; offMin: number; recordedMin: number }
+
+/**
+ * By day, newest first, for the last `days` days: what the station gave and took in the recorded minutes
+ * (while the site is closed nothing is recorded, and nothing is guessed), and how long the grid was off.
+ */
+export function dailyEnergy(points: Point[], nowMs: number, days = 7): DayEnergy[] {
+  const offs = outages(points, nowMs)
+  const kwh = (wattMinutes: number) => Math.round(wattMinutes / 60 / 10) / 100
+  return Array.from({ length: days }, (_, i) => {
+    const d = new Date(nowMs)
+    d.setHours(0, 0, 0, 0)
+    d.setDate(d.getDate() - i) // by the calendar, so a day with a clock change is still one day
+    const day = d.getTime()
+    const end = d.setDate(d.getDate() + 1)
+    const mine = points.filter((p) => p.t >= day && p.t < end)
+    const offMs = offs.reduce((a, o) => a + Math.max(0, Math.min(o.end ?? nowMs, end) - Math.max(o.start, day)), 0)
+    return {
+      day,
+      outKWh: kwh(mine.reduce((a, p) => a + p.outW, 0)),
+      inKWh: kwh(mine.reduce((a, p) => a + p.inW, 0)),
+      offMin: Math.round(offMs / MINUTE),
+      recordedMin: mine.length,
+    }
+  })
+}
+
 /**
  * Minutes between time labels: the shortest round step that keeps about 150 px per time label (56 px per day label).
  * Past two days the labels are days (every 1, 2 or 3), however wide the chart is.

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { MinuteAggregator, downsample, outages, splitGaps, tickLabel, tickStepMin, timeTicks, trimHistory, type Point } from './history'
+import { MinuteAggregator, dailyEnergy, downsample, outages, splitGaps, tickLabel, tickStepMin, timeTicks, trimHistory, type Point } from './history'
 import { status } from './fixtures'
 import { demoHistory } from './demo'
 
@@ -81,6 +81,43 @@ describe('outages', () => {
   test('energy used across a gap counts the charge the battery lost during it', () => {
     const p = [...run(at(9, 0), 3, false, 80), ...run(at(10, 0), 2, false, 70), ...run(at(10, 2), 1, true)]
     expect(outages(p, at(12, 0))[0].usedKWh).toBe(0.21) // 50 Wh recorded + 8 % of 2048 Wh
+  })
+})
+
+describe('dailyEnergy', () => {
+  const day = (d: number) => new Date(2026, 10, d).getTime()
+  // One point a minute from `from` for `n` minutes.
+  const run = (from: number, n: number, p: Partial<Point>): Point[] =>
+    Array.from({ length: n }, (_, i) => ({ t: from + i * 60_000, soc: 50, inW: 0, outW: 0, grid: true, ...p }))
+
+  test('a day of minutes: what the station gave and took, in kWh, and how much of the day was recorded', () => {
+    const points = run(day(29), 1440, { outW: 100, inW: 50 })
+    const [today, yesterday] = dailyEnergy(points, at(12, 30))
+    expect(today).toMatchObject({ day: day(30), outKWh: 0, inKWh: 0, recordedMin: 0 })
+    expect(yesterday).toEqual({ day: day(29), outKWh: 2.4, inKWh: 1.2, offMin: 0, recordedMin: 1440 })
+  })
+
+  test('the minutes the site was closed are not guessed: only the recorded ones count', () => {
+    const points = [...run(day(29), 300, { outW: 200 }), ...run(day(29) + 900 * 60_000, 300, { outW: 200 })]
+    expect(dailyEnergy(points, at(12, 30))[1]).toMatchObject({ outKWh: 2, recordedMin: 600 })
+  })
+
+  test('an outage across midnight counts in both days', () => {
+    const points = [
+      ...run(day(29) + 21 * 3600_000, 60, {}),
+      ...run(day(29) + 22 * 3600_000, 240, { grid: false, outW: 300 }), // 22:00–02:00
+      ...run(day(30) + 2 * 3600_000, 60, {}),
+    ]
+    const [today, yesterday] = dailyEnergy(points, at(12, 30))
+    expect(yesterday.offMin).toBe(120)
+    expect(today.offMin).toBe(120)
+  })
+
+  test('a week, newest first, with empty days kept', () => {
+    const week = dailyEnergy([], at(12, 30))
+    expect(week).toHaveLength(7)
+    expect(week[0].day).toBe(day(30))
+    expect(week[6].day).toBe(day(24))
   })
 })
 

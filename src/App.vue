@@ -2,6 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import DevicePage, { DETAIL_ONLY, DEVICE_TABS, type Tab } from './components/DevicePage.vue'
 import DevicesSection from './components/DevicesSection.vue'
+import EnergyView from './components/EnergyView.vue'
 import HomeBar from './components/HomeBar.vue'
 import HomeView from './components/HomeView.vue'
 import ScenariosView from './components/ScenariosView.vue'
@@ -68,14 +69,11 @@ const deviceTab = computed({
       <HomeView v-if="route.page === 'home'" :mode="mode" />
       <ScenariosView v-else-if="route.page === 'scenarios'" :mode="mode" />
       <DevicesSection v-else-if="route.page === 'devices'" :mode="mode" />
+      <EnergyView v-else-if="route.page === 'energy'" />
       <!-- No mockup content yet without Home Assistant: the section says what will be here. -->
       <section v-else class="card soon" aria-labelledby="soon-h">
-        <h2 id="soon-h">{{ route.page === 'energy' ? 'Енергія' : 'Кімнати' }}</h2>
-        <p v-if="route.page === 'energy'">
-          Тут буде потік енергії дому — сонце, мережа, батарея й споживання — коли підключите Home Assistant з інвертором.
-          Зараз дані є лише від станції: <a href="#station">FOSSiBOT F2400</a>.
-        </p>
-        <p v-else>
+        <h2 id="soon-h">Кімнати</h2>
+        <p>
           Тут пристрої будуть згруповані за кімнатами, коли підключите Home Assistant. Зараз пристрій один —
           <a href="#station">станція FOSSiBOT</a>.
         </p>
