@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { MinuteAggregator, dailyEnergy, downsample, outages, splitGaps, tickLabel, tickStepMin, timeTicks, trimHistory, type Point } from './history'
+import { MinuteAggregator, dailyEnergy, downsample, historyCsv, outages, splitGaps, tickLabel, tickStepMin, timeTicks, trimHistory, type Point } from './history'
 import { status } from './fixtures'
 import { demoHistory } from './demo'
 
@@ -118,6 +118,26 @@ describe('dailyEnergy', () => {
     expect(week).toHaveLength(7)
     expect(week[0].day).toBe(day(30))
     expect(week[6].day).toBe(day(24))
+  })
+})
+
+describe('historyCsv', () => {
+  const HEAD = '﻿Час;Заряд, %;Отримує, W;Віддає, W;Мережа\r\n'
+
+  test('a minute per row, for Excel set to Ukrainian: ";" between columns, decimal comma', () => {
+    const csv = historyCsv([
+      { t: at(8, 5), soc: 41.3, inW: 0, outW: 19, grid: false },
+      { t: at(8, 6), soc: 41, inW: 352, outW: 20, grid: true },
+    ])
+    expect(csv).toBe(`${HEAD}2026-11-30 08:05;41,3;0;19;ні\r\n2026-11-30 08:06;41;352;20;так\r\n`)
+  })
+
+  test('a minute saved before the grid was recorded leaves that cell empty', () => {
+    expect(historyCsv([pt(at(9, 0))])).toBe(`${HEAD}2026-11-30 09:00;50;0;100;\r\n`)
+  })
+
+  test('no minutes: just the header', () => {
+    expect(historyCsv([])).toBe(HEAD)
   })
 })
 

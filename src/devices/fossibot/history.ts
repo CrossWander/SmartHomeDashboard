@@ -119,6 +119,19 @@ export function dailyEnergy(points: Point[], nowMs: number, days = 7): DayEnergy
   })
 }
 
+/** Local "2026-12-01 08:05": Excel reads it as a date and time. */
+export function stamp(t: number): string {
+  const d = new Date(t)
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+/** The minutes as CSV for Excel set to Ukrainian: ";" between columns, decimal comma, BOM so the Cyrillic header opens right. */
+export function historyCsv(points: Point[]): string {
+  const grid = (g?: boolean) => (g === undefined ? '' : g ? 'так' : 'ні')
+  const rows = points.map((p) => [stamp(p.t), String(p.soc).replace('.', ','), p.inW, p.outW, grid(p.grid)].join(';') + '\r\n')
+  return ['﻿Час;Заряд, %;Отримує, W;Віддає, W;Мережа\r\n', ...rows].join('')
+}
+
 /**
  * Minutes between time labels: the shortest round step that keeps about 150 px per time label (56 px per day label).
  * Past two days the labels are days (every 1, 2 or 3), however wide the chart is.

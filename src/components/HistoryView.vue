@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { outages } from '../devices/fossibot/history'
-import { clock } from '../devices/fossibot/runway'
+import { historyCsv, outages, stamp } from '../devices/fossibot/history'
+import { clock, formatDuration } from '../devices/fossibot/runway'
 import { useStation } from '../devices/fossibot/station'
 import LineChart, { type Series } from './LineChart.vue'
 
@@ -45,6 +45,13 @@ const hourly = computed(() => {
   // The hour label is made here once, not on every hover over the charts.
   return [...rows].map(([h, r]) => ({ h, label: clock(new Date(h)), soc: Math.round(r.soc / r.n), outW: Math.round(r.outW / r.n), inW: Math.round(r.inW / r.n) }))
 })
+
+// The whole stored week, a minute per row: to look at in Excel, or to keep before the browser data is cleared.
+function download() {
+  const url = URL.createObjectURL(new Blob([historyCsv(history.value)], { type: 'text/csv;charset=utf-8' }))
+  Object.assign(document.createElement('a'), { href: url, download: `fossibot-${stamp(Date.now()).slice(0, 10)}.csv` }).click()
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
+}
 </script>
 
 <template>
@@ -76,6 +83,14 @@ const hourly = computed(() => {
         </tbody>
       </table>
     </details>
+
+    <section v-if="history.length" class="card export">
+      <div>
+        <h2>Уся записана історія</h2>
+        <p class="note">{{ formatDuration(history.length) }} за останні 7 днів, по хвилинах — файл CSV для Excel.</p>
+      </div>
+      <button type="button" class="ghost" @click="download">Завантажити CSV</button>
+    </section>
   </div>
 </template>
 
@@ -83,6 +98,9 @@ const hourly = computed(() => {
 .head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; }
 .head h2 { font-size: 18px; }
 summary { cursor: pointer; font-weight: 600; }
+.export { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.export h2 { font-size: 18px; }
+.export .note { margin: 4px 0 0; }
 table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
 th, td { text-align: right; padding: 4px 8px; border-bottom: 1px solid var(--line); }
 th:first-child, td:first-child { text-align: left; }
