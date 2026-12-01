@@ -6,7 +6,7 @@ import { useScenarioCtx } from '../devices/fossibot/overview'
 import { known, ruleState, useScenarios, type Rule } from '../devices/fossibot/scenarios'
 
 defineProps<{ mode: 'simple' | 'detail'; editable?: boolean }>()
-const { rules, firedAt } = useScenarios()
+const { rules, firedAt, since } = useScenarios()
 const ctx = useScenarioCtx()
 
 // The words around the row's number; field: which number it has, if any.
@@ -23,7 +23,7 @@ const label = (r: Rule) => {
   const row = ROW[r.id]
   return [row.before, row.field ? cond(r)[row.field] : '', row.after].filter((x) => x !== '' && x !== undefined).join(' ')
 }
-const rows = computed(() => rules.value.map((r) => ({ r, row: ROW[r.id], ok: known(r.when[0]), st: ruleState(r, firedAt.value[r.id] ?? null, ctx.value) })))
+const rows = computed(() => rules.value.map((r) => ({ r, row: ROW[r.id], ok: known(r.when[0]), st: ruleState(r, firedAt.value[r.id] ?? null, since.value[r.id] ?? null, ctx.value) })))
 </script>
 
 <template>

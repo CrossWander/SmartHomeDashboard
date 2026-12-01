@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import DevicePage, { DETAIL_ONLY, DEVICE_TABS, type Tab } from './components/DevicePage.vue'
 import DevicesSection from './components/DevicesSection.vue'
 import HomeBar from './components/HomeBar.vue'
@@ -38,8 +38,20 @@ const syncHash = () => {
 watch(route, syncHash, { immediate: true })
 window.addEventListener('hashchange', () => (route.value = parse(location.hash)))
 watch(mode, () => (route.value = parse(hashOf(route.value))))
-// Another page starts at its top.
-watch(() => route.value.page, () => window.scrollTo(0, 0))
+// Another page starts at its top, and so do the keyboard and the screen reader: on its first heading,
+// not on the page's body, where the next Tab would start from the very beginning.
+watch(
+  () => route.value.page,
+  () => {
+    window.scrollTo(0, 0)
+    void nextTick(() => {
+      const h = document.querySelector<HTMLElement>('.page h1, .page h2')
+      if (!h) return
+      h.tabIndex = -1
+      h.focus({ preventScroll: true })
+    })
+  },
+)
 
 // Device tabs switch in place (no history entry each), as before.
 const deviceTab = computed({

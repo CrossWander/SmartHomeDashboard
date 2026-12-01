@@ -4,7 +4,7 @@ import { decodeSettings } from './protocol'
 import { regsFrom, status } from './fixtures'
 import type { Point } from './history'
 import {
-  BUILTIN, checkCondition, describeCondition, gridSince, messageOf, ruleState, rulesFromPrefs, stepRules, trackGrid,
+  BUILTIN, checkCondition, sinceOf, describeCondition, gridSince, messageOf, ruleState, rulesFromPrefs, stepRules, trackGrid,
   type Condition, type Ctx, type Rule,
 } from './scenarios'
 
@@ -137,13 +137,18 @@ describe('texts', () => {
   })
 
   test('state line: waiting, fired today, switched off', () => {
-    expect(ruleState(rule(), null, ctx())).toEqual({ text: 'Чекає: заряд 64 %, спрацює на 20 %', tone: 'normal' })
+    expect(ruleState(rule(), null, null, ctx())).toEqual({ text: 'Чекає: заряд 64 %, спрацює на 20 %', tone: 'normal' })
     const firedAt = new Date(2026, 10, 30, 12, 5).getTime()
-    expect(ruleState(rule(), firedAt, ctx({ status: status({ soc: 15 }) }))).toEqual({ text: 'Спрацював сьогодні о 12:05', tone: 'warn' })
-    expect(ruleState(rule(), firedAt, ctx()).text).toBe('Чекає: заряд 64 %, спрацює на 20 % · востаннє сьогодні о 12:05')
-    expect(ruleState(rule({ on: false }), null, ctx())).toEqual({ text: 'Вимкнено — не спрацює', tone: 'muted' })
+    // Fired when the conditions came true this time: said in amber.
+    expect(ruleState(rule(), firedAt, firedAt, ctx({ status: status({ soc: 15 }) }))).toEqual({ text: 'Спрацював сьогодні о 12:05', tone: 'warn' })
+    // True again since 12:20 without firing (opened then, or held back): the old firing is not news.
+    expect(ruleState(rule(), firedAt, new Date(2026, 10, 30, 12, 20).getTime(), ctx({ status: status({ soc: 15 }) }))).toEqual({
+      text: 'Зараз заряд 15 % — спрацює наступного разу · востаннє сьогодні о 12:05', tone: 'normal',
+    })
+    expect(ruleState(rule(), firedAt, null, ctx()).text).toBe('Чекає: заряд 64 %, спрацює на 20 % · востаннє сьогодні о 12:05')
+    expect(ruleState(rule({ on: false }), null, null, ctx())).toEqual({ text: 'Вимкнено — не спрацює', tone: 'muted' })
     // True already when the site opened: says what holds now, and that it fires on the next change.
-    expect(ruleState(rule({ when: [{ kind: 'gridOff', min: 0 }] }), null, ctx())).toEqual({
+    expect(ruleState(rule({ when: [{ kind: 'gridOff', min: 0 }] }), null, now, ctx())).toEqual({
       text: 'Зараз світла немає вже 2 год 14 хв — спрацює наступного разу', tone: 'normal',
     })
   })
@@ -152,6 +157,14 @@ describe('texts', () => {
     expect(messageOf({ kind: 'socBelow', pct: 25 })).toBe('Заряд станції нижче 25 %')
     expect(messageOf({ kind: 'gridOff', min: 0 })).toBe('Зникло світло — станція працює від батареї')
     expect(messageOf({ kind: 'linkLost', min: 15 })).toBe('Немає зв’язку зі станцією 15 хв')
+  })
+})
+
+describe('sinceOf', () => {
+  test('when each rule came true: kept while it holds, dropped when it stops', () => {
+    expect(sinceOf({}, { a: true, b: false }, now)).toEqual({ a: now })
+    expect(sinceOf({ a: now - 5 * MIN }, { a: true }, now)).toEqual({ a: now - 5 * MIN })
+    expect(sinceOf({ a: now - 5 * MIN }, { a: false }, now)).toEqual({})
   })
 })
 

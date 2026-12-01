@@ -175,15 +175,27 @@ function when(t: number, nowMs: number): string {
   return `${days === 0 ? 'сьогодні' : days === 1 ? 'вчора' : DAY.format(t)} о ${clock(new Date(t))}`
 }
 
-/** The line under a rule's name: waiting for what, or when it fired. */
-export function ruleState(r: Rule, firedAt: number | null, x: Ctx): { text: string; tone: 'muted' | 'normal' | 'warn' } {
+/** When each rule's conditions came true, as the page saw it: kept while they hold, dropped when they stop. */
+export function sinceOf(prev: Record<string, number>, was: Record<string, boolean>, now: number): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const [id, v] of Object.entries(was)) if (v) out[id] = prev[id] ?? now
+  return out
+}
+
+/**
+ * The line under a rule's name: waiting for what, or when it fired.
+ * since: when its conditions came true this time (sinceOf), null when they do not hold or it is not known.
+ */
+export function ruleState(r: Rule, firedAt: number | null, since: number | null, x: Ctx): { text: string; tone: 'muted' | 'normal' | 'warn' } {
   if (!r.on) return { text: 'Вимкнено — не спрацює', tone: 'muted' }
   if (!r.when.length) return { text: 'Немає умов — не спрацює', tone: 'muted' }
   const checks = r.when.map((c) => checkCondition(c, x))
   const failing = checks.find((c) => !c.ok)
-  if (!failing && firedAt !== null) return { text: `Спрацював ${when(firedAt, x.now)}`, tone: 'warn' }
-  // True already when the site opened: it fires on the next change, not now.
-  if (!failing) return { text: `Зараз ${checks.map((c) => c.why).join(', ')} — спрацює наступного разу`, tone: 'normal' }
+  // Amber only for a firing of this time the conditions hold, not for one from an earlier time.
+  if (!failing && firedAt !== null && since !== null && firedAt >= since) return { text: `Спрацював ${when(firedAt, x.now)}`, tone: 'warn' }
+  // True already when the site opened, or held back: it fires on the next change, not now.
+  if (!failing)
+    return { text: `Зараз ${checks.map((c) => c.why).join(', ')} — спрацює наступного разу${firedAt !== null ? ` · востаннє ${when(firedAt, x.now)}` : ''}`, tone: 'normal' }
   return { text: `Чекає: ${failing.why}${firedAt !== null ? ` · востаннє ${when(firedAt, x.now)}` : ''}`, tone: 'normal' }
 }
 
@@ -243,7 +255,7 @@ const read = (key: string): unknown => {
     return null
   }
 }
-let store: { rules: Ref<Rule[]>; firedAt: Ref<Record<string, number>> } | undefined
+let store: { rules: Ref<Rule[]>; firedAt: Ref<Record<string, number>>; since: Ref<Record<string, number>> } | undefined
 // The six notifications with what is stored for them: the switch, the threshold (as typed, even emptied —
 // it never fires until fixed) and the minutes between repeats. Anything else stored is left out.
 function withSaved(saved: unknown): Rule[] {
@@ -270,7 +282,7 @@ export function useScenarios() {
       watch(rules, (v) => localStorage.setItem(KEY, JSON.stringify(v)), { deep: true, immediate: true }) // immediate: the migration is saved once
       watch(firedAt, (v) => localStorage.setItem(FIRED, JSON.stringify(v)), { deep: true })
     })
-    store = { rules, firedAt }
+    store = { rules, firedAt, since: ref<Record<string, number>>({}) } // since: for this page only, not stored
   }
   return store
 }
@@ -305,7 +317,7 @@ export const runActions = (r: Rule, title: string) => notify(title, messageOf(r.
 
 /** Checks the rules on every station update and every half minute (time-based conditions). */
 export function watchScenarios(st: Station) {
-  const { rules, firedAt } = useScenarios()
+  const { rules, firedAt, since } = useScenarios()
   let was: Record<string, boolean> = {}
   // A rule whose conditions were edited starts afresh: it fires on the next change, not at once. The others keep their state.
   const conds = (rs: Rule[]) => Object.fromEntries(rs.map((r) => [r.id, JSON.stringify(r.when)]))
@@ -323,6 +335,7 @@ export function watchScenarios(st: Station) {
     if (!st.status.value) return
     const r = stepRules(rules.value, was, firedAt.value, ctxOf(st, Date.now()))
     was = r.was
+    since.value = sinceOf(since.value, was, Date.now())
     if (r.fired.length) firedAt.value = r.firedAt
     for (const f of r.fired) void runActions(f.rule, stationName(st.deviceName.value))
   }

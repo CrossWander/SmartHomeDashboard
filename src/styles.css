@@ -51,6 +51,8 @@ button {
 }
 button.ghost { background: transparent; color: var(--text-2); border: 1px solid var(--line); }
 button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
+/* A heading the app moved focus to on a page change: no ring, it is not a control. */
+h1[tabindex='-1']:focus, h2[tabindex='-1']:focus { outline: none; }
 
 a { color: var(--link); }
 
