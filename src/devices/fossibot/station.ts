@@ -6,6 +6,7 @@ import { createDemoTransport, demoHistory } from './demo'
 import { addSample, smoothed, type EtaSample } from './eta'
 import { MinuteAggregator, loadHistory, mergePoints, saveHistory, trimHistory, type Point } from './history'
 import { FrameAssembler, decodeSettings, decodeStatus, type Settings, type Status } from './protocol'
+import { addWear, loadWear, saveWear, type Wear } from './wear'
 
 export type ConnState = 'unsupported' | 'idle' | 'connecting' | 'connected' | 'reconnecting'
 
@@ -41,6 +42,7 @@ export function createStation(
   const lastUpdate = ref<number | null>(null)
   const lastError = ref<string | null>(null)
   const history = shallowRef<Point[]>([])
+  const wear = shallowRef<Wear | null>(null) // battery cycles, kept past the week of history
   // Last steps of connecting and receiving, shown on screen: the only way to see what
   // happens on a phone with no developer console.
   const log = shallowRef<string[]>([])
@@ -55,6 +57,9 @@ export function createStation(
   const loaded = persist
     ? loadHistory().then((saved) => {
         history.value = trimHistory(mergePoints(saved, history.value), Date.now())
+        // The stored count goes on from the minutes it has not seen; on the first visit it starts from the stored week.
+        wear.value = history.value.reduce<Wear | null>(addWear, loadWear())
+        saveWear(wear.value)
       })
     : null
 
@@ -64,6 +69,10 @@ export function createStation(
     if (!p) return
     history.value = trimHistory([...history.value, p], now)
     void loaded?.then(() => saveHistory(history.value))
+    void (loaded ?? Promise.resolve()).then(() => {
+      wear.value = addWear(wear.value, p)
+      if (persist) saveWear(wear.value)
+    })
   }
 
   let asm = new FrameAssembler()
@@ -176,7 +185,7 @@ export function createStation(
     t.disconnect()
   }
 
-  return { state, deviceName, status, settings, lastUpdate, lastError, rejected, crcIgnored, bytesIn, log, history, support, connect, disconnect }
+  return { state, deviceName, status, settings, lastUpdate, lastError, rejected, crcIgnored, bytesIn, log, history, wear, support, connect, disconnect }
 }
 
 export type Station = ReturnType<typeof createStation>
@@ -197,6 +206,7 @@ export function useStation(): Station {
     })!
     if (demo) {
       station.history.value = demoHistory(Date.now())
+      station.wear.value = station.history.value.reduce<Wear | null>(addWear, null)
       station.connect()
     }
   }

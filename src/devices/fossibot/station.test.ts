@@ -253,6 +253,39 @@ describe('createStation', () => {
     expect(storage.saved).toEqual([])
   })
 
+  test('battery cycles count from the stored week, go on with each new minute, and are kept', async () => {
+    const kept = new Map<string, string>()
+    vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) })
+    const at = (h: number, soc: number): Point => ({ t: Date.now() - h * 3600_000, soc, inW: 0, outW: 0 })
+    storage.load = async () => [at(2, 90), at(1, 60)]
+    const t = fakeTransport()
+    const st = createStation(t, { support: ok })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(st.wear.value?.pct).toBe(30)
+    await st.connect()
+    t.emit(statusFrame()) // 41 %
+    await vi.advanceTimersByTimeAsync(61_000)
+    t.emit(statusFrame())
+    await vi.advanceTimersByTimeAsync(0)
+    expect(st.wear.value?.pct).toBe(49)
+    expect(JSON.parse(kept.get('smd-battery-wear')!).pct).toBe(49)
+  })
+
+  test('the demo station counts cycles but does not keep them', async () => {
+    const setItem = vi.fn()
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem })
+    const t = fakeTransport()
+    const st = createStation(t, { support: ok, persist: false })
+    st.wear.value = { since: 0, t: 0, ref: 60, pct: 0 }
+    await st.connect()
+    t.emit(statusFrame())
+    await vi.advanceTimersByTimeAsync(61_000)
+    t.emit(statusFrame())
+    await vi.advanceTimersByTimeAsync(0)
+    expect(st.wear.value?.pct).toBe(19)
+    expect(setItem).not.toHaveBeenCalled()
+  })
+
   test('"show all devices" reaches the transport, and the log keeps transport and station events', async () => {
     const t = fakeTransport()
     let logCb: (l: string) => void = () => {}
