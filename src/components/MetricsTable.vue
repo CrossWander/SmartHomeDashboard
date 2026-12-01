@@ -31,8 +31,9 @@ export function metricGroups(s: Status | null, st: Settings | null): Group[] {
       settings: false,
       rows: [
         { name: 'Заряд', reg: '56', key: true, value: v((x) => `${trim(x.soc)} %`) },
-        { name: 'Залишок часу', reg: '59', key: true, value: v((x) => `${x.minutesLeft} хв`) },
-        { name: 'До повного заряду', reg: '58', key: true, value: v((x) => `${x.minutesToFull} хв`) },
+        // The station's own readings, as received; the pages show them smoothed over 3 minutes (eta.ts).
+        { name: 'Залишок часу', reg: '59', key: true, value: v((x) => `${x.raw[59]} хв`) },
+        { name: 'До повного заряду', reg: '58', key: true, value: v((x) => `${x.raw[58]} хв`) },
         { name: 'Дод. батарея 1', reg: '53', key: true, value: extra(0) },
         { name: 'Дод. батарея 2', reg: '55', value: extra(1) },
       ],

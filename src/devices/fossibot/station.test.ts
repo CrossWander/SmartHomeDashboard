@@ -66,6 +66,20 @@ describe('createStation', () => {
     expect(t.connect).not.toHaveBeenCalled()
   })
 
+  test('the time left is the station’s estimate smoothed: one jumpy reading does not move it', async () => {
+    const t = fakeTransport()
+    const st = createStation(t, { support: ok })
+    await st.connect()
+    const read = (left: number) => t.emit(frame(0x04, regsFrom({ 56: 1000, 39: 19, 59: left })))
+    read(3000)
+    await vi.advanceTimersByTimeAsync(3000)
+    read(3000)
+    await vi.advanceTimersByTimeAsync(3000)
+    read(1620)
+    expect(st.status.value!.minutesLeft).toBe(3000)
+    expect(st.status.value!.raw[59]).toBe(1620) // the station's own reading stays in the raw registers
+  })
+
   test('connect reads status at once, settings on the next tick, then status', async () => {
     const t = fakeTransport()
     t.answering = true

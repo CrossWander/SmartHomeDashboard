@@ -3,6 +3,7 @@ import { bluetoothSupport, createWebBluetoothTransport, type Support, type Trans
 import { rememberStation } from './name'
 import { watchScenarios } from './scenarios'
 import { createDemoTransport, demoHistory } from './demo'
+import { addSample, smoothed, type EtaSample } from './eta'
 import { MinuteAggregator, loadHistory, mergePoints, saveHistory, trimHistory, type Point } from './history'
 import { FrameAssembler, decodeSettings, decodeStatus, type Settings, type Status } from './protocol'
 
@@ -66,6 +67,7 @@ export function createStation(
   }
 
   let asm = new FrameAssembler()
+  let eta: EtaSample[] = []
   const rejected = ref(0)
   const crcIgnored = ref(false)
   const bytesIn = ref(0)
@@ -86,7 +88,12 @@ export function createStation(
     if (asm.rejected > rejected.value) note(`Відкинуто кадр (${asm.rejected})`)
     for (const f of frames) {
       if (f.fn === 0x04) {
-        status.value = decodeStatus(f.regs)
+        const s = decodeStatus(f.regs)
+        const now = Date.now()
+        eta = addSample(eta, s, now)
+        const e = smoothed(eta, now)
+        // Every page reads the smoothed times; the station's own readings stay in s.raw.
+        status.value = { ...s, minutesLeft: e.left, minutesToFull: e.full }
         record(status.value)
       } else settings.value = decodeSettings(f.regs)
       missed = 0
