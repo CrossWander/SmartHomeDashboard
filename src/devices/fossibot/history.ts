@@ -1,0 +1,247 @@
+import { CAPACITY_WH } from './energy'
+import type { Status } from './protocol'
+
+/** One minute of station data; t is the start of the minute (ms). grid: was the grid present (undefined in points saved before it was recorded). */
+export type Point = { t: number; soc: number; inW: number; outW: number; grid?: boolean }
+
+const MINUTE = 60_000
+const DAY = 24 * 60 * MINUTE
+
+export class MinuteAggregator {
+  private minute = -1
+  private n = 0
+  private soc = 0
+  private inW = 0
+  private outW = 0
+  private grid = false
+
+  /** Adds a sample; returns the finished previous minute when a new one starts. */
+  add(s: Status, nowMs: number): Point | null {
+    const minute = Math.floor(nowMs / MINUTE) * MINUTE
+    let done: Point | null = null
+    if (minute !== this.minute) {
+      if (this.n)
+        done = {
+          t: this.minute,
+          soc: Math.round((this.soc / this.n) * 10) / 10,
+          inW: Math.round(this.inW / this.n),
+          outW: Math.round(this.outW / this.n),
+          grid: this.grid,
+        }
+      this.minute = minute
+      this.n = this.soc = this.inW = this.outW = 0
+      this.grid = false
+    }
+    this.n++
+    this.soc += s.soc
+    this.inW += s.inTotal
+    this.outW += s.outTotal
+    this.grid ||= s.gridHz > 0 || s.acIn > 0
+    return done
+  }
+}
+
+/** Stored history covers a week, for the 7-day chart. */
+export const trimHistory = (points: Point[], nowMs: number) => points.filter((p) => p.t >= nowMs - 7 * DAY)
+
+export type Outage = { start: number; end: number | null; minutes: number; usedKWh: number; socFrom: number; socTo: number }
+
+const GAP = 2 * MINUTE
+
+/**
+ * Runs of minutes without the grid, newest first. A run continues across missing data
+ * (site was closed) when the grid was off on both sides and the charge did not rise;
+ * end null = still going on.
+ */
+export function outages(points: Point[], nowMs: number): Outage[] {
+  const out: Outage[] = []
+  let run: Point[] = []
+  const close = () => {
+    if (!run.length) return
+    const last = run.at(-1)!
+    const end = last === points.at(-1) && nowMs - last.t <= 3 * MINUTE ? null : last.t + MINUTE
+    const ms = (end ?? nowMs) - run[0].t
+    // Recorded minutes count their power; a gap counts the charge the battery lost during it.
+    let wh = 0
+    run.forEach((p, i) => {
+      wh += p.outW / 60
+      const prev = run[i - 1]
+      if (prev && p.t - prev.t > GAP) wh += (Math.max(0, prev.soc - p.soc) / 100) * CAPACITY_WH
+    })
+    if (ms >= 2 * MINUTE)
+      out.push({
+        start: run[0].t,
+        end,
+        minutes: Math.round(ms / MINUTE),
+        usedKWh: Math.round(wh / 10) / 100,
+        socFrom: run[0].soc,
+        socTo: last.soc,
+      })
+    run = []
+  }
+  for (const p of points) {
+    if (p.grid !== false) {
+      close()
+      continue
+    }
+    const prev = run.at(-1)
+    if (prev && p.t - prev.t > GAP && p.soc > prev.soc + 1) close() // charged during the gap: the grid was back
+    run.push(p)
+  }
+  close()
+  return out.reverse()
+}
+
+/**
+ * Minutes between time labels: the shortest round step that keeps about 150 px per time label (56 px per day label).
+ * Past two days the labels are days (every 1, 2 or 3), however wide the chart is.
+ */
+export function tickStepMin(spanMs: number, plotW: number): number {
+  const days = spanMs > 2 * DAY
+  // Times about 150 px apart, as in the mockup; the short day labels fit closer.
+  const max = Math.max(days ? 2 : 3, Math.floor(plotW / (days ? 56 : 150)))
+  const steps = days ? [1440, 2880, 4320] : [30, 60, 120, 180, 240, 360, 480, 720, 1440]
+  return steps.find((m) => spanMs <= max * m * MINUTE) ?? steps.at(-1)!
+}
+
+const WEEKDAY = ['нд', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб']
+
+// One formatter for all labels: building one per call costs more than the whole chart.
+const HM = new Intl.DateTimeFormat('uk-UA', { hour: '2-digit', minute: '2-digit' })
+
+/** "14:00", or "пн 30" when the labels are a day or more apart. */
+export function tickLabel(t: number, stepMin: number): string {
+  const d = new Date(t)
+  if (stepMin >= 1440) return `${WEEKDAY[d.getDay()]} ${d.getDate()}`
+  return HM.format(d)
+}
+
+/** Labels on round local times between from and to: every step minutes, or every n-th local midnight. */
+export function timeTicks(from: number, to: number, plotW: number): { t: number; label: string }[] {
+  const step = tickStepMin(to - from, plotW)
+  const d = new Date(from)
+  const out: number[] = []
+  if (step >= 1440) {
+    d.setHours(0, 0, 0, 0)
+    for (let i = 0; d.getTime() <= to; d.setDate(d.getDate() + 1)) // by date, so a DST day is still one day
+      if (d.getTime() >= from && i++ % (step / 1440) === 0) out.push(d.getTime())
+  } else {
+    d.setMinutes(0, 0, 0)
+    for (; d.getTime() <= to; d.setMinutes(d.getMinutes() + 30))
+      if (d.getTime() >= from && (d.getHours() * 60 + d.getMinutes()) % step === 0) out.push(d.getTime())
+  }
+  return out.map((t) => ({ t, label: tickLabel(t, step) }))
+}
+
+/** Averages of each block of `minutes`, at the block start: a week of minutes is too many points to draw. */
+export function downsample(points: Point[], minutes: number): Point[] {
+  const size = minutes * MINUTE
+  const out: Point[] = []
+  let block: Point[] = []
+  const flush = () => {
+    if (!block.length) return
+    const avg = (f: (p: Point) => number) => block.reduce((a, p) => a + f(p), 0) / block.length
+    out.push({ t: Math.floor(block[0].t / size) * size, soc: Math.round(avg((p) => p.soc) * 10) / 10, inW: Math.round(avg((p) => p.inW)), outW: Math.round(avg((p) => p.outW)) })
+    block = []
+  }
+  for (const p of points) {
+    if (block.length && Math.floor(p.t / size) !== Math.floor(block[0].t / size)) flush()
+    block.push(p)
+  }
+  flush()
+  return out
+}
+
+/** One point per minute, in time order; on the same minute `b` wins. */
+export function mergePoints(a: Point[], b: Point[]): Point[] {
+  const byT = new Map<number, Point>()
+  for (const p of [...a, ...b]) byT.set(p.t, p)
+  return [...byT.values()].sort((x, y) => x.t - y.t)
+}
+
+/** Splits where data is missing (site was closed), so the chart does not draw across the gap. */
+export function splitGaps(points: Point[], maxGapMs = 2 * MINUTE): Point[][] {
+  const out: Point[][] = []
+  for (const p of points) {
+    const seg = out.at(-1)
+    if (seg && p.t - seg.at(-1)!.t <= maxGapMs) seg.push(p)
+    else out.push([p])
+  }
+  return out
+}
+
+// Plain IndexedDB, one key per local day ("fossibot-history-2026-11-30", at most 1 440 points):
+// a save every minute rewrites only today, not the whole week.
+const PREFIX = 'fossibot-history-'
+const LEGACY = 'fossibot-history' // everything in one array, as stored before days
+const pad = (n: number) => String(n).padStart(2, '0')
+function dayKey(t: number): string {
+  const d = new Date(t)
+  return `${PREFIX}${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+const req = <T>(r: IDBRequest<T>) =>
+  new Promise<T>((resolve, reject) => {
+    r.onsuccess = () => resolve(r.result)
+    r.onerror = () => reject(r.error)
+  })
+let dbp: Promise<IDBDatabase> | undefined
+
+// The connection is cached, but dropped on any failure or close (iOS closes it after
+// the app sits in the background), so the next load/save opens a fresh one.
+function db(): Promise<IDBDatabase> {
+  return (dbp ??= new Promise((resolve, reject) => {
+    const r = indexedDB.open('smd', 1)
+    r.onupgradeneeded = () => r.result.createObjectStore('kv')
+    r.onsuccess = () => {
+      r.result.onclose = () => (dbp = undefined)
+      resolve(r.result)
+    }
+    r.onerror = () => reject(r.error)
+  }))
+}
+
+/** Every stored day, in time order; drops days past the week and moves the old single store into days. */
+export async function loadHistory(): Promise<Point[]> {
+  if (typeof indexedDB === 'undefined') return []
+  try {
+    const store = (await db()).transaction('kv', 'readwrite').objectStore('kv')
+    const keys = ((await req(store.getAllKeys())) as string[]).filter((k) => k === LEGACY || k.startsWith(PREFIX))
+    const stored = await Promise.all(keys.map((k) => req(store.get(k) as IDBRequest<Point[] | undefined>)))
+    const all = mergePoints([], stored.flatMap((v) => v ?? []))
+    const kept = trimHistory(all, all.at(-1)?.t ?? 0)
+    const days = new Map<string, Point[]>()
+    for (const p of kept) {
+      const k = dayKey(p.t)
+      if (!days.has(k)) days.set(k, [])
+      days.get(k)!.push(p)
+    }
+    if (keys.includes(LEGACY)) {
+      for (const [k, v] of days) store.put(v, k)
+      store.delete(LEGACY)
+    }
+    for (const k of keys) if (k !== LEGACY && !days.has(k)) store.delete(k)
+    return kept
+  } catch {
+    dbp = undefined
+    return []
+  }
+}
+
+/**
+ * Saves the day of the newest point, merged with what is stored for that day in one transaction:
+ * another window or a failed load must not cost stored minutes. Earlier days were saved while they were today.
+ */
+export async function saveHistory(points: Point[]): Promise<void> {
+  const last = points.at(-1)
+  if (typeof indexedDB === 'undefined' || !last) return
+  try {
+    const from = new Date(last.t).setHours(0, 0, 0, 0)
+    const today = points.filter((p) => p.t >= from)
+    const key = dayKey(last.t)
+    const store = (await db()).transaction('kv', 'readwrite').objectStore('kv')
+    const stored = (await req(store.get(key) as IDBRequest<Point[] | undefined>)) ?? []
+    store.put(mergePoints(stored, today), key)
+  } catch {
+    dbp = undefined // storage full, private mode or a closed connection: try afresh next minute
+  }
+}

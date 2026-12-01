@@ -1,0 +1,194 @@
+<script lang="ts">
+// One timer for all charts: they share one hover, so a tap on one chart cancels the other's pending clear.
+let touchTimer = 0
+</script>
+
+<script setup lang="ts">
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { splitGaps, tickLabel, timeTicks, type Point } from '../devices/fossibot/history'
+import { clock, formatDuration } from '../devices/fossibot/runway'
+
+export interface Series {
+  name: string
+  color: string
+  value: (p: Point) => number
+  /** Filled down to zero instead of a line (the mockup's "вхід, W"). */
+  area?: boolean
+  /** Line width; 2 by default. */
+  width?: number
+  /** A dot on the latest value (the mockup's charge line). */
+  dot?: boolean
+}
+
+const props = withDefaults(
+  defineProps<{
+    label: string
+    unit: string
+    points: Point[]
+    series: Series[]
+    yMax: number
+    from: number
+    to: number
+    hover: number | null
+    /** Periods without the grid, drawn as flat grey bands behind the lines. */
+    bands?: { from: number; to: number }[]
+    /** Longer pauses between points break the line; wider for averaged points. */
+    gapMs?: number
+    /** Plot height in px. */
+    height?: number
+    /** Legend under the label; off when the card's header already has one. */
+    legend?: boolean
+  }>(),
+  { height: 180, legend: true },
+)
+const emit = defineEmits<{ 'update:hover': [t: number | null] }>()
+
+const H = computed(() => props.height)
+// The same on every chart, so stacked charts share one time axis.
+const PAD = { l: 40, r: 10, t: 10, b: 24 }
+const wrap = ref<HTMLElement>()
+const width = ref(600)
+let ro: ResizeObserver | undefined
+onMounted(() => {
+  ro = new ResizeObserver(([e]) => (width.value = Math.max(PAD.l + PAD.r + 1, e.contentRect.width)))
+  ro.observe(wrap.value!)
+})
+onUnmounted(() => ro?.disconnect())
+
+const plotW = computed(() => width.value - PAD.l - PAD.r)
+const bottom = computed(() => H.value - PAD.b)
+const x = (t: number) => PAD.l + ((t - props.from) / (props.to - props.from)) * plotW.value
+const y = (v: number) => PAD.t + (1 - Math.min(v, props.yMax) / props.yMax) * (bottom.value - PAD.t)
+
+const segments = computed(() => splitGaps(props.points, props.gapMs))
+const paths = computed(() =>
+  props.series.map((s) =>
+    segments.value
+      .map((seg) => {
+        const pts = seg.map((p) => `${x(p.t).toFixed(1)},${y(s.value(p)).toFixed(1)}`)
+        if (s.area) {
+          const base = bottom.value.toFixed(1)
+          // A lone point is a thin bar, as the line series draws it as a dot.
+          if (seg.length === 1) pts.push(`${(x(seg[0].t) + 1.5).toFixed(1)},${y(s.value(seg[0])).toFixed(1)}`)
+          return `M${pts[0].split(',')[0]},${base}L${pts.join('L')}L${pts.at(-1)!.split(',')[0]},${base}Z`
+        }
+        return `M${pts[0]}L${pts.length > 1 ? pts.slice(1).join('L') : pts[0]}` // lone point = round-cap dot
+      })
+      .join(''),
+  ),
+)
+// Areas first, so the lines stay on top.
+const order = computed(() => props.series.map((s, i) => ({ s, i })).sort((a, b) => Number(!!b.s.area) - Number(!!a.s.area)))
+
+const yTicks = computed(() => [0, props.yMax / 2, props.yMax])
+// Labels on round local times (days for a week), as many as fit the width; formatted once here, not on every hover.
+// A label centred closer than ~16 px to the right edge would be cut off.
+const xTicks = computed(() => timeTicks(props.from, props.to, plotW.value).filter((k) => x(k.t) <= width.value - PAD.r - 16))
+// Over more than a day a bare time does not say which day.
+const tipTime = (t: number) => (props.to - props.from > 24 * 3600_000 ? `${tickLabel(t, 1440)}, ${clock(new Date(t))}` : clock(new Date(t)))
+
+const MIN_BAND = 3 // px: a short outage in a week view still has to show
+const bandRects = computed(() => {
+  const out: { x: number; w: number }[] = []
+  for (const b of [...(props.bands ?? [])].sort((p, q) => p.from - q.from)) {
+    const x1 = x(Math.max(b.from, props.from))
+    const x2 = x(Math.min(b.to, props.to))
+    if (x2 <= x1) continue
+    const prev = out.at(-1)
+    // Outages closer than a pixel are one band: a flapping grid must not draw thousands of rects.
+    if (prev && x1 - (prev.x + prev.w) < 1) prev.w = Math.max(prev.w, x2 - prev.x)
+    else out.push({ x: x1, w: x2 - x1 })
+  }
+  const right = width.value - PAD.r
+  return out.map((b) => (b.w >= MIN_BAND ? b : { x: Math.min(b.x, right - MIN_BAND), w: MIN_BAND }))
+})
+
+const last = computed(() => props.points.at(-1) ?? null)
+const hovered = computed(() => (props.hover === null ? null : props.points.find((p) => p.t === props.hover) ?? null))
+const num = (v: number) => String(v).replace('.', ',')
+// Beside the point when there is room. On a narrow chart neither side has room for its 150 px:
+// then it moves down from the top to the first height where it covers none of the hovered dots.
+const tipStyle = computed(() => {
+  const p = hovered.value
+  if (!p) return {}
+  const px = x(p.t)
+  if (px + 160 <= width.value) return { left: `${px + 10}px` }
+  if (px >= 160) return { left: `${px - 160}px` }
+  const h = 20 + 17 * (props.series.length + 1) // tip height: the time and a line per series
+  const ys = props.series.map((s) => y(s.value(p)))
+  for (let top = 8; top <= bottom.value - h; top += 4) if (ys.every((v) => v < top - 6 || v > top + h + 6)) return { left: '0px', top: `${top}px` }
+  return { left: '0px' }
+})
+
+// A finger lifts right after a tap: the tooltip stays a few seconds instead of vanishing with it.
+function onLeave(e: PointerEvent) {
+  clearTimeout(touchTimer)
+  if (e.pointerType === 'touch') touchTimer = window.setTimeout(() => emit('update:hover', null), 3000)
+  else emit('update:hover', null)
+}
+onUnmounted(() => clearTimeout(touchTimer))
+
+function onMove(e: PointerEvent) {
+  clearTimeout(touchTimer)
+  const rect = (e.currentTarget as SVGElement).getBoundingClientRect()
+  const t = props.from + ((e.clientX - rect.left - PAD.l) / plotW.value) * (props.to - props.from)
+  let best: Point | null = null
+  for (const p of props.points) if (!best || Math.abs(p.t - t) < Math.abs(best.t - t)) best = p
+  emit('update:hover', best && Math.abs(best.t - t) <= 10 * 60_000 ? best.t : null)
+}
+</script>
+
+<template>
+  <figure class="chart">
+    <figcaption>
+      <span class="title">{{ label }}</span>
+      <span v-if="legend && series.length > 1" class="legend">
+        <span v-for="s in series" :key="s.name"><i :style="{ background: s.color }"></i>{{ s.name }}</span>
+      </span>
+    </figcaption>
+    <div ref="wrap" class="plot">
+      <svg :width="width" :height="H" role="img" :aria-label="`${label} за ${formatDuration(Math.round((to - from) / 60_000))}`" @pointerdown="onMove" @pointermove="onMove" @pointerleave="onLeave">
+        <rect v-for="(b, i) in bandRects" :key="i" class="band" :x="b.x" :y="PAD.t" :width="b.w" :height="bottom - PAD.t" fill="#1C2027" />
+        <g class="grid">
+          <line v-for="v in yTicks" :key="v" :class="{ base: v === 0 }" :x1="PAD.l" :x2="width - PAD.r" :y1="y(v)" :y2="y(v)" />
+        </g>
+        <g class="axis">
+          <text v-for="v in yTicks" :key="v" :x="PAD.l - 8" :y="y(v) + 4" text-anchor="end">{{ v }}</text>
+          <text v-for="k in xTicks" :key="k.t" :x="x(k.t)" :y="H - 6" text-anchor="middle">{{ k.label }}</text>
+        </g>
+        <template v-for="o in order" :key="o.s.name">
+          <path v-if="o.s.area" :d="paths[o.i]" :fill="o.s.color" class="area" />
+          <path v-else :d="paths[o.i]" :stroke="o.s.color" :stroke-width="o.s.width ?? 2" class="line" />
+        </template>
+        <template v-if="last">
+          <circle v-for="s in series.filter((s) => s.dot)" :key="s.name" :cx="x(last.t)" :cy="y(s.value(last))" r="4" :fill="s.color" class="dot-last" />
+        </template>
+        <g v-if="hovered">
+          <line class="cross" :x1="x(hovered.t)" :x2="x(hovered.t)" :y1="PAD.t" :y2="bottom" />
+          <circle v-for="s in series" :key="s.name" :cx="x(hovered.t)" :cy="y(s.value(hovered))" r="4" :fill="s.color" class="dot" />
+        </g>
+      </svg>
+      <div v-if="hovered" class="tip" :style="tipStyle">
+        <b>{{ tipTime(hovered.t) }}</b>
+        <div v-for="s in series" :key="s.name"><i :style="{ background: s.color }"></i>{{ s.name }}: {{ num(s.value(hovered)) }} {{ unit }}</div>
+      </div>
+    </div>
+  </figure>
+</template>
+
+<style scoped>
+.chart { margin: 0; }
+figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-bottom: 4px; font-size: 12px; color: var(--muted); }
+.legend { display: flex; gap: 14px; color: var(--text-2); font-size: 13px; }
+i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.plot { position: relative; }
+svg { display: block; touch-action: pan-y; }
+.grid line { stroke: #23272F; stroke-width: 1; }
+.grid line.base { stroke: #2E333C; }
+.axis text { fill: var(--muted); font-size: 11px; }
+.line { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.area { opacity: 0.7; }
+.cross { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+.dot { stroke: var(--surface); stroke-width: 2; }
+.tip { position: absolute; top: 8px; width: 150px; padding: 8px 10px; border-radius: 10px; background: var(--raised); border: 1px solid var(--line); font-size: 13px; pointer-events: none; }
+</style>

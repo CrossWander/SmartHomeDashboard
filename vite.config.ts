@@ -1,0 +1,36 @@
+import { defineConfig } from 'vitest/config'
+import vue from '@vitejs/plugin-vue'
+import { VitePWA } from 'vite-plugin-pwa'
+
+const base = '/SmartHomeDashboard/'
+
+export default defineConfig({
+  base,
+  plugins: [
+    vue(),
+    VitePWA({
+      registerType: 'autoUpdate',
+      // Fonts only for Latin and Cyrillic: the app must look the same offline.
+      workbox: { globPatterns: ['**/*.{js,css,html,ico,png,svg}', '**/*-{latin,cyrillic}-wght-normal-*.woff2'] },
+      includeAssets: ['favicon.ico', 'apple-touch-icon-180x180.png'],
+      manifest: {
+        name: 'SmartHomeDashboard',
+        short_name: 'Дім',
+        description: 'Заряд станції FOSSiBOT і до котрої години його вистачить',
+        lang: 'uk',
+        theme_color: '#0E1013',
+        background_color: '#0E1013',
+        display: 'standalone',
+        start_url: base,
+        scope: base,
+        icons: [
+          { src: 'pwa-64x64.png', sizes: '64x64', type: 'image/png' },
+          { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'maskable-icon-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+      },
+    }),
+  ],
+  test: { environment: 'node' },
+})

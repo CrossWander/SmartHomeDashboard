@@ -1,0 +1,246 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { createSSRApp, h, type Component } from 'vue'
+import { renderToString } from 'vue/server-renderer'
+import { decodeSettings } from '../devices/fossibot/protocol'
+import { regsFrom, status } from '../devices/fossibot/fixtures'
+import { rememberReturn } from '../devices/fossibot/runway'
+import ChargeCard from './ChargeCard.vue'
+import DetailPanel from './DetailPanel.vue'
+import FlowCard from './FlowCard.vue'
+import LineChart from './LineChart.vue'
+import RunwayCard from './RunwayCard.vue'
+import ScenarioList from './ScenarioList.vue'
+
+const render = (c: Component, props: Record<string, unknown>) => renderToString(createSSRApp({ render: () => h(c, props) }))
+const text = (html: string) => html.replace(/<!--.*?-->/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+const settings = decodeSettings(regsFrom({ 13: 5, 66: 100, 67: 1000 })) // 1100 W, limits 10 % and 100 %
+
+// The schedule time lives in localStorage, which Node has not got; tests that need one stub it again.
+beforeEach(() => vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} }))
+afterEach(() => vi.unstubAllGlobals())
+
+describe('FlowCard', () => {
+  test('grid on and battery full: the appliances run from the grid, nothing is charging', async () => {
+    const s = status({ soc: 100, gridHz: 50, acIn: 160, inTotal: 160, outTotal: 150 })
+    const t = text(await render(FlowCard, { status: s, settings }))
+    expect(t).toMatch(/Мережа є — батарея повна, прилади живляться від мережі/)
+    expect(t).not.toMatch(/Заряджання 160 W/)
+  })
+
+  test('charging time is the station’s own estimate when it gives one', async () => {
+    const s = status({ soc: 99, gridHz: 50, acIn: 152, inTotal: 152, outTotal: 150, minutesToFull: 6 })
+    expect(text(await render(FlowCard, { status: s, settings }))).toMatch(/до 100 % приблизно за 6 хв/)
+  })
+
+  test('grid on at a charge limit below 100 %: charged to the limit, not "повна"', async () => {
+    const at80 = decodeSettings(regsFrom({ 13: 5, 66: 100, 67: 800 }))
+    const t = text(await render(FlowCard, { status: status({ soc: 80, gridHz: 50, acIn: 160, inTotal: 160, outTotal: 150 }), settings: at80 }))
+    expect(t).toMatch(/Мережа є — батарея заряджена до межі 80 %/)
+    expect(t).not.toMatch(/повна/)
+  })
+
+  test('charging without an estimate yet does not say "не заряджається" under the input power', async () => {
+    const s = status({ soc: 41, gridHz: 50, acIn: 1100, inTotal: 1100, outTotal: 150 })
+    expect(text(await render(FlowCard, { status: s, settings: null }))).not.toMatch(/не заряджається/)
+  })
+
+  test('no grid: one sentence as in the mockup, no rows of zeros', async () => {
+    const t = text(await render(FlowCard, { status: status({ soc: 41, outTotal: 420 }), settings }))
+    expect(t).toMatch(/Мережі немає, сонячну панель не підключено\. Коли світло з’явиться, станція заряджатиметься до 1100 W/)
+    expect(t).not.toMatch(/Від мережі|Сонце \/ авто/)
+  })
+})
+
+describe('RunwayCard', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  })
+
+  test('time left as in the mockup: "ще 1 год 31 хв, якщо споживання не зміниться"', async () => {
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
+    const s = status({ soc: 41, outTotal: 420, minutesLeft: 91 })
+    expect(text(await render(RunwayCard, { status: s, stale: false, asOf: null }))).toMatch(/ще 1 год 31 хв, якщо споживання не зміниться/)
+  })
+
+  test('with the schedule time it says, in the amber panel, by how much it falls short and the load that would make it', async () => {
+    const now = new Date(2026, 10, 30, 12, 30).getTime()
+    vi.useFakeTimers({ now })
+    vi.stubGlobal('localStorage', { getItem: () => rememberReturn('16:00', now), setItem: () => {} })
+    const s = status({ soc: 41, outTotal: 420, minutesLeft: 170 })
+    const html = await render(RunwayCard, { status: s, stale: false, asOf: null })
+    expect(html).toMatch(/class="(short panel|panel short)"/)
+    expect(text(html)).toMatch(/Світло за графіком ~16:00 — станції не вистачить приблизно 40 хв/)
+    expect(text(html)).toMatch(/навантаження має бути до 340 W \(зараз 420 W\)/)
+  })
+
+  const at1230 = new Date(2026, 10, 30, 12, 30).getTime()
+  const withReturn = (hhmm: string) => {
+    vi.useFakeTimers({ now: at1230 })
+    vi.stubGlobal('localStorage', { getItem: () => (hhmm ? rememberReturn(hhmm, at1230) : null), setItem: () => {} })
+  }
+
+  test('a schedule time earlier than now means tomorrow, and the panel says so', async () => {
+    withReturn('09:00')
+    const html = await render(RunwayCard, { status: status({ soc: 41, outTotal: 420, minutesLeft: 170 }), stale: false, asOf: null })
+    expect(text(html)).toMatch(/Світло за графіком ~завтра 09:00/)
+  })
+
+  test('when even no load would not last, it says that instead of "до 0 W"', async () => {
+    withReturn('09:00')
+    const html = await render(RunwayCard, { status: status({ soc: 15, outTotal: 420, minutesLeft: 15 }), stale: false, asOf: null })
+    expect(text(html)).toMatch(/навіть без навантаження/)
+    expect(text(html)).not.toMatch(/до 0 W/)
+  })
+
+  test('grid on: no "Коли дадуть світло?", and the line says the appliances run from the grid', async () => {
+    withReturn('')
+    const s = status({ soc: 100, gridHz: 50, acIn: 160, inTotal: 160, outTotal: 150 })
+    const t = text(await render(RunwayCard, { status: s, stale: false, asOf: null }))
+    expect(t).not.toMatch(/Коли дадуть світло/)
+    expect(t).toMatch(/Мережа є — прилади живляться від мережі/)
+  })
+
+  test('"післязавтра" is a word of its own above the time, never split', async () => {
+    withReturn('')
+    const html = await render(RunwayCard, { status: status({ soc: 90, outTotal: 50, minutesLeft: 2400 }), stale: false, asOf: null })
+    expect(html).toMatch(/<span class="day"[^>]*>післязавтра<\/span>04:30/)
+  })
+
+  test('charging to a limit below 100 % names the limit', async () => {
+    withReturn('')
+    const s = status({ soc: 60, inTotal: 1100, outTotal: 150, minutesToFull: 15 })
+    expect(text(await render(RunwayCard, { status: s, stale: false, asOf: null, limit: 80 }))).toMatch(/Заряджається — дійде до 80 % о/)
+  })
+})
+
+describe('ChargeCard', () => {
+  test('decimal comma, low charge said in words, no empty rows for absent extra batteries', async () => {
+    const html = await render(ChargeCard, { status: status({ soc: 15.5, extra: [null, null] }), settings })
+    expect(text(html)).toMatch(/15,5 %/)
+    expect(html).toMatch(/aria-label="Заряд 15,5 %, низький"/)
+    expect(html).not.toMatch(/<div><\/div>/)
+  })
+
+  test('the bar turns amber when the charge will not last until the scheduled power return', async () => {
+    const now = new Date(2026, 10, 30, 12, 30).getTime()
+    vi.useFakeTimers({ now })
+    vi.stubGlobal('localStorage', { getItem: () => rememberReturn('16:00', now), setItem: () => {} })
+    const html = await render(ChargeCard, { status: status({ soc: 41, outTotal: 420, minutesLeft: 170 }), settings })
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+    expect(html).toMatch(/class="(fill warn|warn fill)"/)
+  })
+
+  test('without a link the scheduled return is not judged on old numbers, as the runway panel does', async () => {
+    const now = new Date(2026, 10, 30, 12, 30).getTime()
+    vi.useFakeTimers({ now })
+    vi.stubGlobal('localStorage', { getItem: () => rememberReturn('16:00', now), setItem: () => {} })
+    const html = await render(ChargeCard, { status: status({ soc: 41, outTotal: 420, minutesLeft: 170 }), settings, stale: true })
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+    expect(html).not.toMatch(/fill warn|warn fill/)
+  })
+})
+
+describe('LineChart', () => {
+  const H = 3600_000
+  const to = new Date(2026, 10, 30, 12, 0).getTime()
+  const base = { label: 'Заряд, %', unit: '%', series: [{ name: 'Заряд', color: '#338ced', value: (p: { soc: number }) => p.soc }], yMax: 100, hover: null }
+
+  test('outage periods are drawn as flat grey bands behind the lines, as in the mockup', async () => {
+    const points = [{ t: to - 2 * H, soc: 60, inW: 0, outW: 0 }, { t: to - H, soc: 50, inW: 0, outW: 0 }]
+    const bands = [{ from: to - 5 * H, to: to - 4 * H }, { from: to - 2 * H, to }]
+    const html = await render(LineChart, { ...base, points, from: to - 6 * H, to, bands })
+    expect(html.match(/class="band"/g)).toHaveLength(2)
+    expect(html.match(/fill="#1C2027"/g)).toHaveLength(2)
+  })
+
+  test('an area series is filled down to zero, a dot marks the latest value of a dotted series', async () => {
+    const points = [{ t: to - 2 * H, soc: 60, inW: 500, outW: 0 }, { t: to - H, soc: 50, inW: 400, outW: 0 }]
+    const series = [
+      { name: 'вхід', color: '#2C4A75', value: (p: { inW: number }) => p.inW, area: true },
+      { name: 'заряд', color: '#ECEEF1', value: (p: { soc: number }) => p.soc, dot: true },
+    ]
+    const html = await render(LineChart, { ...base, series, yMax: 500, points, from: to - 3 * H, to })
+    expect(html).toMatch(/class="area"/)
+    expect(html.match(/class="dot-last"/g)).toHaveLength(1)
+  })
+
+  test('a week is labelled by weekday and date, not by hours', async () => {
+    const points = [{ t: to - H, soc: 50, inW: 0, outW: 0 }]
+    const t = text(await render(LineChart, { ...base, points, from: to - 6 * 24 * H, to }))
+    expect(t).toMatch(/ср 25/)
+    expect(t).toMatch(/пн 30/)
+    expect(t).not.toMatch(/\d\d:00/)
+  })
+
+  test('a time label too close to the right edge to fit is left out', async () => {
+    const points = [{ t: to - H, soc: 50, inW: 0, outW: 0 }]
+    const t = text(await render(LineChart, { ...base, points, from: to - 6 * H + 60_000, to: to + 60_000 }))
+    expect(t).toMatch(/10:00/)
+    expect(t).not.toMatch(/12:00/)
+  })
+
+  test('a lone point of an area series is drawn as a thin bar, not a zero-width path', async () => {
+    const points = [{ t: to - 2 * H, soc: 50, inW: 900, outW: 0 }]
+    const series = [{ name: 'вхід', color: '#2C4A75', value: (p: { inW: number }) => p.inW, area: true }]
+    const html = await render(LineChart, { ...base, series, yMax: 1000, points, from: to - 6 * H, to })
+    const d = html.match(/<path[^>]*class="area"[^>]*>/)![0].match(/ d="([^"]*)"/)![1]
+    const xs = [...d.matchAll(/[ML]([\d.]+),/g)].map((m) => m[1])
+    expect(new Set(xs).size).toBeGreaterThan(1)
+  })
+})
+
+describe('DetailPanel', () => {
+  test('long run time in hours, charge tile amber only when low', async () => {
+    const html = await render(DetailPanel, { status: status({ soc: 100, outTotal: 30, minutesLeft: 2000 }), settings })
+    expect(text(html)).toMatch(/33 год 20 хв/)
+    expect(html).not.toMatch(/class="warn t-value"/)
+    const low = await render(DetailPanel, { status: status({ soc: 15, outTotal: 300, minutesLeft: 50 }), settings })
+    expect(low).toMatch(/class="warn t-value"/)
+  })
+
+  test('charge tile amber when the charge will not last until the scheduled power return', async () => {
+    const now = new Date(2026, 10, 30, 12, 30).getTime()
+    vi.useFakeTimers({ now })
+    vi.stubGlobal('localStorage', { getItem: () => rememberReturn('16:00', now), setItem: () => {} })
+    const html = await render(DetailPanel, { status: status({ soc: 41, outTotal: 420, minutesLeft: 170 }), settings })
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+    expect(html).toMatch(/class="warn t-value"/)
+  })
+
+  test('without a link the charge tile does not judge the scheduled return on old numbers', async () => {
+    const now = new Date(2026, 10, 30, 12, 30).getTime()
+    vi.useFakeTimers({ now })
+    vi.stubGlobal('localStorage', { getItem: () => rememberReturn('16:00', now), setItem: () => {} })
+    const html = await render(DetailPanel, { status: status({ soc: 41, outTotal: 420, minutesLeft: 170 }), settings, stale: true })
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+    expect(html).not.toMatch(/class="warn t-value"/)
+  })
+
+  test('no "Власне споживання" tile (register 21 is not watts); the grid instead', async () => {
+    const on = text(await render(DetailPanel, { status: status({ soc: 60, gridHz: 50, acIn: 352, inTotal: 352 }), settings }))
+    expect(on).not.toMatch(/Власне споживання/)
+    expect(on).toMatch(/Мережа 50,0 Hz/)
+    expect(text(await render(DetailPanel, { status: status({ soc: 60, gridHz: 0 }), settings }))).toMatch(/Мережа немає/)
+  })
+
+  test('charging to a limit below 100 %: the tile says "до межі", not "до повного заряду"', async () => {
+    const at80 = decodeSettings(regsFrom({ 13: 5, 66: 100, 67: 800 }))
+    const t = text(await render(DetailPanel, { status: status({ soc: 60, gridHz: 50, acIn: 500, inTotal: 500, minutesToFull: 15 }), settings: at80 }))
+    expect(t).toMatch(/До межі заряду 15 хв/)
+    expect(t).not.toMatch(/повного/)
+  })
+})
+
+describe('ScenarioList', () => {
+  test('switches only where the scenarios are set up, not on the overview', async () => {
+    vi.stubGlobal('location', { search: '', hash: '' }) // the station looks for ?demo
+    const count = (html: string) => (html.match(/role="switch"/g) ?? []).length
+    expect(count(await render(ScenarioList, { mode: 'simple' }))).toBe(0)
+    expect(count(await render(ScenarioList, { mode: 'simple', editable: true }))).toBe(6)
+  })
+})

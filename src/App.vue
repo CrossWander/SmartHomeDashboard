@@ -1,0 +1,82 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import DevicePage, { DETAIL_ONLY, DEVICE_TABS, type Tab } from './components/DevicePage.vue'
+import DevicesSection from './components/DevicesSection.vue'
+import HomeBar from './components/HomeBar.vue'
+import HomeView from './components/HomeView.vue'
+import ScenariosView from './components/ScenariosView.vue'
+
+type Mode = 'simple' | 'detail'
+const mode = ref<Mode>(localStorage.getItem('smd-mode') === 'detail' ? 'detail' : 'simple')
+watch(mode, (m) => localStorage.setItem('smd-mode', m))
+
+// Pages, as in the mockups: the home overview with its sections, the scenarios, the station's page.
+type HomePage = 'home' | 'energy' | 'devices' | 'rooms' | 'scenarios'
+type Route = { page: HomePage } | { page: 'device'; tab: Tab }
+const SECTIONS = ['energy', 'devices', 'rooms', 'scenarios'] as const
+
+// The page lives in the URL hash: a reload or a bookmark opens it again, and the back button
+// steps between pages. The old station hashes (#history and the like) still open the station.
+function parse(hash: string): Route {
+  const h = hash.slice(1) // the app's hashes are plain ASCII: nothing to decode (a malformed %-escape would throw)
+  if ((DEVICE_TABS as readonly string[]).includes(h)) {
+    const tab = h as Tab
+    // The simple mode has no detail-only tabs: their place is the station's overview.
+    return { page: 'device', tab: mode.value === 'simple' && DETAIL_ONLY.includes(tab) ? 'station' : tab }
+  }
+  if ((SECTIONS as readonly string[]).includes(h)) return { page: h as (typeof SECTIONS)[number] }
+  return { page: 'home' }
+}
+const hashOf = (r: Route) => (r.page === 'device' ? `#${r.tab}` : r.page === 'home' ? '' : `#${r.page}`)
+
+const route = ref<Route>(parse(location.hash))
+// The URL always names what is on screen, also after a fallback, so a reload opens what is shown.
+const syncHash = () => {
+  const h = hashOf(route.value)
+  if (location.hash !== h) history.replaceState(null, '', h || location.pathname + location.search)
+}
+watch(route, syncHash, { immediate: true })
+window.addEventListener('hashchange', () => (route.value = parse(location.hash)))
+watch(mode, () => (route.value = parse(hashOf(route.value))))
+// Another page starts at its top.
+watch(() => route.value.page, () => window.scrollTo(0, 0))
+
+// Device tabs switch in place (no history entry each), as before.
+const deviceTab = computed({
+  get: () => (route.value.page === 'device' ? route.value.tab : 'station'),
+  set: (tab: Tab) => (route.value = { page: 'device', tab }),
+})
+</script>
+
+<template>
+  <div class="page" :class="[`on-${route.page}`, { detail: mode === 'detail' }]">
+    <DevicePage v-if="route.page === 'device'" v-model:mode="mode" v-model:tab="deviceTab" />
+    <template v-else>
+      <HomeBar v-model:mode="mode" :page="route.page" />
+      <HomeView v-if="route.page === 'home'" :mode="mode" />
+      <ScenariosView v-else-if="route.page === 'scenarios'" :mode="mode" />
+      <DevicesSection v-else-if="route.page === 'devices'" :mode="mode" />
+      <!-- No mockup content yet without Home Assistant: the section says what will be here. -->
+      <section v-else class="card soon" aria-labelledby="soon-h">
+        <h2 id="soon-h">{{ route.page === 'energy' ? 'Енергія' : 'Кімнати' }}</h2>
+        <p v-if="route.page === 'energy'">
+          Тут буде потік енергії дому — сонце, мережа, батарея й споживання — коли підключите Home Assistant з інвертором.
+          Зараз дані є лише від станції: <a href="#station">FOSSiBOT F2400</a>.
+        </p>
+        <p v-else>
+          Тут пристрої будуть згруповані за кімнатами, коли підключите Home Assistant. Зараз пристрій один —
+          <a href="#station">станція FOSSiBOT</a>.
+        </p>
+      </section>
+    </template>
+  </div>
+</template>
+
+<style scoped>
+/* Gaps of the mockups: home sections 24, device 20, detailed device 18. */
+.page { display: flex; flex-direction: column; gap: 24px; }
+.page.on-device { gap: 20px; }
+.page.on-device.detail { gap: 18px; }
+.soon { display: flex; flex-direction: column; gap: 10px; max-width: 760px; }
+.soon p { margin: 0; color: var(--text-2); }
+</style>

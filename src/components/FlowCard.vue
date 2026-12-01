@@ -1,0 +1,58 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { acOutEstimateW, chargeEtaMin } from '../devices/fossibot/energy'
+import type { Settings, Status } from '../devices/fossibot/protocol'
+import { formatDuration } from '../devices/fossibot/runway'
+
+// settings: optional; without them the charging card does not say how long charging takes.
+const props = defineProps<{ status: Status; settings?: Settings | null }>()
+const usbW = computed(() => Math.round([...props.status.usbA, ...props.status.usbC].reduce((a, b) => a + b, 0)))
+const acW = computed(() => acOutEstimateW(props.status))
+const limit = computed(() => props.settings?.chargeLimit ?? 100)
+// Grid on and battery at its limit: the input only feeds the appliances (pass-through).
+const full = computed(() => props.status.gridHz > 0 && props.status.soc >= limit.value)
+// Charging now: the station's own estimate, else what actually goes into the battery
+// (input minus the load it also feeds). Not charging: the AC charge power set on the station.
+const eta = computed(() => {
+  const s = props.status
+  // No-break spaces: "1 год 6 хв" must not leave "хв" alone on the last line.
+  if (s.inTotal && s.minutesToFull > 0) return formatDuration(s.minutesToFull).replace(/ /g, '\u00a0')
+  if (!props.settings) return null
+  const min = chargeEtaMin(s.soc, limit.value, s.inTotal ? s.inTotal - s.outTotal : props.settings.acChargeW)
+  return min === null ? null : formatDuration(min).replace(/ /g, '\u00a0')
+})
+</script>
+
+<template>
+  <section class="card stack" aria-label="Віддає зараз">
+    <div class="label">Віддає зараз</div>
+    <div class="big">{{ status.outTotal }} W</div>
+    <div class="rows">
+      <div class="row" :class="{ off: !status.outputs.ac }"><span>Розетки 230 V</span><b v-if="acW !== null">≈ {{ acW }} W</b><span v-else>{{ status.outputs.ac ? 'увімкнено' : 'вимкнено' }}</span></div>
+      <div class="row" :class="{ off: !status.outputs.usb }"><span>USB</span><b v-if="status.outputs.usb">{{ usbW }} W</b><span v-else>вимкнено</span></div>
+      <div class="row" :class="{ off: !status.outputs.dc }"><span>Вихід 12 V</span><span>{{ status.outputs.dc ? 'увімкнено' : 'вимкнено' }}</span></div>
+    </div>
+  </section>
+
+  <section class="card stack" aria-label="Заряджання">
+    <div class="label">Заряджання</div>
+    <div class="big" :class="{ muted: full || !status.inTotal }">{{ full ? 'не потрібне' : status.inTotal ? `${status.inTotal} W` : 'немає' }}</div>
+    <p v-if="full" class="text">Мережа є — батарея {{ limit < 100 ? `заряджена до межі ${limit} %` : 'повна' }}, прилади живляться від мережі.</p>
+    <p v-else-if="status.inTotal && eta" class="text">до {{ limit }} % приблизно за {{ eta }}</p>
+    <p v-else-if="status.gridHz && status.inTotal <= status.outTotal" class="text">Мережа є, але батарея не заряджається — можливо, заряджання вимкнено.</p>
+    <p v-else-if="!status.inTotal" class="text">
+      Мережі немає{{ status.dcIn ? '' : ', сонячну панель не підключено' }}.<template v-if="eta && settings"> Коли світло з’явиться, станція заряджатиметься до {{ settings.acChargeW }} W
+        і {{ settings.chargeLimit >= 100 ? 'буде повною' : `дійде до ${settings.chargeLimit} %` }} приблизно за {{ eta }}.</template>
+    </p>
+    <p v-if="status.dcIn" class="text">Від сонця чи авто (DC) зараз {{ status.dcIn }} W.</p>
+  </section>
+</template>
+
+<style scoped>
+.stack { gap: 12px; }
+.text { margin: 0; font-size: 14px; color: var(--text-2); line-height: 1.5; }
+.rows { display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.row { display: flex; justify-content: space-between; color: var(--text-2); }
+.row b { color: var(--text); }
+.row.off { color: var(--muted); }
+</style>

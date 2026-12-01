@@ -1,0 +1,258 @@
+import { afterEach, describe, expect, test, vi } from 'vitest'
+import { MinuteAggregator, downsample, outages, splitGaps, tickLabel, tickStepMin, timeTicks, trimHistory, type Point } from './history'
+import { status } from './fixtures'
+import { demoHistory } from './demo'
+
+const at = (h: number, m: number, s = 0) => new Date(2026, 10, 30, h, m, s).getTime()
+const pt = (t: number): Point => ({ t, soc: 50, inW: 0, outW: 100 })
+
+describe('MinuteAggregator', () => {
+  test('emits the average of a minute once the next minute starts', () => {
+    const a = new MinuteAggregator()
+    expect(a.add(status({ soc: 42, outTotal: 400 }), at(12, 0, 5))).toBeNull()
+    expect(a.add(status({ soc: 41, outTotal: 420 }), at(12, 0, 25))).toBeNull()
+    expect(a.add(status({ soc: 40, outTotal: 440 }), at(12, 0, 45))).toBeNull()
+    expect(a.add(status({ soc: 39, outTotal: 460 }), at(12, 1, 5))).toEqual({ t: at(12, 0), soc: 41, inW: 0, outW: 420, grid: false })
+  })
+
+  test('the grid counts as present for a minute when any sample saw grid frequency or AC input', () => {
+    const a = new MinuteAggregator()
+    const done = [
+      a.add(status({}), at(12, 0, 5)),
+      a.add(status({ gridHz: 50 }), at(12, 0, 25)),
+      a.add(status({ acIn: 300 }), at(12, 1, 5)),
+      a.add(status({}), at(12, 1, 25)),
+      a.add(status({}), at(12, 2, 5)),
+      a.add(status({}), at(12, 3, 5)),
+    ].filter((p) => p)
+    expect(done.map((p) => p!.grid)).toEqual([true, true, false])
+  })
+})
+
+describe('outages', () => {
+  /** n one-minute points from `from`, charge falling 1 % a minute, 600 W out. */
+  const run = (from: number, n: number, grid: boolean | undefined, soc = 80): Point[] =>
+    Array.from({ length: n }, (_, i) => ({ t: from + i * 60_000, soc: soc - i, inW: 0, outW: 600, grid }))
+
+  test('a finished outage between grid minutes, with energy used and charge drop', () => {
+    const p = [...run(at(12, 0), 5, true), ...run(at(12, 5), 5, false), ...run(at(12, 10), 2, true)]
+    expect(outages(p, at(13, 0))).toEqual([
+      { start: at(12, 5), end: at(12, 10), minutes: 5, usedKWh: 0.05, socFrom: 80, socTo: 76 },
+    ])
+  })
+
+  test('an outage still going on has no end and lasts until now', () => {
+    const p = [...run(at(12, 0), 3, true), ...run(at(12, 3), 10, false)]
+    expect(outages(p, at(12, 14, 30))).toEqual([
+      { start: at(12, 3), end: null, minutes: 12, usedKWh: 0.1, socFrom: 80, socTo: 71 },
+    ])
+  })
+
+  test('data that stopped mid-outage long ago ends at the last known minute', () => {
+    const p = run(at(12, 0), 10, false)
+    expect(outages(p, at(13, 0))[0]).toMatchObject({ end: at(12, 10), minutes: 10 })
+  })
+
+  test('one outage across a closed-site gap; newest first; short runs and unknown minutes are not outages', () => {
+    const p = [
+      ...run(at(8, 0), 1, false), // a single minute: a blip
+      ...run(at(8, 1), 30, undefined), // saved before the grid was recorded
+      ...run(at(9, 0), 3, false),
+      ...run(at(10, 0), 2, false, 77), // site was closed 9:03–10:00, grid still off, charge kept falling
+      ...run(at(10, 2), 5, true),
+      ...run(at(11, 0), 4, false),
+      ...run(at(11, 4), 1, true),
+    ]
+    const o = outages(p, at(12, 0))
+    expect(o.map((x) => [x.start, x.end, x.minutes, x.usedKWh])).toEqual([
+      [at(11, 0), at(11, 4), 4, 0.04],
+      [at(9, 0), at(10, 2), 62, 0.07], // 50 Wh recorded + 1 % of 2048 Wh over the gap
+    ])
+  })
+
+  test('charge that rose across a gap means the grid came back in between: two outages', () => {
+    const p = [...run(at(8, 0), 30, false, 100), ...run(at(17, 30), 30, false, 95), ...run(at(18, 0), 2, true)]
+    expect(outages(p, at(19, 0)).map((x) => [x.start, x.end])).toEqual([
+      [at(17, 30), at(18, 0)],
+      [at(8, 0), at(8, 30)],
+    ])
+  })
+
+  test('energy used across a gap counts the charge the battery lost during it', () => {
+    const p = [...run(at(9, 0), 3, false, 80), ...run(at(10, 0), 2, false, 70), ...run(at(10, 2), 1, true)]
+    expect(outages(p, at(12, 0))[0].usedKWh).toBe(0.21) // 50 Wh recorded + 8 % of 2048 Wh
+  })
+})
+
+describe('tickStepMin', () => {
+  test('time labels about 150 px apart as in the mockup (every 4 h on a desktop day), at least 3', () => {
+    expect(tickStepMin(24 * 3600_000, 1096)).toBe(240)
+    expect(tickStepMin(6 * 3600_000, 1096)).toBe(60)
+    expect(tickStepMin(6 * 3600_000, 486)).toBe(120)
+    expect(tickStepMin(6 * 3600_000, 168)).toBe(120)
+    expect(tickStepMin(24 * 3600_000, 486)).toBe(480)
+    expect(tickStepMin(24 * 3600_000, 168)).toBe(480)
+    expect(tickStepMin(90 * 60_000, 486)).toBe(30)
+    expect(tickStepMin(7 * 24 * 3600_000, 486)).toBe(1440)
+  })
+
+  test('a week is labelled by day at any width: every day when there is room, every 2nd or 3rd when not', () => {
+    const to = at(12, 0)
+    const from = to - 7 * 24 * 3600_000
+    const days = (w: number) => timeTicks(from, to, w).map((x) => x.label)
+    expect(days(928)).toEqual(['вт 24', 'ср 25', 'чт 26', 'пт 27', 'сб 28', 'нд 29', 'пн 30'])
+    expect(days(300)).toEqual(['вт 24', 'чт 26', 'сб 28', 'пн 30'])
+    expect(days(198)).toEqual(['вт 24', 'пт 27', 'пн 30'])
+    expect(timeTicks(at(6, 0), at(12, 0), 486).map((x) => x.label)).toEqual(['06:00', '08:00', '10:00', '12:00'])
+  })
+
+  test('hour labels, or weekday and date once the step is a day', () => {
+    expect(tickLabel(at(14, 0), 60)).toBe('14:00')
+    expect(tickLabel(at(0, 0), 1440)).toBe('пн 30')
+  })
+})
+
+describe('downsample', () => {
+  test('averages each block of minutes into one point at the block start', () => {
+    const p = Array.from({ length: 20 }, (_, i) => ({ t: at(12, 0) + i * 60_000, soc: 100 - i, inW: i < 10 ? 0 : 100, outW: 300 }))
+    expect(downsample(p, 10)).toEqual([
+      { t: at(12, 0), soc: 95.5, inW: 0, outW: 300 },
+      { t: at(12, 10), soc: 85.5, inW: 100, outW: 300 },
+    ])
+  })
+})
+
+describe('demo day', () => {
+  test('a finished and an ongoing outage; energy used matches the charge drop of a 2048 Wh battery', () => {
+    const now = at(12, 30, 20)
+    const pts = demoHistory(now)
+    expect(trimHistory(pts, now)).toHaveLength(pts.length)
+    expect(pts.every((p) => p.soc >= 0 && p.soc <= 100 && p.inW <= 1100)).toBe(true)
+    expect(pts.filter((p) => p.inW > 0).every((p) => p.grid)).toBe(true)
+
+    const o = outages(pts, now)
+    expect(o.map((x) => x.end === null)).toEqual([true, false])
+    expect(o[0].socTo).toBe(41) // the live charge of the demo station
+    for (const x of o) {
+      const fromSoc = ((x.socFrom - x.socTo) / 100) * 2.048
+      expect(Math.abs(x.usedKWh / fromSoc - 1)).toBeLessThan(0.1)
+    }
+  })
+})
+
+describe('trimHistory', () => {
+  test('keeps 7 days for the week chart, drops older points', () => {
+    const now = at(12, 0)
+    const old = pt(now - 7 * 24 * 3600_000 - 60_000)
+    const fresh = pt(now - 6 * 24 * 3600_000)
+    expect(trimHistory([old, fresh], now)).toEqual([fresh])
+  })
+})
+
+describe('IndexedDB storage', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  /** The storage functions with a fresh module, so no connection is left over from another test. */
+  async function storage() {
+    vi.resetModules()
+    return import('./history')
+  }
+
+  /** Minimal IndexedDB stand-in; with closedFirst the first connection it hands out is already closed. */
+  function fakeIndexedDB(closedFirst = true) {
+    const data = new Map<string, unknown>()
+    const puts: string[] = []
+    const later = <T extends { onsuccess?: () => void }>(r: T, set: () => void) => {
+      queueMicrotask(() => {
+        set()
+        r.onsuccess?.()
+      })
+      return r
+    }
+    type Req = { result?: unknown; onsuccess?: () => void }
+    const db = (closed: boolean) => ({
+      transaction: () => {
+        if (closed) throw new DOMException('The database connection is closing.', 'InvalidStateError')
+        return {
+          objectStore: () => ({
+            get: (k: string) => {
+              const r: Req = {}
+              return later(r, () => (r.result = data.get(k)))
+            },
+            getAllKeys: () => {
+              const r: Req = {}
+              return later(r, () => (r.result = [...data.keys()]))
+            },
+            put: (v: unknown, k: string) => (puts.push(k), data.set(k, v)),
+            delete: (k: string) => data.delete(k),
+          }),
+        }
+      },
+    })
+    const idb = {
+      data,
+      puts,
+      opens: 0,
+      open: () => {
+        const r: Req = {}
+        const conn = db(closedFirst && idb.opens === 0)
+        idb.opens++
+        return later(r, () => (r.result = conn))
+      },
+    }
+    return idb
+  }
+
+  test('a closed database connection is reopened instead of failing for the rest of the session', async () => {
+    const { loadHistory, saveHistory } = await storage()
+    const idb = fakeIndexedDB()
+    vi.stubGlobal('indexedDB', idb)
+    await saveHistory([pt(1)]) // the browser had closed the connection: fails quietly
+    await saveHistory([pt(2)])
+    expect(idb.opens).toBe(2)
+    expect(await loadHistory()).toEqual([pt(2)])
+  })
+
+  test('saving keeps minutes another window (or a failed load) left in storage', async () => {
+    const { loadHistory, saveHistory } = await storage()
+    vi.stubGlobal('indexedDB', fakeIndexedDB(false))
+    await saveHistory([pt(at(10, 0)), pt(at(10, 1))]) // window A
+    await saveHistory([pt(at(10, 1)), pt(at(10, 2))]) // window B, which never saw 10:00
+    expect(await loadHistory()).toEqual([pt(at(10, 0)), pt(at(10, 1)), pt(at(10, 2))])
+  })
+
+  test('a save every minute rewrites only the day of the newest point, not the whole week', async () => {
+    const { saveHistory } = await storage()
+    const idb = fakeIndexedDB(false)
+    vi.stubGlobal('indexedDB', idb)
+    const yesterday = pt(at(0, 0) - 60_000)
+    await saveHistory([yesterday, pt(at(0, 0)), pt(at(0, 1))])
+    expect(idb.puts).toEqual(['fossibot-history-2026-11-30'])
+    expect(idb.data.get('fossibot-history-2026-11-30')).toEqual([pt(at(0, 0)), pt(at(0, 1))])
+  })
+
+  test('loading reads every day back in order, drops days past a week, and splits the old single store into days', async () => {
+    const { loadHistory } = await storage()
+    const idb = fakeIndexedDB(false)
+    vi.stubGlobal('indexedDB', idb)
+    const day = 24 * 3600_000
+    const old = pt(at(12, 0) - 9 * day)
+    const y12 = pt(at(12, 0) - day)
+    const y13 = pt(at(13, 0) - day)
+    const today = pt(at(10, 0))
+    idb.data.set('fossibot-history', [old, y12]) // as stored before days
+    idb.data.set('fossibot-history-2026-11-21', [old])
+    idb.data.set('fossibot-history-2026-11-29', [y13])
+    idb.data.set('fossibot-history-2026-11-30', [today])
+    expect(await loadHistory()).toEqual([y12, y13, today])
+    expect([...idb.data.keys()].sort()).toEqual(['fossibot-history-2026-11-29', 'fossibot-history-2026-11-30'])
+    expect(idb.data.get('fossibot-history-2026-11-29')).toEqual([y12, y13])
+  })
+})
+
+describe('splitGaps', () => {
+  test('a gap longer than 2 minutes (site was closed) starts a new segment', () => {
+    const p = [pt(at(12, 0)), pt(at(12, 1)), pt(at(12, 5))]
+    expect(splitGaps(p)).toEqual([[p[0], p[1]], [p[2]]])
+  })
+})

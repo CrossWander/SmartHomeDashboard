@@ -1,0 +1,90 @@
+<script setup lang="ts">
+// "Пристрої" of mockup 1: device cards by group. One device for now — the station;
+// Home Assistant devices will come in as the same DeviceCard.
+import { computed } from 'vue'
+import { stationCard, useOverviewInput } from '../devices/fossibot/overview'
+
+defineProps<{ mode: 'simple' | 'detail' }>()
+const input = useOverviewInput()
+const cards = computed(() => [stationCard(input.value)])
+
+// Status icons of the mockup, by tone.
+const ICON = {
+  ok: 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M8 12l3 3 5-6',
+  info: 'M13 2L4 14h7l-1 8 9-12h-7z',
+  warn: 'M12 3l10 18H2zM12 10v5M12 18v.5',
+  err: 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M9 9l6 6M15 9l-6 6',
+  idle: 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M8 12h8',
+} as const
+</script>
+
+<template>
+  <section class="devices" aria-labelledby="dev-h">
+    <div>
+      <h2 id="dev-h">Пристрої · {{ cards.length }}</h2>
+      <div v-if="mode === 'simple'" class="hint">Потрібні всі цифри? Увімкніть «Детальний» угорі.</div>
+    </div>
+
+    <div class="group">
+      <h3>Енергія <span>{{ cards.length }}</span></h3>
+      <div class="cards">
+        <article v-for="d in cards" :key="d.name" class="device">
+          <div class="who">
+            <span class="icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="12" rx="3" /><path d="M8 8V5h8v3" /><path d="M12.5 11l-2 4h3l-2 3" /></svg></span>
+            <div class="names">
+              <div class="name">{{ d.name }}</div>
+              <div class="sub">{{ d.sub }}</div>
+            </div>
+          </div>
+          <div class="state" :class="d.tone"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="ICON[d.tone]" /></svg>{{ d.word }}</div>
+          <div>
+            <div class="value">{{ d.value }}</div>
+            <div class="note">{{ d.note }}</div>
+          </div>
+          <div v-if="mode === 'detail' && (d.details.length || d.tech)" class="details">
+            <div v-for="r in d.details" :key="r.k"><span>{{ r.k }}</span><span>{{ r.v }}</span></div>
+            <div v-if="d.tech" class="tech">{{ d.tech }}</div>
+          </div>
+          <div class="foot">
+            <span v-if="d.lock" class="lock"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>Лише перегляд</span>
+            <a :href="d.href">Детальніше<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></a>
+          </div>
+        </article>
+        <div class="device later">Інвертор, батарея дому, розетки й інші пристрої з’являться тут після підключення Home Assistant — такою самою карткою.</div>
+      </div>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.devices { display: flex; flex-direction: column; gap: 18px; }
+h2 { font-size: 22px; }
+.hint { margin-top: 4px; font-size: 13px; color: var(--muted); }
+.group { display: flex; flex-direction: column; gap: 10px; }
+h3 { display: flex; align-items: baseline; gap: 8px; font-family: inherit; font-size: 14px; font-weight: 600; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.06em; }
+h3 span { font-weight: 500; color: var(--muted); }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.device { display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); }
+.who { display: flex; align-items: center; gap: 12px; }
+.icon { display: flex; align-items: center; justify-content: center; flex: none; width: 42px; height: 42px; border-radius: 12px; background: var(--raised); color: var(--text-2); }
+.names { flex: 1; min-width: 0; }
+.name { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sub { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.state { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; }
+.state.ok { color: var(--ok); }
+.state.info { color: var(--info); }
+.state.warn { color: var(--warn); }
+.state.err { color: var(--err); }
+.state.idle { color: var(--muted); }
+.value { font-family: var(--display); font-size: 30px; font-weight: 700; line-height: 1; }
+.note { margin-top: 6px; font-size: 13px; color: var(--muted); }
+.details { display: flex; flex-direction: column; gap: 6px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; }
+.details div { display: flex; justify-content: space-between; gap: 10px; }
+.details span:first-child { color: var(--muted); }
+.details span:last-child { color: var(--text-2); text-align: right; }
+.details .tech { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: #8A919C; margin-top: 2px; }
+.foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; min-height: 44px; padding-top: 8px; border-top: 1px solid var(--line); }
+.lock { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.foot a { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; font-size: 14px; font-weight: 600; color: var(--link); text-decoration: none; }
+.later { justify-content: center; border-style: dashed; border-color: #3A3F49; background: transparent; font-size: 14px; color: var(--muted); line-height: 1.45; }
+</style>

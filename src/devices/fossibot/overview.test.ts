@@ -1,0 +1,102 @@
+import { describe, expect, test } from 'vitest'
+import { decodeSettings, type Status } from './protocol'
+import { regsFrom, status } from './fixtures'
+import { attentionList, homeBanner, stationCard, type Input } from './overview'
+
+const MIN = 60_000
+const now = new Date(2026, 10, 30, 12, 30).getTime()
+const settings = decodeSettings(regsFrom({ 66: 100, 67: 1000 })) // limits 10 % and 100 %
+const onBattery = (f: Partial<Status> = {}) => status({ soc: 41, outTotal: 420, minutesLeft: 91, gridHz: 0, ...f })
+const input = (over: Partial<Input> = {}): Input => ({
+  status: onBattery(), settings, state: 'connected', now, lastUpdate: now, offSince: now - 134 * MIN, returnAt: null, ...over,
+})
+
+describe('edge states', () => {
+  test('charging slower than two days says "понад 2 доби", not a bare time of another day', () => {
+    const slow = status({ soc: 30, gridHz: 50, inTotal: 60, outTotal: 30, minutesToFull: 4 * 1440 + 90 })
+    expect(homeBanner(input({ status: slow, offSince: null })).text).toBe('Буде повною за понад 2 доби.')
+    expect(stationCard(input({ status: slow, offSince: null })).note).toBe('+60 W, повна за понад 2 доби')
+  })
+
+  test('disconnected on purpose, connecting without data, no Bluetooth: the banner says which', () => {
+    expect(homeBanner(input({ state: 'idle' })).title).toBe('Станцію не підключено')
+    expect(homeBanner(input({ state: 'reconnecting', status: null })).title).toBe('Підключення до станції…')
+    expect(homeBanner(input({ state: 'unsupported', status: null })).title).toBe('Цей браузер не підтримує Bluetooth')
+    expect(stationCard(input({ state: 'reconnecting', status: null })).word).toBe('Підключення…')
+  })
+
+  test('the card carries the name the user gave the station, the model until then', () => {
+    expect(stationCard(input()).name).toBe('FOSSiBOT F2400')
+    expect(stationCard(input({ name: 'Вітальня' })).name).toBe('Вітальня')
+  })
+
+  test('grid on: the card does not say "раніше за світло"', () => {
+    const s = onBattery({ gridHz: 50, acIn: 100, inTotal: 100, minutesLeft: 170 })
+    expect(stationCard(input({ status: s, returnAt: new Date(now + 210 * MIN) })).note).not.toMatch(/раніше за світло/)
+  })
+})
+
+describe('homeBanner', () => {
+  test('no power: for how long, how long the charge lasts, when the power is due', () => {
+    expect(homeBanner(input({ returnAt: new Date(now + 98 * MIN) }))).toEqual({
+      tone: 'off',
+      title: 'Світла немає 2 год 14 хв — дім працює від станції',
+      text: 'Заряду вистачить приблизно на 1 год 31 хв — до 14:01. За графіком світло повернеться ~14:08.',
+    })
+    expect(homeBanner(input({ offSince: null })).title).toBe('Світла немає — дім працює від станції')
+  })
+
+  test('power on: charging or charged', () => {
+    const charging = status({ soc: 41, gridHz: 50, inTotal: 1100, outTotal: 150, minutesToFull: 70 })
+    expect(homeBanner(input({ status: charging, offSince: null }))).toEqual({ tone: 'on', title: 'Світло є — станція заряджається', text: 'Буде повною о 13:40.' })
+    const full = status({ soc: 100, gridHz: 50, inTotal: 150, outTotal: 150 })
+    expect(homeBanner(input({ status: full, offSince: null }))).toEqual({ tone: 'on', title: 'Світло є — станція заряджена', text: 'Прилади живляться від мережі.' })
+  })
+
+  test('no data, or the link is down: says so instead of old numbers as if current', () => {
+    expect(homeBanner(input({ status: null, state: 'idle' })).title).toBe('Станцію не підключено')
+    expect(homeBanner(input({ state: 'reconnecting', lastUpdate: now - 5 * MIN }))).toEqual({
+      tone: 'none', title: 'Немає зв’язку зі станцією', text: 'Останні дані о 12:25: заряд 41 %.',
+    })
+  })
+})
+
+describe('attentionList', () => {
+  test('short of the scheduled power return: by how much and what load would make it', () => {
+    const s = onBattery({ outTotal: 300, minutesLeft: 200, soc: 64 })
+    expect(attentionList(input({ status: s, returnAt: new Date(now + 250 * MIN) }))).toEqual([
+      {
+        tone: 'warn',
+        title: 'Станція сяде раніше, ніж дадуть світло',
+        text: 'Вистачить до 15:50, світло ~16:40. Щоб дотягнути, навантаження має бути до 240 W (зараз 300 W).',
+      },
+    ])
+  })
+
+  test('low charge, a lost link, and nothing when all is well', () => {
+    expect(attentionList(input({ status: onBattery({ soc: 15, minutesLeft: 100 }) }))).toEqual([
+      { tone: 'warn', title: 'Станція потребує уваги', text: 'Заряд 15 % — близько до порогу розряду 10 %' },
+    ])
+    expect(attentionList(input({ state: 'reconnecting', lastUpdate: now - 5 * MIN }))).toEqual([
+      { tone: 'err', title: 'Станція не на зв’язку', text: 'Дані 5 хв тому. Сайт перепідключається сам.' },
+    ])
+    expect(attentionList(input({ status: onBattery({ soc: 64, minutesLeft: 300 }) }))).toEqual([])
+  })
+})
+
+describe('stationCard', () => {
+  test('on battery: "Працює", the charge, until when it lasts; read-only, link to the station', () => {
+    expect(stationCard(input({ status: onBattery({ soc: 64, minutesLeft: 300 }) }))).toMatchObject({
+      tone: 'ok', word: 'Працює', value: '64 %', note: 'вистачить до 17:30', lock: true, href: '#station',
+    })
+  })
+
+  test('short of the power return, charging, not connected, link lost', () => {
+    const short = stationCard(input({ status: onBattery({ outTotal: 300, minutesLeft: 200, soc: 64 }), returnAt: new Date(now + 250 * MIN) }))
+    expect(short).toMatchObject({ tone: 'warn', word: 'Потребує уваги', note: 'вистачить до 15:50 — раніше за світло' })
+    const charging = status({ soc: 41, gridHz: 50, inTotal: 1100, outTotal: 150, minutesToFull: 70 })
+    expect(stationCard(input({ status: charging }))).toMatchObject({ tone: 'info', word: 'Заряджається', note: '+1100 W, повна о 13:40' })
+    expect(stationCard(input({ status: null, state: 'idle' }))).toMatchObject({ tone: 'idle', word: 'Не підключено', value: '—', note: 'підключіть станцію' })
+    expect(stationCard(input({ state: 'reconnecting', lastUpdate: now - 5 * MIN }))).toMatchObject({ tone: 'err', word: 'Немає зв’язку', note: 'дані 5 хв тому' })
+  })
+})

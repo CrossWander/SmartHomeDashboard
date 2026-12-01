@@ -1,0 +1,161 @@
+import { describe, expect, test } from 'vitest'
+import { FrameAssembler, crc16modbus, decodeSettings, decodeStatus, readCommand } from './protocol'
+import { frame, regsFrom } from './fixtures'
+
+describe('crc16modbus', () => {
+  test('matches the known status request checksum', () => {
+    expect(crc16modbus(new Uint8Array([0x11, 0x04, 0, 0, 0, 0x50]))).toBe(0xa6f2)
+  })
+  test('matches the known settings request checksum', () => {
+    expect(crc16modbus(new Uint8Array([0x11, 0x03, 0, 0, 0, 0x50]))).toBe(0x6647)
+  })
+})
+
+describe('read commands', () => {
+  test('status request is byte-exact', () => {
+    expect([...readCommand('status')]).toEqual([0x11, 0x04, 0, 0, 0, 0x50, 0xa6, 0xf2])
+  })
+  test('settings request is byte-exact', () => {
+    expect([...readCommand('settings')]).toEqual([0x11, 0x03, 0, 0, 0, 0x50, 0x66, 0x47])
+  })
+  test('both literals carry their own valid CRC', () => {
+    for (const kind of ['status', 'settings'] as const) {
+      const b = readCommand(kind)
+      const crc = crc16modbus(b.subarray(0, 6))
+      expect([b[6], b[7]]).toEqual([crc >> 8, crc & 0xff])
+    }
+  })
+  test('changing a returned command cannot change what is sent next', () => {
+    const first = readCommand('status')
+    first[1] = 0x10
+    expect([...readCommand('status')]).toEqual([0x11, 0x04, 0, 0, 0, 0x50, 0xa6, 0xf2])
+  })
+  test('anything other than the two reads is refused', () => {
+    expect(() => readCommand('write' as never)).toThrow()
+  })
+})
+
+describe('FrameAssembler', () => {
+  const regs = regsFrom({ 56: 410 })
+
+  test('whole frame in one chunk gives one frame', () => {
+    const frames = new FrameAssembler().push(frame(0x04, regs))
+    expect(frames).toHaveLength(1)
+    expect(frames[0].fn).toBe(0x04)
+    expect(frames[0].regs[56]).toBe(410)
+  })
+
+  test('frame split into 20-byte chunks is emitted only after the last chunk', () => {
+    const a = new FrameAssembler()
+    const bytes = frame(0x04, regs)
+    const out = []
+    for (let i = 0; i < bytes.length; i += 20) {
+      const got = a.push(bytes.subarray(i, i + 20))
+      if (i + 20 < bytes.length) expect(got).toEqual([])
+      out.push(...got)
+    }
+    expect(out).toHaveLength(1)
+    expect(out[0].regs[56]).toBe(410)
+  })
+
+  test('garbage before the header is skipped', () => {
+    const bytes = frame(0x03, regs)
+    const frames = new FrameAssembler().push(new Uint8Array([0xff, 0x00, ...bytes]))
+    expect(frames).toHaveLength(1)
+    expect(frames[0].fn).toBe(0x03)
+  })
+
+  test('frame with a corrupted byte is dropped and the next good frame still comes through', () => {
+    const a = new FrameAssembler()
+    const bad = frame(0x04, regs)
+    bad[100] ^= 0x01
+    expect(a.push(bad)).toEqual([])
+    expect(a.rejected).toBe(1)
+    expect(a.push(frame(0x04, regs))).toHaveLength(1)
+  })
+
+  test('CRC sent low byte first is accepted too', () => {
+    expect(new FrameAssembler().push(frame(0x04, regs, true))).toHaveLength(1)
+  })
+
+  test('if CRC never matches (our CRC assumption is wrong), frames are accepted from the third on', () => {
+    const a = new FrameAssembler()
+    const bad = () => {
+      const f = frame(0x04, regs)
+      f[166] ^= 0xff
+      return f
+    }
+    expect(a.push(bad())).toEqual([])
+    expect(a.push(bad())).toEqual([])
+    const third = a.push(bad())
+    expect(third).toHaveLength(1)
+    expect(third[0].regs[56]).toBe(410)
+    expect(a.crcIgnored).toBe(true)
+  })
+
+  test('a whole notification with a different header tail (as the working apps accept) is read from byte 6', () => {
+    const f = frame(0x04, regs)
+    const longer = new Uint8Array(190)
+    longer.set(f)
+    longer.set([0x00, 0xa0, 0x00, 0x5a], 2) // header bytes 2–5 differ, more registers follow
+    const out = new FrameAssembler().push(longer)
+    expect(out).toHaveLength(1)
+    expect(out[0].fn).toBe(0x04)
+    expect(out[0].regs[56]).toBe(410)
+  })
+})
+
+describe('decodeStatus', () => {
+  const s = decodeStatus(
+    regsFrom({
+      3: 0, 4: 120, 6: 120, 18: 2301, 19: 500, 21: 9, 22: 0, 30: 75, 34: 75,
+      39: 420, 41: 0x0a00, 53: 0, 55: 810, 56: 410, 58: 0, 59: 170,
+    }),
+  )
+
+  test('scales values', () => {
+    expect(s.acOutV).toBe(230.1)
+    expect(s.acOutHz).toBe(50)
+    expect(s.usbA[0]).toBe(7.5)
+    expect(s.usbC[0]).toBe(7.5)
+    expect(s.dcIn).toBe(120)
+    expect(s.inTotal).toBe(120)
+    expect(s.outTotal).toBe(420)
+    // Register 21 was read as "own consumption, W"; a live station showed 2221 W while charging at 352 W: meaning unknown.
+    expect(s).not.toHaveProperty('systemW')
+    expect(s.raw[21]).toBe(9)
+    expect(s.soc).toBe(41)
+    expect(s.minutesLeft).toBe(170)
+    expect(s.minutesToFull).toBe(0)
+  })
+
+  test('reads output flags', () => {
+    expect(s.outputs).toEqual({ usb: true, dc: false, ac: true, light: false })
+  })
+
+  test('extra battery: 0 means not connected', () => {
+    expect(s.extra).toEqual([null, 80])
+  })
+
+  test('extra battery percent has no float noise', () => {
+    expect(decodeStatus(regsFrom({ 53: 164, 55: 322 })).extra).toEqual([15.4, 31.2])
+  })
+
+  test('keeps raw registers', () => {
+    expect(s.raw).toHaveLength(80)
+    expect(s.raw[56]).toBe(410)
+  })
+})
+
+describe('decodeSettings', () => {
+  test('decodes the registers the UI shows', () => {
+    const s = decodeSettings(regsFrom({ 13: 5, 27: 2, 56: 1, 57: 0, 66: 100, 67: 1000 }))
+    expect(s.acChargeLevel).toBe(5)
+    expect(s.acChargeW).toBe(1100)
+    expect(s.lightMode).toBe('sos')
+    expect(s.keySound).toBe(true)
+    expect(s.silentCharge).toBe(false)
+    expect(s.dischargeLimit).toBe(10)
+    expect(s.chargeLimit).toBe(100)
+  })
+})

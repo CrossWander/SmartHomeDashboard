@@ -1,0 +1,60 @@
+<script setup lang="ts">
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { useStation } from '../devices/fossibot/station'
+
+const { state, lastUpdate, lastError, support, connect, disconnect } = useStation()
+
+const now = ref(Date.now())
+let tick = 0
+onMounted(() => (tick = window.setInterval(() => (now.value = Date.now()), 1000)))
+onUnmounted(() => clearInterval(tick))
+
+const ago = computed(() => {
+  if (lastUpdate.value === null) return ''
+  const s = Math.max(0, Math.round((now.value - lastUpdate.value) / 1000))
+  return s < 60 ? `${s} с` : `${Math.floor(s / 60)} хв`
+})
+</script>
+
+<template>
+  <section class="bar" role="status" aria-live="polite">
+    <template v-if="state === 'unsupported'">
+      <span class="msg"><i class="dot err" aria-hidden="true"></i>
+        <template v-if="support === 'insecure'">Bluetooth працює лише через https.</template>
+        <template v-else>Цей браузер не вміє Bluetooth. Відкрийте сайт у Chrome або Edge (комп’ютер, Android) чи в Bluefy (iPhone).</template>
+      </span>
+    </template>
+
+    <template v-else-if="state === 'idle'">
+      <div class="msg-col">
+        <b>Станцію не підключено</b>
+        <span class="note">Закрийте застосунок BrightEMS — станція тримає лише одне підключення.</span>
+        <span v-if="lastError" class="error">{{ lastError }}</span>
+      </div>
+      <div class="actions">
+        <button @click="connect()">Підключити станцію</button>
+        <button class="ghost" title="Якщо станції немає у списку — показати всі пристрої поруч" @click="connect(true)">Не бачу станцію</button>
+      </div>
+    </template>
+
+    <span v-else-if="state === 'connecting'" class="msg"><i class="dot info" aria-hidden="true"></i>Підключення…</span>
+
+    <template v-else>
+      <span class="msg"><i class="dot warn" aria-hidden="true"></i>Зв’язок втрачено — перепідключаюсь<span v-if="ago" class="muted" aria-hidden="true"> · дані {{ ago }} тому</span></span>
+      <button class="ghost" @click="disconnect()">Відключити</button>
+    </template>
+  </section>
+</template>
+
+<style scoped>
+.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); font-size: 15px; }
+.msg { display: inline-flex; align-items: center; gap: 8px; }
+.msg-col { display: flex; flex-direction: column; gap: 2px; }
+.dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.dot.ok { background: var(--ok); }
+.dot.warn { background: var(--warn); }
+.dot.err { background: var(--err); }
+.dot.info { background: var(--info); }
+.error { font-size: 13px; color: var(--err); }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+</style>

@@ -1,0 +1,67 @@
+import { outages, type Point } from './history'
+import { formatDuration } from './runway'
+
+export type StationEvent = { t: number; text: string }
+
+const MINUTE = 60_000
+const GAP = 10 * MINUTE // shorter breaks in the data are not worth a line
+const NEXT = 2 * MINUTE // a neighbour this close is the same stretch of data
+const REARM = 3 // % past a threshold before it can be told again, so a wobble is one event
+
+/**
+ * What happened to the station, newest first, read back from the minute history:
+ * grid lost and back, charge crossing 50 %, 20 % and the discharge limit, charged to the
+ * charge limit, and long breaks in the data. Derived, not logged, so it survives a reload
+ * and always agrees with the outages and the chart. Grid lost or back is told only when it was
+ * seen: inside a break in the data its time is unknown, and the break is its own event.
+ * The limit events need the settings; without them they are left out rather than guessed.
+ */
+export function stationEvents(
+  points: Point[],
+  nowMs: number,
+  o: { dischargeLimit?: number; chargeLimit?: number } = {},
+): StationEvent[] {
+  const { dischargeLimit, chargeLimit = 100 } = o
+  const out: StationEvent[] = []
+
+  const index = new Map(points.map((p, i) => [p.t, i]))
+  const seenOn = (p: Point | undefined, near: number) => p?.grid === true && Math.abs(p.t - near) <= NEXT
+  for (const x of outages(points, nowMs)) {
+    const first = index.get(x.start)!
+    if (seenOn(points[first - 1], x.start)) out.push({ t: x.start, text: 'Зникла мережа, живлення від батареї' })
+    if (x.end !== null && seenOn(points[index.get(x.end - MINUTE)! + 1], x.end))
+      out.push({ t: x.end, text: `Світло повернулося · не було ${formatDuration(x.minutes)}` })
+  }
+
+  const thresholds = dischargeLimit === undefined ? [50, 20] : [...new Set([50, 20, dischargeLimit])]
+  const low = thresholds.map((th) => ({
+    th,
+    text: th === dischargeLimit ? `Заряд дійшов до порогу розряду ${th} %` : `Заряд нижче ${th} %`,
+    armed: (points[0]?.soc ?? 0) > th,
+  }))
+  let fullArmed = (points[0]?.soc ?? 100) < chargeLimit
+
+  points.forEach((p, i) => {
+    const prev = points[i - 1]
+    if (prev && p.t - prev.t > GAP) {
+      const min = Math.round((p.t - prev.t - MINUTE) / MINUTE)
+      out.push({ t: prev.t + MINUTE, text: `Немає даних ${formatDuration(min)} — сайт був закритий або станція поза зв’язком` })
+    }
+    for (const l of low) {
+      if (l.armed && p.soc <= l.th) {
+        out.push({ t: p.t, text: l.text })
+        l.armed = false
+      } else if (p.soc >= l.th + REARM) l.armed = true
+    }
+    if (fullArmed && p.soc >= chargeLimit) {
+      out.push({ t: p.t, text: `Заряджено до ${chargeLimit} %` })
+      fullArmed = false
+    } else if (p.soc <= chargeLimit - REARM) fullArmed = true
+  })
+
+  // Newest first; within one minute the later-found event is the later one.
+  return out
+    .map((e, i) => ({ e, i }))
+    .sort((a, b) => b.e.t - a.e.t || b.i - a.i)
+    .map((x) => x.e)
+}

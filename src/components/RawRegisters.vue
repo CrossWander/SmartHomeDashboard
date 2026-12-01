@@ -1,0 +1,45 @@
+<script setup lang="ts">
+defineProps<{ status: number[] | null; settings: number[] | null; rejected: number }>()
+
+const STATUS_NAMES: Record<number, string> = {
+  2: 'рівень заряду від мережі', 3: 'acIn', 4: 'dcIn', 6: 'inTotal', 18: 'acOutV ×0.1', 19: 'acOutHz ×0.1',
+  20: 'total W', 21: 'невідомо (не вати)', 22: 'gridHz ×0.01', 30: 'usbA[0] ×0.1', 31: 'usbA[1] ×0.1',
+  34: 'usbC[0] ×0.1', 35: 'usbC[1] ×0.1', 36: 'usbC[2] ×0.1', 37: 'usbC[3] ×0.1', 39: 'outTotal',
+  41: 'outputs: біти 9 USB, 10 DC, 11 AC, 12 лампа', 53: 'extra[0] ÷10−1', 55: 'extra[1] ÷10−1',
+  56: 'soc ×0.1', 58: 'minutesToFull', 59: 'minutesLeft',
+}
+const SETTINGS_NAMES: Record<number, string> = {
+  13: 'acChargeLevel 1–5', 27: 'lightMode', 56: 'keySound', 57: 'silentCharge',
+  66: 'dischargeLimit ×0.1', 67: 'chargeLimit ×0.1',
+}
+
+const hex = (v: number) => `0x${v.toString(16).toUpperCase().padStart(4, '0')}`
+</script>
+
+<template>
+  <details class="card">
+    <summary>Сирі регістри (80 статусу + 80 налаштувань)</summary>
+    <p class="note">Відкинуто кадрів із поганою контрольною сумою: {{ rejected }}</p>
+    <div class="grid">
+      <table v-for="t in [{ title: 'Статус · функція 04', regs: status, names: STATUS_NAMES }, { title: 'Налаштування · функція 03', regs: settings, names: SETTINGS_NAMES }]" :key="t.title">
+        <caption>{{ t.title }}</caption>
+        <thead><tr><th>№</th><th>dec</th><th>hex</th><th>поле</th></tr></thead>
+        <tbody v-if="t.regs">
+          <tr v-for="(v, i) in t.regs" :key="i" :class="{ named: t.names[i] }">
+            <td>{{ i }}</td><td>{{ v }}</td><td>{{ hex(v) }}</td><td>{{ t.names[i] ?? '' }}</td>
+          </tr>
+        </tbody>
+        <tbody v-else><tr><td colspan="4" class="muted">ще немає даних</td></tr></tbody>
+      </table>
+    </div>
+  </details>
+</template>
+
+<style scoped>
+summary { cursor: pointer; font-weight: 600; min-height: 28px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; font-family: ui-monospace, Consolas, monospace; }
+caption { text-align: left; font: 600 14px system-ui, sans-serif; padding: 8px 0; }
+th, td { text-align: left; padding: 3px 8px; border-bottom: 1px solid var(--line); }
+th { color: var(--muted); font-weight: 500; }
+tr:not(.named) td { color: var(--muted); }
+</style>

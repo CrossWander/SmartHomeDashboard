@@ -1,0 +1,334 @@
+import { effectScope, ref, watch, type Ref } from 'vue'
+import { outages, type Point } from './history'
+import { stationName } from './name'
+import { returnMoment } from './powerReturn'
+import type { Settings, Status } from './protocol'
+import { clock, dayClock, formatDuration, runwayOf, vsPowerReturn } from './runway'
+import type { ConnState, Station } from './station'
+
+// Scenarios: notifications the site sends by itself when something changes — a fixed list of six, each with
+// its switch and threshold. The engine checks "when all conditions hold"; with Home Assistant the rules can
+// grow conditions and actions of their own.
+
+export type Condition =
+  | { kind: 'socBelow'; pct: number }
+  | { kind: 'socAbove'; pct: number }
+  | { kind: 'gridOff'; min: number }
+  | { kind: 'gridOn'; min: number }
+  | { kind: 'shortOfReturn' }
+  | { kind: 'charged' }
+  | { kind: 'linkLost'; min: number }
+export interface Rule {
+  id: string
+  on: boolean
+  when: Condition[]
+  /** "Не частіше ніж раз на N хв"; 0 = no limit. */
+  everyMin: number
+}
+
+/** What the conditions are checked against. */
+export interface Ctx {
+  now: number
+  status: Status | null
+  settings: Settings | null
+  state: ConnState
+  lastUpdate: number | null
+  /** Start of the current outage, from the minute history; null when unknown or the grid is on. */
+  gridOffSince: number | null
+  /** End of the last outage; null when unknown or the grid is off. */
+  gridOnSince: number | null
+  returnAt: Date | null
+}
+
+const MIN = 60_000
+const pct = (v: number) => String(v).replace('.', ',')
+const mins = (ms: number) => formatDuration(Math.floor(ms / MIN))
+
+/**
+ * A condition this version knows, with its number in range. Others (an emptied field, a kind a newer
+ * version saved) are kept as they are but never hold.
+ */
+export function known(c: Condition): boolean {
+  const n = (v: unknown, max: number) => typeof v === 'number' && v >= 0 && v <= max
+  switch (c?.kind) {
+    case 'socBelow': case 'socAbove': return n(c.pct, 100)
+    case 'gridOff': case 'gridOn': case 'linkLost': return n(c.min, 1440)
+    case 'shortOfReturn': case 'charged': return true
+    default: return false
+  }
+}
+
+/**
+ * Is the condition true now, and why — in words for "Чекає: …" and "Що станеться".
+ * ok: null when it cannot be told: old numbers while the link is down, or how long the grid has been off unknown.
+ */
+export function checkCondition(c: Condition, x: Ctx): { ok: boolean | null; why: string } {
+  const s = x.status
+  if (!known(c)) return { ok: false, why: 'умова, якої ця версія сайту не знає' }
+  if (c.kind === 'linkLost') {
+    if (x.state === 'connected') return { ok: false, why: 'станція на зв’язку' }
+    if (x.state === 'idle') return { ok: false, why: 'станцію відключено вручну' }
+    if (x.lastUpdate === null) return { ok: false, why: 'станцію ще не підключали' }
+    const lost = x.now - x.lastUpdate
+    return lost >= c.min * MIN
+      ? { ok: true, why: `немає зв’язку ${mins(lost)}` }
+      : { ok: false, why: `немає зв’язку ${mins(lost)}, спрацює після ${c.min} хв` }
+  }
+  if (!s) return { ok: null, why: 'немає даних від станції' }
+  if (x.state !== 'connected') return { ok: null, why: x.state === 'idle' ? 'станцію не підключено' : 'немає зв’язку зі станцією' }
+  switch (c.kind) {
+    case 'socBelow':
+      return s.soc <= c.pct ? { ok: true, why: `заряд ${pct(s.soc)} %` } : { ok: false, why: `заряд ${pct(s.soc)} %, спрацює на ${c.pct} %` }
+    case 'socAbove':
+      return s.soc >= c.pct ? { ok: true, why: `заряд ${pct(s.soc)} %` } : { ok: false, why: `заряд ${pct(s.soc)} %, спрацює на ${c.pct} %` }
+    case 'gridOff': {
+      if (s.gridHz > 0) return { ok: false, why: 'світло є' }
+      const since = x.gridOffSince
+      if (since === null) return c.min === 0 ? { ok: true, why: 'світла немає' } : { ok: null, why: 'світла немає, але відколи — невідомо' }
+      const ms = x.now - since
+      return ms >= c.min * MIN ? { ok: true, why: `світла немає вже ${mins(ms)}` } : { ok: false, why: `світла немає ${mins(ms)}, спрацює після ${c.min} хв` }
+    }
+    case 'gridOn': {
+      if (s.gridHz === 0) return { ok: false, why: 'світла немає' }
+      const since = x.gridOnSince
+      if (since === null) return c.min === 0 ? { ok: true, why: 'світло є' } : { ok: null, why: 'світло є, але відколи — невідомо' }
+      const ms = x.now - since
+      return ms >= c.min * MIN ? { ok: true, why: `світло є вже ${mins(ms)}` } : { ok: false, why: `світло є ${mins(ms)}, спрацює після ${c.min} хв` }
+    }
+    case 'shortOfReturn': {
+      if (!x.returnAt) return { ok: false, why: 'не вказано, коли дадуть світло' }
+      if (s.gridHz > 0) return { ok: false, why: 'світло є' }
+      const r = runwayOf(s, x.now)
+      if (r.kind !== 'discharging') return { ok: false, why: 'станція не розряджається' }
+      const vs = vsPowerReturn(r.minutesLeft, s.outTotal, x.now, x.returnAt)
+      const light = dayClock(x.returnAt, x.now)
+      return vs.reaches
+        ? { ok: false, why: `станція дотягне до світла ~${light} із запасом ${formatDuration(vs.marginMin)}` }
+        : { ok: true, why: `станції вистачить до ${dayClock(r.until, x.now)}, світло ~${light}` }
+    }
+    case 'charged': {
+      const limit = x.settings?.chargeLimit ?? 100
+      return s.soc >= limit ? { ok: true, why: `заряджено до ${pct(limit)} %` } : { ok: false, why: `заряд ${pct(s.soc)} %, межа ${pct(limit)} %` }
+    }
+  }
+}
+
+/** The condition as a short chip, as on the mockup: "світла немає 5 хв". */
+export function describeCondition(c: Condition): string {
+  if (!known(c)) return 'невідома умова'
+  switch (c.kind) {
+    case 'socBelow': return `заряд станції нижче ${c.pct} %`
+    case 'socAbove': return `заряд станції вище ${c.pct} %`
+    case 'gridOff': return c.min ? `світла немає ${c.min} хв` : 'зникло світло'
+    case 'gridOn': return c.min ? `світло є ${c.min} хв` : 'повернулося світло'
+    case 'shortOfReturn': return 'станція сяде раніше, ніж дадуть світло'
+    case 'charged': return 'станцію заряджено до межі'
+    case 'linkLost': return `немає зв’язку зі станцією ${c.min} хв`
+  }
+}
+
+/** The notification's text when the condition comes true. */
+export function messageOf(c: Condition): string {
+  switch (c.kind) {
+    case 'socBelow': return `Заряд станції нижче ${c.pct} %`
+    case 'socAbove': return `Заряд станції вище ${c.pct} %`
+    case 'gridOff': return 'Зникло світло — станція працює від батареї'
+    case 'gridOn': return 'Світло повернулося'
+    case 'shortOfReturn': return 'Станція сяде раніше, ніж дадуть світло — зменште навантаження'
+    case 'charged': return 'Станцію заряджено до межі'
+    case 'linkLost': return `Немає зв’язку зі станцією ${c.min} хв`
+  }
+}
+
+/**
+ * One check of every rule. A rule fires when all its conditions turn true together, not on every
+ * check while they stay true, and not more often than everyMin. The first check of a rule only
+ * remembers its state, so opening the site with a condition already true does not fire it. While a
+ * condition cannot be told (see checkCondition) the last known state stays.
+ */
+export function stepRules(rules: Rule[], was: Record<string, boolean>, firedAt: Record<string, number>, x: Ctx) {
+  const nextWas: Record<string, boolean> = {}
+  const nextFired = { ...firedAt }
+  const fired: { rule: Rule }[] = []
+  for (const r of rules) {
+    const oks = r.when.map((c) => checkCondition(c, x).ok)
+    const all = !oks.length || oks.includes(false) ? false : oks.includes(null) ? null : true
+    if (all === null) {
+      if (r.id in was) nextWas[r.id] = was[r.id]
+      continue
+    }
+    nextWas[r.id] = all
+    if (!(r.id in was) || was[r.id] || !all || !r.on) continue
+    const last = firedAt[r.id]
+    if (last !== undefined && r.everyMin && x.now - last < r.everyMin * MIN) continue
+    nextFired[r.id] = x.now
+    fired.push({ rule: r })
+  }
+  return { was: nextWas, firedAt: nextFired, fired }
+}
+
+/** "сьогодні о 12:05", "вчора о 22:32", "28 листопада о 22:32". */
+const DAY = new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'long' })
+function when(t: number, nowMs: number): string {
+  const midnight = (ms: number) => new Date(new Date(ms).toDateString()).getTime()
+  const days = Math.round((midnight(nowMs) - midnight(t)) / 86_400_000)
+  return `${days === 0 ? 'сьогодні' : days === 1 ? 'вчора' : DAY.format(t)} о ${clock(new Date(t))}`
+}
+
+/** The line under a rule's name: waiting for what, or when it fired. */
+export function ruleState(r: Rule, firedAt: number | null, x: Ctx): { text: string; tone: 'muted' | 'normal' | 'warn' } {
+  if (!r.on) return { text: 'Вимкнено — не спрацює', tone: 'muted' }
+  if (!r.when.length) return { text: 'Немає умов — не спрацює', tone: 'muted' }
+  const checks = r.when.map((c) => checkCondition(c, x))
+  const failing = checks.find((c) => !c.ok)
+  if (!failing && firedAt !== null) return { text: `Спрацював ${when(firedAt, x.now)}`, tone: 'warn' }
+  // True already when the site opened: it fires on the next change, not now.
+  if (!failing) return { text: `Зараз ${checks.map((c) => c.why).join(', ')} — спрацює наступного разу`, tone: 'normal' }
+  return { text: `Чекає: ${failing.why}${firedAt !== null ? ` · востаннє ${when(firedAt, x.now)}` : ''}`, tone: 'normal' }
+}
+
+/** The grid as the live samples saw it: on or off, and since when — null until a change was seen. */
+export type LiveGrid = { on: boolean; since: number | null; at: number }
+const GAP = 30_000 // samples come every 3 s: a longer pause is a lost link
+
+export function trackGrid(prev: LiveGrid | null, on: boolean, now: number): LiveGrid {
+  // After a gap what happened in it is unknown: the start is unknown again.
+  if (!prev || now - prev.at > GAP) return { on, since: null, at: now }
+  return { on, since: on === prev.on ? prev.since : now, at: now }
+}
+
+/**
+ * Since when the grid is off (current outage) or on (end of the last one). The live samples go first:
+ * they see a short blink the minute history leaves out.
+ */
+export function gridSince(history: Point[], nowMs: number, live: LiveGrid | null = null): { off: number | null; on: number | null } {
+  if (live && live.since !== null) return live.on ? { off: null, on: live.since } : { off: live.since, on: null }
+  const last = outages(history, nowMs)[0]
+  if (!last) return { off: null, on: null }
+  return last.end === null ? { off: last.start, on: null } : { off: null, on: last.end }
+}
+
+// The notification settings before scenarios existed; turned into rules once.
+interface OldPrefs { low: boolean; lowAt: number; gridLost: boolean; full: boolean }
+const OLD_DEFAULTS: OldPrefs = { low: true, lowAt: 20, gridLost: true, full: false }
+
+export function rulesFromPrefs(p: OldPrefs): Rule[] {
+  const lowAt = typeof p.lowAt === 'number' && p.lowAt >= 0 && p.lowAt <= 100 ? p.lowAt : OLD_DEFAULTS.lowAt
+  return [
+    { id: 'low', on: p.low, when: [{ kind: 'socBelow', pct: lowAt }], everyMin: 30 },
+    { id: 'grid-lost', on: p.gridLost, when: [{ kind: 'gridOff', min: 0 }], everyMin: 30 },
+    { id: 'charged', on: p.full, when: [{ kind: 'charged' }], everyMin: 30 },
+    { id: 'short', on: true, when: [{ kind: 'shortOfReturn' }], everyMin: 30 },
+  ]
+}
+
+/** The six notifications, in the order of the page, with their defaults. */
+export const BUILTIN: Rule[] = [
+  { id: 'low', on: true, when: [{ kind: 'socBelow', pct: 20 }], everyMin: 30 },
+  { id: 'grid-lost', on: true, when: [{ kind: 'gridOff', min: 0 }], everyMin: 30 },
+  { id: 'grid-back', on: true, when: [{ kind: 'gridOn', min: 2 }], everyMin: 30 },
+  { id: 'charged', on: false, when: [{ kind: 'charged' }], everyMin: 30 },
+  { id: 'short', on: true, when: [{ kind: 'shortOfReturn' }], everyMin: 30 },
+  { id: 'link', on: false, when: [{ kind: 'linkLost', min: 10 }], everyMin: 30 },
+]
+
+// Stored in the browser: the rules, and when each last fired.
+const KEY = 'smd-scenarios'
+const FIRED = 'smd-scenario-fired'
+const OLD = 'smd-alerts'
+const read = (key: string): unknown => {
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? 'null')
+  } catch {
+    return null
+  }
+}
+let store: { rules: Ref<Rule[]>; firedAt: Ref<Record<string, number>> } | undefined
+// The six notifications with what is stored for them: the switch, the threshold (as typed, even emptied —
+// it never fires until fixed) and the minutes between repeats. Anything else stored is left out.
+function withSaved(saved: unknown): Rule[] {
+  const list = Array.isArray(saved) ? saved : []
+  return BUILTIN.map((b) => {
+    const s = list.find((r) => r && typeof r === 'object' && r.id === b.id) as Partial<Rule> | undefined
+    const c = Array.isArray(s?.when) ? s.when[0] : undefined
+    return {
+      id: b.id,
+      on: typeof s?.on === 'boolean' ? s.on : b.on,
+      when: c && typeof c === 'object' && c.kind === b.when[0].kind ? [c] : JSON.parse(JSON.stringify(b.when)),
+      everyMin: s?.everyMin !== undefined ? s.everyMin : b.everyMin,
+    }
+  })
+}
+
+export function useScenarios() {
+  if (!store) {
+    const saved = read(KEY)
+    const rules = ref<Rule[]>(withSaved(Array.isArray(saved) ? saved : rulesFromPrefs({ ...OLD_DEFAULTS, ...(read(OLD) as Partial<OldPrefs> | null) })))
+    const firedAt = ref<Record<string, number>>((read(FIRED) as Record<string, number> | null) ?? {})
+    // A scope of its own: called first from a page, the watchers must outlive that page.
+    effectScope(true).run(() => {
+      watch(rules, (v) => localStorage.setItem(KEY, JSON.stringify(v)), { deep: true, immediate: true }) // immediate: the migration is saved once
+      watch(firedAt, (v) => localStorage.setItem(FIRED, JSON.stringify(v)), { deep: true })
+    })
+    store = { rules, firedAt }
+  }
+  return store
+}
+
+let live: LiveGrid | null = null // fed by watchScenarios
+
+export function ctxOf(st: Station, nowMs: number): Ctx {
+  const since = gridSince(st.history.value, nowMs, live)
+  return {
+    now: nowMs, status: st.status.value, settings: st.settings.value, state: st.state.value, lastUpdate: st.lastUpdate.value,
+    gridOffSince: since.off, gridOnSince: since.on, returnAt: returnMoment(nowMs),
+  }
+}
+
+/** The browser's notification permission, shared by the pages that ask for it. */
+export const permission = ref<NotificationPermission | 'unsupported'>('Notification' in globalThis ? Notification.permission : 'unsupported')
+export async function askPermission() {
+  if ('Notification' in globalThis) permission.value = await Notification.requestPermission()
+}
+
+export async function notify(title: string, body: string, tag: string) {
+  if (!('Notification' in globalThis) || Notification.permission !== 'granted') return
+  const options = { body, tag, icon: `${import.meta.env.BASE_URL}pwa-192x192.png` }
+  // Android Chrome only shows notifications through the service worker.
+  const reg = await navigator.serviceWorker?.getRegistration()
+  if (reg) await reg.showNotification(title, options)
+  else new Notification(title, options)
+}
+
+/** Sends the rule's notification, titled with the station's name. */
+export const runActions = (r: Rule, title: string) => notify(title, messageOf(r.when[0]), r.id).catch(() => {})
+
+/** Checks the rules on every station update and every half minute (time-based conditions). */
+export function watchScenarios(st: Station) {
+  const { rules, firedAt } = useScenarios()
+  let was: Record<string, boolean> = {}
+  // A rule whose conditions were edited starts afresh: it fires on the next change, not at once. The others keep their state.
+  const conds = (rs: Rule[]) => Object.fromEntries(rs.map((r) => [r.id, JSON.stringify(r.when)]))
+  let seen = conds(rules.value)
+  watch(
+    rules,
+    (v) => {
+      const now = conds(v)
+      for (const id of Object.keys(was)) if (now[id] !== seen[id]) delete was[id]
+      seen = now
+    },
+    { deep: true },
+  )
+  const step = () => {
+    if (!st.status.value) return
+    const r = stepRules(rules.value, was, firedAt.value, ctxOf(st, Date.now()))
+    was = r.was
+    if (r.fired.length) firedAt.value = r.firedAt
+    for (const f of r.fired) void runActions(f.rule, stationName(st.deviceName.value))
+  }
+  watch(st.status, (s) => {
+    if (s) live = trackGrid(live, s.gridHz > 0, Date.now())
+    step()
+  })
+  setInterval(step, 30_000)
+}

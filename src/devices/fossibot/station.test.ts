@@ -1,0 +1,335 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { bluetoothSupport, type Transport } from './ble'
+import { createStation, explainConnectError } from './station'
+import { frame, regsFrom } from './fixtures'
+import type { Point } from './history'
+
+const storage = vi.hoisted(() => ({
+  load: null as null | (() => Promise<Point[]>),
+  saved: [] as Point[][],
+}))
+vi.mock('./history', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./history')>()),
+  loadHistory: () => (storage.load ? storage.load() : Promise.resolve([])),
+  saveHistory: async (p: Point[]) => {
+    storage.saved.push(p)
+  },
+}))
+
+/** A station stand-in; with `answering` on, every read gets its response frame back. */
+function fakeTransport() {
+  let onData: (chunk: Uint8Array) => void = () => {}
+  let onDisconnect: () => void = () => {}
+  const reads: string[] = []
+  const t = {
+    reads,
+    answering: false,
+    connect: vi.fn(async () => 'FOSSIBOT-F2400'),
+    reconnect: vi.fn(async () => {}),
+    read: vi.fn(async (kind: 'status' | 'settings') => {
+      reads.push(kind)
+      if (t.answering) onData(kind === 'status' ? statusFrame() : frame(0x03, regsFrom({ 66: 100, 67: 1000 })))
+    }),
+    onData: (cb: (chunk: Uint8Array) => void) => {
+      onData = cb
+    },
+    onDisconnect: (cb: () => void) => {
+      onDisconnect = cb
+    },
+    disconnect: vi.fn(),
+    emit: (bytes: Uint8Array) => onData(bytes),
+    drop: () => onDisconnect(),
+  } satisfies Transport & Record<string, unknown>
+  return t
+}
+
+const ok = () => 'ok' as const
+const statusFrame = () => frame(0x04, regsFrom({ 56: 410, 59: 170 }))
+
+beforeEach(() => {
+  // Fixed start on a minute boundary: the history test counts minutes.
+  vi.useFakeTimers({ now: new Date(2026, 10, 30, 12, 0, 0) })
+})
+afterEach(() => {
+  storage.load = null
+  storage.saved = []
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+describe('createStation', () => {
+  test('browser without Web Bluetooth is unsupported and never connects', async () => {
+    const t = fakeTransport()
+    const st = createStation(t, { support: () => 'no-api' })
+    expect(st.state.value).toBe('unsupported')
+    await st.connect()
+    expect(t.connect).not.toHaveBeenCalled()
+  })
+
+  test('connect reads status at once, settings on the next tick, then status', async () => {
+    const t = fakeTransport()
+    t.answering = true
+    const st = createStation(t, { support: ok })
+    const p = st.connect()
+    expect(st.state.value).toBe('connecting')
+    await p
+    expect(st.state.value).toBe('connected')
+    expect(st.deviceName.value).toBe('FOSSIBOT-F2400')
+    expect(t.reads).toEqual(['status'])
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(t.reads).toEqual(['status', 'settings'])
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(t.reads).toEqual(['status', 'settings', 'status'])
+  })
+
+  test('one request per tick: settings replace a status read about once a minute', async () => {
+    const t = fakeTransport()
+    t.answering = true
+    const st = createStation(t, { support: ok })
+    await st.connect()
+    await vi.advanceTimersByTimeAsync(63_000)
+    expect(t.reads).toHaveLength(22) // ticks at 0, 3, …, 63 s — never two at once
+    expect(t.reads.filter((k) => k === 'settings')).toHaveLength(2)
+    expect(st.state.value).toBe('connected')
+  })
+
+  test('a status frame updates status and lastUpdate', async () => {
+    const t = fakeTransport()
+    const st = createStation(t, { support: ok })
+    await st.connect()
+    t.emit(statusFrame())
+    expect(st.status.value?.soc).toBe(41)
+    expect(st.lastUpdate.value).toBe(Date.now())
+  })
+
+  test('received bytes are counted even when nothing decodes', async () => {
+    const t = fakeTransport()
+    const st = createStation(t, { support: ok })
+    await st.connect()
+    t.emit(new Uint8Array(20).fill(0xff))
+    const bad = statusFrame()
+    bad[100] ^= 1
+    t.emit(bad)
+    expect(st.status.value).toBeNull()
+    expect(st.bytesIn.value).toBe(188)
+    expect(st.rejected.value).toBe(1)
+  })
+
+  test('closing the device picker returns to idle without retrying', async () => {
+    const t = fakeTransport()
+    t.connect.mockRejectedValueOnce(new DOMException('User cancelled the requestDevice() chooser.', 'NotFoundError'))
+    const st = createStation(t, { support: ok })
+    await st.connect()
+    expect(st.state.value).toBe('idle')
+    expect(st.lastError.value).toBeNull()
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(t.reconnect).not.toHaveBeenCalled()
+  })
+
+  test('a failed first connection returns to idle with an error', async () => {
+    const t = fakeTransport()
+    t.connect.mockRejectedValueOnce(new DOMException('GATT failed', 'NetworkError'))
+    const st = createStation(t, { support: ok })
+    await st.connect()
+    expect(st.state.value).toBe('idle')
+    expect(st.lastError.value).not.toBeNull()
+  })
+
+  test('lost link reconnects with growing pauses until it succeeds', async () => {
+    const t = fakeTransport()
+    t.reconnect.mockRejectedValueOnce(new Error('off')).mockRejectedValueOnce(new Error('off'))
+    const st = createStation(t, { support: ok })
+    await st.connect()
+    t.drop()
+    expect(st.state.value).toBe('reconnecting')
+
+    await vi.advanceTimersByTimeAsync(999)
+    expect(t.reconnect).toHaveBeenCalledTimes(0)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(t.reconnect).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(t.reconnect).toHaveBeenCalledTimes(2)
+    expect(st.state.value).toBe('reconnecting')
+    await vi.advanceTimersByTimeAsync(3999)
+    expect(t.reconnect).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(t.reconnect).toHaveBeenCalledTimes(3)
+    expect(st.state.value).toBe('connected')
+  })
+
+  test('four unanswered requests in a row count as a lost link', async () => {
+    const t = fakeTransport()
+    t.answering = true
+    const st = createStation(t, { support: ok })
+    await st.connect()
+    await vi.advanceTimersByTimeAsync(30_000)
+    t.answering = false
+    await vi.advanceTimersByTimeAsync(12_000)
+    expect(st.state.value).toBe('connected')
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(st.state.value).toBe('reconnecting')
+  })
+
+  test('a background tab whose timers wake once a minute is not a lost link', async () => {
+    const t = fakeTransport()
+    t.answering = true
+    const st = createStation(t, { support: ok })
+    await st.connect()
+    for (let i = 0; i < 5; i++) {
+      vi.setSystemTime(Date.now() + 60_000) // the browser held timers back for a minute
+      await vi.advanceTimersByTimeAsync(3000)
+    }
+    expect(st.state.value).toBe('connected')
+    expect(t.reconnect).not.toHaveBeenCalled()
+  })
+
+  test('status frames are written to history once per minute', async () => {
+    const t = fakeTransport()
+    const st = createStation(t, { support: ok })
+    await st.connect()
+    t.emit(statusFrame())
+    await vi.advanceTimersByTimeAsync(30_000)
+    t.emit(statusFrame())
+    expect(st.history.value).toEqual([])
+    await vi.advanceTimersByTimeAsync(31_000)
+    t.emit(statusFrame())
+    expect(st.history.value).toHaveLength(1)
+    expect(st.history.value[0].soc).toBe(41)
+  })
+
+  test('a minute recorded before saved history has loaded does not overwrite it', async () => {
+    const old: Point = { t: Date.now() - 3600_000, soc: 90, inW: 0, outW: 300 }
+    let release!: (p: Point[]) => void
+    storage.load = () => new Promise((r) => (release = r))
+    const t = fakeTransport()
+    const st = createStation(t, { support: ok })
+    await st.connect()
+    t.emit(statusFrame())
+    await vi.advanceTimersByTimeAsync(61_000)
+    t.emit(statusFrame()) // a minute finishes while storage is still loading
+    expect(storage.saved).toEqual([])
+    release([old])
+    await vi.advanceTimersByTimeAsync(0)
+    expect(st.history.value[0]).toEqual(old)
+    expect(storage.saved.at(-1)?.[0]).toEqual(old)
+  })
+
+  test('saved and new minutes are merged in time order, one point per minute', async () => {
+    const at = (m: number): Point => ({ t: new Date(2026, 10, 30, 11, m).getTime(), soc: 50, inW: 0, outW: 0 })
+    let release!: (p: Point[]) => void
+    storage.load = () => new Promise((r) => (release = r))
+    const st = createStation(fakeTransport(), { support: ok })
+    st.history.value = [at(30), at(10)]
+    release([at(20), at(10)])
+    await vi.advanceTimersByTimeAsync(0)
+    expect(st.history.value.map((p) => p.t)).toEqual([at(10).t, at(20).t, at(30).t])
+  })
+
+  test('the demo station neither loads nor saves history', async () => {
+    let loads = 0
+    storage.load = async () => (loads++, [])
+    const t = fakeTransport()
+    const st = createStation(t, { support: ok, persist: false })
+    await st.connect()
+    t.emit(statusFrame())
+    await vi.advanceTimersByTimeAsync(61_000)
+    t.emit(statusFrame())
+    expect(st.history.value).toHaveLength(1)
+    expect(loads).toBe(0)
+    expect(storage.saved).toEqual([])
+  })
+
+  test('"show all devices" reaches the transport, and the log keeps transport and station events', async () => {
+    const t = fakeTransport()
+    let logCb: (l: string) => void = () => {}
+    const tl = Object.assign(t, { onLog: (cb: (l: string) => void) => (logCb = cb) })
+    const st = createStation(tl, { support: ok })
+    await st.connect(true)
+    expect(t.connect).toHaveBeenCalledWith(true)
+    logCb('Підключено, запитую дані')
+    t.drop()
+    const text = st.log.value.join('\n')
+    expect(text).toMatch(/Підключено, запитую дані/)
+    expect(text).toMatch(/Зв’язок втрачено/)
+  })
+
+  test('history remembers whether the grid was present each minute', async () => {
+    const t = fakeTransport()
+    const st = createStation(t, { support: ok })
+    await st.connect()
+    t.emit(frame(0x04, regsFrom({ 22: 5000, 56: 410 }))) // grid at 50 Hz
+    await vi.advanceTimersByTimeAsync(60_000)
+    t.emit(statusFrame())
+    await vi.advanceTimersByTimeAsync(60_000)
+    t.emit(statusFrame())
+    expect(st.history.value.map((p) => p.grid)).toEqual([true, false])
+  })
+
+  test('crcIgnored turns on once three frames in a row fail the checksum', async () => {
+    const t = fakeTransport()
+    const st = createStation(t, { support: ok })
+    await st.connect()
+    const bad = statusFrame()
+    bad[100] ^= 1
+    t.emit(bad)
+    t.emit(bad)
+    expect(st.crcIgnored.value).toBe(false)
+    t.emit(bad)
+    expect(st.crcIgnored.value).toBe(true)
+  })
+
+  test('user disconnect stops polling and does not reconnect', async () => {
+    const t = fakeTransport()
+    const st = createStation(t, { support: ok })
+    await st.connect()
+    st.disconnect()
+    t.drop() // the browser fires gattserverdisconnected afterwards
+    expect(st.state.value).toBe('idle')
+    expect(t.disconnect).toHaveBeenCalled()
+    const reads = t.reads.length
+    await vi.advanceTimersByTimeAsync(120_000)
+    expect(t.reads.length).toBe(reads)
+    expect(t.reconnect).not.toHaveBeenCalled()
+  })
+})
+
+describe('explainConnectError', () => {
+  const err = (message: string, name: string) => new DOMException(message, name)
+  test('closed picker is not an error', () => {
+    expect(explainConnectError(err('User cancelled the requestDevice() chooser.', 'NotFoundError'))).toBeNull()
+  })
+  test('no Bluetooth adapter is explained, not swallowed', () => {
+    expect(explainConnectError(err('Bluetooth adapter not available.', 'NotFoundError'))).toMatch(/немає Bluetooth/)
+  })
+  test('denied scan permission is explained', () => {
+    expect(explainConnectError(err('User denied the browser permission to scan for Bluetooth devices.', 'NotFoundError'))).toMatch(/дозвол/)
+  })
+  test('station not answering points at BrightEMS', () => {
+    expect(explainConnectError(err('GATT Server is disconnected. Cannot perform GATT operations.', 'NetworkError'))).toMatch(/BrightEMS/)
+  })
+  test('a cancelled pairing or a timeout is a station that did not answer, not a closed picker', () => {
+    expect(explainConnectError(err('Authentication canceled.', 'NetworkError'))).toMatch(/BrightEMS/)
+    expect(explainConnectError(new Error('Тайм-аут 15 с'))).toMatch(/BrightEMS/)
+  })
+  test('anything else keeps the browser text', () => {
+    expect(explainConnectError(new Error('boom'))).toMatch(/boom/)
+  })
+})
+
+describe('bluetoothSupport', () => {
+  test('plain http is reported as insecure', () => {
+    vi.stubGlobal('isSecureContext', false)
+    vi.stubGlobal('navigator', {})
+    expect(bluetoothSupport()).toBe('insecure')
+  })
+  test('https browser without the API is reported as no-api', () => {
+    vi.stubGlobal('isSecureContext', true)
+    vi.stubGlobal('navigator', {})
+    expect(bluetoothSupport()).toBe('no-api')
+  })
+  test('https browser with the API is ok', () => {
+    vi.stubGlobal('isSecureContext', true)
+    vi.stubGlobal('navigator', { bluetooth: {} })
+    expect(bluetoothSupport()).toBe('ok')
+  })
+})

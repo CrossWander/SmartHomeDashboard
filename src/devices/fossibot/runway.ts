@@ -1,0 +1,81 @@
+import type { Status } from './protocol'
+
+export type Runway =
+  | { kind: 'discharging'; minutesLeft: number; until: Date }
+  | { kind: 'charging'; minutesToFull: number; fullAt: Date }
+  | { kind: 'idle' }
+
+const MIN = 60_000
+
+export function runwayOf(s: Status, nowMs: number): Runway {
+  if (s.minutesLeft > 0 && s.outTotal > s.inTotal)
+    return { kind: 'discharging', minutesLeft: s.minutesLeft, until: new Date(nowMs + s.minutesLeft * MIN) }
+  if (s.minutesToFull > 0 && s.inTotal > s.outTotal)
+    return { kind: 'charging', minutesToFull: s.minutesToFull, fullAt: new Date(nowMs + s.minutesToFull * MIN) }
+  return { kind: 'idle' }
+}
+
+/** Next occurrence of "HH:MM" — today, or tomorrow if that time has passed. */
+export function parseClock(hhmm: string, nowMs: number): Date {
+  const [h, m] = hhmm.split(':').map(Number)
+  const d = new Date(nowMs)
+  d.setHours(h, m, 0, 0)
+  if (d.getTime() < nowMs) d.setDate(d.getDate() + 1)
+  return d
+}
+
+/** Stored form of "power returns at HH:MM": remembers the exact moment, so it expires once passed. */
+export function rememberReturn(hhmm: string, nowMs: number): string {
+  return hhmm ? JSON.stringify({ hhmm, at: parseClock(hhmm, nowMs).getTime() }) : ''
+}
+
+export function restoreReturn(stored: string | null, nowMs: number): string {
+  try {
+    const { hhmm, at } = JSON.parse(stored ?? '')
+    return typeof hhmm === 'string' && at > nowMs ? hhmm : ''
+  } catch {
+    return ''
+  }
+}
+
+/** Will the battery last until power returns, and what load would make it last. */
+export function vsPowerReturn(minutesLeft: number, outW: number, nowMs: number, returnAt: Date) {
+  const minutesToReturn = (returnAt.getTime() - nowMs) / MIN
+  const marginMin = Math.round(minutesLeft - minutesToReturn)
+  // The energy left spread over the time to the return; minutes·W over minutes keeps it exact (no 239,999… → 230).
+  const maxLoadW = Math.floor((minutesLeft * outW) / minutesToReturn / 10) * 10
+  return { reaches: marginMin >= 0, marginMin, maxLoadW }
+}
+
+export function formatDuration(min: number): string {
+  const h = Math.floor(min / 60)
+  const m = Math.round(min % 60)
+  if (!h) return `${m} хв`
+  return m ? `${h} год ${m} хв` : `${h} год`
+}
+
+const HM = new Intl.DateTimeFormat('uk-UA', { hour: '2-digit', minute: '2-digit' }) // one formatter, reused: building one per call is slow on phones
+export const clock = (d: Date) => HM.format(d)
+
+const TWO_DAYS_MIN = 48 * 60
+
+/** "15:20", "завтра 09:40" or "післязавтра 22:00" — a bare time must never mean another day. */
+export function dayClock(d: Date, nowMs: number): string {
+  const midnight = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
+  const days = Math.round((midnight(d) - midnight(new Date(nowMs))) / 86_400_000)
+  return (['', 'завтра ', 'післязавтра '][days] ?? '') + clock(d)
+}
+
+/** The big answer on the station screen; null when the battery is neither used nor charged. limit: the charge limit, %. */
+export function headline(r: Runway, nowMs: number, limit = 100): { label: string; value: string } | null {
+  if (r.kind === 'discharging')
+    return r.minutesLeft > TWO_DAYS_MIN
+      ? { label: 'Заряду вистачить', value: 'понад 2 доби' }
+      : { label: 'Заряду вистачить до', value: dayClock(r.until, nowMs) }
+  if (r.kind === 'charging')
+    return {
+      label: limit < 100 ? `Заряджається — дійде до ${limit} % о` : 'Заряджається — буде повною',
+      value: r.minutesToFull > TWO_DAYS_MIN ? 'понад 2 доби' : dayClock(r.fullAt, nowMs),
+    }
+  return null
+}

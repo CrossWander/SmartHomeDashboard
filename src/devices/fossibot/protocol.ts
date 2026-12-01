@@ -1,0 +1,183 @@
+// FOSSiBOT / Sydpower Modbus-over-BLE protocol — read side only.
+// Source: ESP-FBot internals/README.md. There is deliberately no code here
+// that can build a write or Wi-Fi command: the station has no auth and a bad
+// settings write has bricked stations before.
+
+export const SERVICE_UUID = '0000a002-0000-1000-8000-00805f9b34fb'
+export const WRITE_UUID = '0000c304-0000-1000-8000-00805f9b34fb'
+export const NOTIFY_UUID = '0000c305-0000-1000-8000-00805f9b34fb'
+
+const ADDRESS = 0x11
+const REG_COUNT = 80
+const FRAME_LEN = 6 + REG_COUNT * 2 + 2
+
+export function crc16modbus(bytes: Uint8Array): number {
+  let crc = 0xffff
+  for (const b of bytes) {
+    crc ^= b
+    for (let i = 0; i < 8; i++) crc = crc & 1 ? (crc >> 1) ^ 0xa001 : crc >> 1
+  }
+  return crc
+}
+
+// The only two commands the site may ever send, as frozen literals (CRC high byte
+// first, verified in protocol.test.ts). No builder exists that could make another.
+const READS = Object.freeze({
+  status: Object.freeze([0x11, 0x04, 0x00, 0x00, 0x00, 0x50, 0xa6, 0xf2]),
+  settings: Object.freeze([0x11, 0x03, 0x00, 0x00, 0x00, 0x50, 0x66, 0x47]),
+})
+
+/** A fresh copy of one of the two read commands, so a caller cannot alter later sends. */
+export function readCommand(kind: 'status' | 'settings'): Uint8Array {
+  if (kind !== 'status' && kind !== 'settings') throw new Error(`not a read command: ${kind}`)
+  return Uint8Array.from(READS[kind])
+}
+
+export type Frame = { fn: 0x03 | 0x04; regs: number[] }
+
+const regsAt = (b: ArrayLike<number>): number[] =>
+  Array.from({ length: REG_COUNT }, (_, i) => (b[6 + 2 * i] << 8) | b[7 + 2 * i])
+
+const isStrictHeader = (b: ArrayLike<number>) =>
+  b[0] === ADDRESS && (b[1] === 0x03 || b[1] === 0x04) && b[2] === 0 && b[3] === 0 && b[4] === 0 && b[5] === REG_COUNT
+
+/** Reassembles 168-byte responses from BLE notification chunks of any size. */
+export class FrameAssembler {
+  rejected = 0
+  /** CRC failed three times in a row with no success: our CRC assumption is wrong for this station. */
+  crcIgnored = false
+  private failsInRow = 0
+  private buf: number[] = []
+
+  push(chunk: Uint8Array): Frame[] {
+    // A notification that is a whole response but not the exact 168-byte shape we expect
+    // (other header tail, more registers): read it the way ESP-FBot and the dandwhelan
+    // app do — registers from byte 6 — rather than show nothing.
+    const fn = chunk[1]
+    if (
+      !this.buf.length &&
+      chunk.length >= FRAME_LEN - 2 &&
+      chunk[0] === ADDRESS &&
+      (fn === 0x03 || fn === 0x04) &&
+      !(chunk.length === FRAME_LEN && isStrictHeader(chunk))
+    )
+      return [{ fn, regs: regsAt(chunk) }]
+
+    this.buf.push(...chunk)
+    const frames: Frame[] = []
+    for (;;) {
+      const start = this.findHeader()
+      if (start < 0) {
+        this.buf = []
+        break
+      }
+      this.buf.splice(0, start)
+      if (this.buf.length < FRAME_LEN) break
+
+      const bytes = new Uint8Array(this.buf.slice(0, FRAME_LEN))
+      const crc = crc16modbus(bytes.subarray(0, FRAME_LEN - 2))
+      const hi = bytes[FRAME_LEN - 2]
+      const lo = bytes[FRAME_LEN - 1]
+      // Request CRC is high byte first; response order is documented the same
+      // way but unverified, so accept both.
+      const crcOk = (hi === crc >> 8 && lo === (crc & 0xff)) || (lo === crc >> 8 && hi === (crc & 0xff))
+      if (crcOk) this.failsInRow = 0
+      else if (!this.crcIgnored && ++this.failsInRow >= 3) this.crcIgnored = true // systematic, not noise
+      if (crcOk || this.crcIgnored) {
+        frames.push({ fn: bytes[1] as 0x03 | 0x04, regs: regsAt(bytes) })
+        this.buf.splice(0, FRAME_LEN)
+      } else {
+        this.rejected++
+        this.buf.splice(0, 1)
+      }
+    }
+    return frames
+  }
+
+  /** Index of the first position that is, or could still become, a response header. */
+  private findHeader(): number {
+    const b = this.buf
+    for (let i = 0; i < b.length; i++) {
+      const want = [ADDRESS, -1, 0, 0, 0, REG_COUNT]
+      let ok = true
+      for (let k = 0; k < want.length && i + k < b.length; k++) {
+        const v = b[i + k]
+        if (k === 1 ? v !== 0x03 && v !== 0x04 : v !== want[k]) {
+          ok = false
+          break
+        }
+      }
+      if (ok) return i
+    }
+    return -1
+  }
+}
+
+export interface Status {
+  acIn: number
+  dcIn: number
+  inTotal: number
+  acOutV: number
+  acOutHz: number
+  gridHz: number
+  usbA: [number, number]
+  usbC: [number, number, number, number]
+  outTotal: number
+  outputs: { usb: boolean; dc: boolean; ac: boolean; light: boolean }
+  soc: number
+  extra: [number | null, number | null]
+  minutesToFull: number
+  minutesLeft: number
+  raw: number[]
+}
+
+const tenth = (r: number) => r / 10
+const extraBattery = (r: number) => (r === 0 ? null : (r - 10) / 10)
+const bit = (r: number, n: number) => ((r >> n) & 1) === 1
+
+export function decodeStatus(r: number[]): Status {
+  return {
+    acIn: r[3],
+    dcIn: r[4],
+    inTotal: r[6],
+    acOutV: tenth(r[18]),
+    acOutHz: tenth(r[19]),
+    gridHz: r[22] / 100,
+    usbA: [tenth(r[30]), tenth(r[31])],
+    usbC: [tenth(r[34]), tenth(r[35]), tenth(r[36]), tenth(r[37])],
+    outTotal: r[39],
+    outputs: { usb: bit(r[41], 9), dc: bit(r[41], 10), ac: bit(r[41], 11), light: bit(r[41], 12) },
+    soc: tenth(r[56]),
+    extra: [extraBattery(r[53]), extraBattery(r[55])],
+    minutesToFull: r[58],
+    minutesLeft: r[59],
+    raw: r,
+  }
+}
+
+export interface Settings {
+  acChargeLevel: number
+  acChargeW: number
+  lightMode: 'off' | 'on' | 'sos' | 'flash'
+  keySound: boolean
+  silentCharge: boolean
+  dischargeLimit: number
+  chargeLimit: number
+  raw: number[]
+}
+
+const AC_CHARGE_W = [300, 500, 700, 900, 1100]
+const LIGHT_MODES = ['off', 'on', 'sos', 'flash'] as const
+
+export function decodeSettings(r: number[]): Settings {
+  return {
+    acChargeLevel: r[13],
+    acChargeW: AC_CHARGE_W[r[13] - 1] ?? 0,
+    lightMode: LIGHT_MODES[r[27]] ?? 'off',
+    keySound: r[56] !== 0,
+    silentCharge: r[57] !== 0,
+    dischargeLimit: tenth(r[66]),
+    chargeLimit: tenth(r[67]),
+    raw: r,
+  }
+}

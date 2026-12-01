@@ -1,0 +1,272 @@
+import { describe, expect, test, vi } from 'vitest'
+import { effectScope, nextTick, ref } from 'vue'
+import { decodeSettings } from './protocol'
+import { regsFrom, status } from './fixtures'
+import type { Point } from './history'
+import {
+  BUILTIN, checkCondition, describeCondition, gridSince, messageOf, ruleState, rulesFromPrefs, stepRules, trackGrid,
+  type Condition, type Ctx, type Rule,
+} from './scenarios'
+
+const MIN = 60_000
+const now = new Date(2026, 10, 30, 12, 30).getTime()
+const settings = decodeSettings(regsFrom({ 66: 100, 67: 1000 })) // limits 10 % and 100 %
+const ctx = (over: Partial<Ctx> = {}): Ctx => ({
+  now, status: status({ soc: 64, outTotal: 300, minutesLeft: 200, gridHz: 0 }), settings, state: 'connected',
+  lastUpdate: now, gridOffSince: now - 134 * MIN, gridOnSince: null, returnAt: null, ...over,
+})
+const rule = (over: Partial<Rule> = {}): Rule => ({
+  id: 'r1', on: true, when: [{ kind: 'socBelow', pct: 20 }], everyMin: 0, ...over,
+})
+
+describe('checkCondition', () => {
+  test('charge below / above: the threshold itself counts ("спрацює на 20 %")', () => {
+    expect(checkCondition({ kind: 'socBelow', pct: 20 }, ctx({ status: status({ soc: 20 }) })).ok).toBe(true)
+    expect(checkCondition({ kind: 'socBelow', pct: 20 }, ctx({ status: status({ soc: 21 }) })).ok).toBe(false)
+    expect(checkCondition({ kind: 'socBelow', pct: 20 }, ctx()).why).toBe('заряд 64 %, спрацює на 20 %')
+    expect(checkCondition({ kind: 'socAbove', pct: 90 }, ctx({ status: status({ soc: 95 }) })).ok).toBe(true)
+  })
+
+  test('no power for longer than N minutes', () => {
+    expect(checkCondition({ kind: 'gridOff', min: 5 }, ctx())).toEqual({ ok: true, why: 'світла немає вже 2 год 14 хв' })
+    expect(checkCondition({ kind: 'gridOff', min: 5 }, ctx({ gridOffSince: now - 3 * MIN })).ok).toBe(false)
+    expect(checkCondition({ kind: 'gridOff', min: 0 }, ctx({ gridOffSince: null })).ok).toBe(true) // "щойно зникло"
+    expect(checkCondition({ kind: 'gridOff', min: 5 }, ctx({ gridOffSince: null })).ok).toBe(null) // how long is unknown: neither true nor false
+    expect(checkCondition({ kind: 'gridOff', min: 0 }, ctx({ status: status({ gridHz: 50 }) }))).toEqual({ ok: false, why: 'світло є' })
+  })
+
+  test('power back for N minutes', () => {
+    const on = ctx({ status: status({ gridHz: 50 }), gridOffSince: null, gridOnSince: now - 3 * MIN })
+    expect(checkCondition({ kind: 'gridOn', min: 2 }, on).ok).toBe(true)
+    expect(checkCondition({ kind: 'gridOn', min: 5 }, on).ok).toBe(false)
+    expect(checkCondition({ kind: 'gridOn', min: 0 }, ctx()).ok).toBe(false)
+  })
+
+  test('the station will not last until the scheduled power return', () => {
+    const c = { kind: 'shortOfReturn' } as const
+    expect(checkCondition(c, ctx()).ok).toBe(false)
+    expect(checkCondition(c, ctx()).why).toBe('не вказано, коли дадуть світло')
+    expect(checkCondition(c, ctx({ returnAt: new Date(now + 250 * MIN) })).ok).toBe(true)
+    expect(checkCondition(c, ctx({ returnAt: new Date(now + 100 * MIN) })).ok).toBe(false)
+    // Grid on: the light is already here, whatever the station draws.
+    expect(checkCondition(c, ctx({ returnAt: new Date(now + 250 * MIN), status: status({ soc: 64, outTotal: 300, minutesLeft: 200, gridHz: 50 }) }))).toEqual({ ok: false, why: 'світло є' })
+  })
+
+  test('charged to the limit, and the link lost for N minutes', () => {
+    expect(checkCondition({ kind: 'charged' }, ctx({ status: status({ soc: 100 }) })).ok).toBe(true)
+    expect(checkCondition({ kind: 'charged' }, ctx()).ok).toBe(false)
+    expect(checkCondition({ kind: 'linkLost', min: 10 }, ctx({ state: 'reconnecting', lastUpdate: now - 12 * MIN })).ok).toBe(true)
+    expect(checkCondition({ kind: 'linkLost', min: 10 }, ctx({ state: 'reconnecting', lastUpdate: now - 5 * MIN })).ok).toBe(false)
+    expect(checkCondition({ kind: 'linkLost', min: 10 }, ctx()).why).toBe('станція на зв’язку')
+    // Disconnected on purpose: not a lost link.
+    expect(checkCondition({ kind: 'linkLost', min: 10 }, ctx({ state: 'idle', lastUpdate: now - 12 * MIN })).ok).toBe(false)
+  })
+
+  test('old numbers while the link is down are not judged: the station conditions are unknown', () => {
+    const old = ctx({ state: 'reconnecting', lastUpdate: now - 5 * MIN, status: status({ soc: 15, gridHz: 0 }) })
+    expect(checkCondition({ kind: 'socBelow', pct: 20 }, old).ok).toBe(null)
+    expect(checkCondition({ kind: 'gridOff', min: 0 }, old).ok).toBe(null)
+    expect(checkCondition({ kind: 'socBelow', pct: 20 }, ctx({ state: 'idle' }))).toEqual({ ok: null, why: 'станцію не підключено' })
+  })
+
+  test('a condition this version does not know, or with an emptied number, never holds and never throws', () => {
+    expect(checkCondition({ kind: 'haEntity' } as unknown as Condition, ctx()).ok).toBe(false)
+    expect(checkCondition({ kind: 'socAbove', pct: '' } as unknown as Condition, ctx()).ok).toBe(false)
+    expect(checkCondition({ kind: 'linkLost', min: '' } as unknown as Condition, ctx({ state: 'reconnecting', lastUpdate: now })).ok).toBe(false)
+    expect(describeCondition({ kind: 'haEntity' } as unknown as Condition)).toBe('невідома умова')
+    expect(stepRules([rule({ when: [{ kind: 'haEntity' } as unknown as Condition] })], { r1: false }, {}, ctx()).fired).toEqual([])
+  })
+
+  test('nothing from the station yet: a charge condition is not true', () => {
+    expect(checkCondition({ kind: 'socBelow', pct: 20 }, ctx({ status: null }))).toEqual({ ok: null, why: 'немає даних від станції' })
+  })
+})
+
+describe('stepRules', () => {
+  test('the first check only remembers the state: opening the site never fires', () => {
+    const low = ctx({ status: status({ soc: 15 }) })
+    const r = stepRules([rule()], {}, {}, low)
+    expect(r.fired).toEqual([])
+    expect(r.was).toEqual({ r1: true })
+  })
+
+  test('fires once when all conditions become true, not on every frame after', () => {
+    const first = stepRules([rule()], { r1: false }, {}, ctx({ status: status({ soc: 21 }) }))
+    expect(first.fired).toEqual([])
+    const second = stepRules([rule()], first.was, {}, ctx({ status: status({ soc: 20 }) }))
+    expect(second.fired.map((f) => f.rule.id)).toEqual(['r1'])
+    expect(second.firedAt).toEqual({ r1: now })
+    const third = stepRules([rule()], second.was, second.firedAt, ctx({ status: status({ soc: 19 }) }))
+    expect(third.fired).toEqual([])
+  })
+
+  test('"не частіше ніж раз на N хв" holds back a repeat inside the window', () => {
+    const r = rule({ everyMin: 30 })
+    const again = stepRules([r], { r1: false }, { r1: now - 10 * MIN }, ctx({ status: status({ soc: 15 }) }))
+    expect(again.fired).toEqual([])
+    const later = stepRules([r], { r1: false }, { r1: now - 40 * MIN }, ctx({ status: status({ soc: 15 }) }))
+    expect(later.fired).toHaveLength(1)
+  })
+
+  test('an unknown check keeps the last known state: the first known one only sets it, a return to the same never fires', () => {
+    const r = rule({ when: [{ kind: 'gridOff', min: 5 }] })
+    // Opened during an outage the history has not joined up yet: unknown, then known — no notification.
+    const first = stepRules([r], {}, {}, ctx({ gridOffSince: null }))
+    expect(first.was).toEqual({})
+    expect(stepRules([r], first.was, {}, ctx()).fired).toEqual([])
+    // Fired, then the link dropped and came back during the same outage: not again.
+    const lost = stepRules([r], { r1: true }, { r1: now - 30 * MIN }, ctx({ state: 'reconnecting' }))
+    expect(lost.was).toEqual({ r1: true })
+    const back = stepRules([r], lost.was, lost.firedAt, ctx({ gridOffSince: null }))
+    expect(stepRules([r], back.was, back.firedAt, ctx()).fired).toEqual([])
+  })
+
+  test('a switched-off rule and a rule without conditions never fire', () => {
+    const low = ctx({ status: status({ soc: 15 }) })
+    expect(stepRules([rule({ on: false })], { r1: false }, {}, low).fired).toEqual([])
+    expect(stepRules([rule({ when: [] })], { r1: false }, {}, low).fired).toEqual([])
+  })
+})
+
+describe('texts', () => {
+  test('conditions in words, as on the mockup chips', () => {
+    expect(describeCondition({ kind: 'gridOff', min: 5 })).toBe('світла немає 5 хв')
+    expect(describeCondition({ kind: 'gridOff', min: 0 })).toBe('зникло світло')
+    expect(describeCondition({ kind: 'socBelow', pct: 20 })).toBe('заряд станції нижче 20 %')
+    expect(describeCondition({ kind: 'shortOfReturn' })).toBe('станція сяде раніше, ніж дадуть світло')
+  })
+
+  test('state line: waiting, fired today, switched off', () => {
+    expect(ruleState(rule(), null, ctx())).toEqual({ text: 'Чекає: заряд 64 %, спрацює на 20 %', tone: 'normal' })
+    const firedAt = new Date(2026, 10, 30, 12, 5).getTime()
+    expect(ruleState(rule(), firedAt, ctx({ status: status({ soc: 15 }) }))).toEqual({ text: 'Спрацював сьогодні о 12:05', tone: 'warn' })
+    expect(ruleState(rule(), firedAt, ctx()).text).toBe('Чекає: заряд 64 %, спрацює на 20 % · востаннє сьогодні о 12:05')
+    expect(ruleState(rule({ on: false }), null, ctx())).toEqual({ text: 'Вимкнено — не спрацює', tone: 'muted' })
+    // True already when the site opened: says what holds now, and that it fires on the next change.
+    expect(ruleState(rule({ when: [{ kind: 'gridOff', min: 0 }] }), null, ctx())).toEqual({
+      text: 'Зараз світла немає вже 2 год 14 хв — спрацює наступного разу', tone: 'normal',
+    })
+  })
+
+  test('the notification says what happened, with the threshold set in the row', () => {
+    expect(messageOf({ kind: 'socBelow', pct: 25 })).toBe('Заряд станції нижче 25 %')
+    expect(messageOf({ kind: 'gridOff', min: 0 })).toBe('Зникло світло — станція працює від батареї')
+    expect(messageOf({ kind: 'linkLost', min: 15 })).toBe('Немає зв’язку зі станцією 15 хв')
+  })
+})
+
+describe('gridSince', () => {
+  const pts = (from: number, grid: boolean[]): Point[] => grid.map((g, i) => ({ t: from + i * MIN, soc: 50, inW: 0, outW: 100, grid: g }))
+
+  test('grid off now: since the start of the current outage', () => {
+    const h = pts(now - 10 * MIN, [true, true, true, true, false, false, false, false, false, false])
+    expect(gridSince(h, now)).toEqual({ off: now - 6 * MIN, on: null })
+  })
+
+  test('grid on now: since the end of the last outage', () => {
+    const h = pts(now - 10 * MIN, [false, false, false, true, true, true, true, true, true, true])
+    expect(gridSince(h, now)).toEqual({ off: null, on: now - 7 * MIN })
+  })
+
+  test('a blink the minute history does not keep: the live samples know when the power came back', () => {
+    const h = pts(now - 100 * MIN, Array.from({ length: 100 }, (_, i) => i > 5)) // an old outage ended 94 min ago
+    let live: ReturnType<typeof trackGrid> | null = null
+    for (let t = now - 100_000; t <= now; t += 10_000) live = trackGrid(live, t >= now - 30_000, t) // off, then on again 30 s ago
+    expect(gridSince(h, now, live)).toEqual({ off: null, on: now - 30_000 })
+    // Only seen on so far: when it came on is not known from the samples, the history says it.
+    expect(gridSince(h, now, trackGrid(null, true, now))).toEqual({ off: null, on: now - 94 * MIN })
+  })
+
+  test('a gap in the samples (link lost) forgets the live start', () => {
+    const live = trackGrid(trackGrid(trackGrid(null, false, now - 10 * MIN), true, now - 9 * MIN), true, now)
+    expect(live.since).toBe(null)
+  })
+})
+
+describe('useScenarios', () => {
+  test('always the six notifications: stored switches and thresholds kept, others and broken entries left out', async () => {
+    vi.resetModules()
+    const low = { id: 'low', name: 'old', on: false, when: [{ kind: 'socBelow', pct: 25 }], then: [], everyMin: 15 }
+    const custom = { id: 'r-abc', name: 'x', on: true, when: [{ kind: 'charged' }], then: [], everyMin: 0 }
+    const badLink = { id: 'link', on: true, when: [{ kind: 'linkLost', min: '' }], everyMin: 30 }
+    const saved: Record<string, string> = { 'smd-scenarios': JSON.stringify([null, { id: 'x', on: true }, low, custom, badLink]) }
+    vi.stubGlobal('localStorage', { getItem: (k: string) => saved[k] ?? null, setItem: (k: string, v: string) => (saved[k] = v) })
+    const { useScenarios: fresh } = await import('./scenarios')
+    const rules = fresh().rules.value
+    expect(rules.map((r) => r.id)).toEqual(BUILTIN.map((r) => r.id))
+    expect(rules.find((r) => r.id === 'low')).toEqual({ id: 'low', on: false, when: [{ kind: 'socBelow', pct: 25 }], everyMin: 15 })
+    expect(rules.find((r) => r.id === 'link')).toMatchObject({ on: true, when: [{ kind: 'linkLost', min: '' }] }) // being typed in: kept as is
+    vi.resetModules()
+    delete saved['smd-scenarios']
+    saved['smd-alerts'] = JSON.stringify({ lowAt: null })
+    const { useScenarios: migrated } = await import('./scenarios')
+    expect(migrated().rules.value.find((r) => r.id === 'low')!.when[0]).toEqual({ kind: 'socBelow', pct: 20 })
+    vi.unstubAllGlobals()
+  })
+
+  test('editing one rule does not make another miss its change', async () => {
+    vi.resetModules()
+    vi.useFakeTimers({ now })
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
+    const { useScenarios: fresh, watchScenarios } = await import('./scenarios')
+    const st = { status: ref(status({ soc: 22, gridHz: 0 })), settings: ref(settings), state: ref('connected'), lastUpdate: ref(now), history: ref([]), deviceName: ref(null) }
+    watchScenarios(st as never)
+    const { rules, firedAt } = fresh()
+    await nextTick()
+    st.status.value = status({ soc: 21, gridHz: 0 }) // seeds: "low" (20 %) is false
+    await nextTick()
+    rules.value.find((r) => r.id === 'link')!.when = [{ kind: 'linkLost', min: 20 }] // another rule edited
+    await nextTick()
+    st.status.value = status({ soc: 20, gridHz: 0 })
+    await nextTick()
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    expect(firedAt.value.low).toBe(now)
+  })
+
+  test('a notification is titled with the station’s name', async () => {
+    vi.resetModules()
+    const saved: Record<string, string> = { 'smd-station-names': JSON.stringify({ names: { 'POWER-0084': 'Вітальня' } }) }
+    const sent: string[][] = []
+    vi.stubGlobal('localStorage', { getItem: (k: string) => saved[k] ?? null, setItem: (k: string, v: string) => (saved[k] = v) })
+    vi.stubGlobal('navigator', {})
+    vi.stubGlobal('Notification', class { static permission = 'granted'; constructor(t: string, o: { body: string }) { sent.push([t, o.body]) } })
+    const { watchScenarios } = await import('./scenarios')
+    const st = { status: ref(status({ soc: 21, gridHz: 0 })), settings: ref(settings), state: ref('connected'), lastUpdate: ref(now), history: ref([]), deviceName: ref('POWER-0084') }
+    watchScenarios(st as never)
+    st.status.value = status({ soc: 21, gridHz: 0 })
+    await nextTick()
+    st.status.value = status({ soc: 20, gridHz: 0 })
+    await nextTick()
+    for (let i = 0; i < 5; i++) await Promise.resolve()
+    vi.unstubAllGlobals()
+    expect(sent).toEqual([['Вітальня', 'Заряд станції нижче 20 %']])
+  })
+
+  test('rules keep being saved after the page that first opened them is closed', async () => {
+    vi.resetModules()
+    const saved: Record<string, string> = {}
+    vi.stubGlobal('localStorage', { getItem: (k: string) => saved[k] ?? null, setItem: (k: string, v: string) => (saved[k] = v) })
+    const { useScenarios: fresh } = await import('./scenarios')
+    const page = effectScope()
+    const { rules } = page.run(() => fresh())!
+    page.stop()
+    rules.value[0].on = !rules.value[0].on
+    await nextTick()
+    vi.unstubAllGlobals()
+    expect(JSON.parse(saved['smd-scenarios'])[0].on).toBe(rules.value[0].on)
+  })
+})
+
+describe('rulesFromPrefs', () => {
+  test('the old notification settings become rules with the same thresholds', () => {
+    const rules = rulesFromPrefs({ low: true, lowAt: 25, gridLost: false, full: true })
+    expect(rules.map((r) => [r.when[0], r.on])).toEqual([
+      [{ kind: 'socBelow', pct: 25 }, true],
+      [{ kind: 'gridOff', min: 0 }, false],
+      [{ kind: 'charged' }, true],
+      [{ kind: 'shortOfReturn' }, true],
+    ])
+    expect(new Set(rules.map((r) => r.id)).size).toBe(4)
+  })
+})

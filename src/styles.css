@@ -1,0 +1,85 @@
+:root {
+  --bg: #0E1013;
+  --surface: #16191E;
+  --raised: #1E2229;
+  --line: #262A31;
+  --text: #ECEEF1;
+  --text-2: #C9CED6;
+  --muted: #9AA1AD;
+  --ok: #4CC38A;
+  --warn: #F2B84B;
+  --err: #F2645A;
+  --info: #6AA8FF;
+  --link: #9CC4FF;
+  --display: 'Manrope Variable', 'Inter Variable', system-ui, sans-serif;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+/* Room for the scrollbar on every page: short pages have none, and the column would shift 8 px sideways between pages. */
+html { scrollbar-gutter: stable; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  /* Line height "normal", as in the mockups; running text below sets its own. */
+  font: 16px/normal 'Inter Variable', system-ui, "Segoe UI", Roboto, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Same column as the mockups: 1240 wide with 24 px sides. */
+#app { max-width: 1240px; margin: 0 auto; padding: 24px 24px 56px; }
+@media (max-width: 600px) { #app { padding: 16px 16px 48px; } }
+
+h1, h2, h3 { margin: 0; font-family: var(--display); }
+p { line-height: 1.45; }
+h1 { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; }
+h2 { font-size: 18px; font-weight: 700; }
+
+button {
+  font: inherit;
+  font-weight: 600;
+  color: var(--bg);
+  background: var(--text);
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+}
+button.ghost { background: transparent; color: var(--text-2); border: 1px solid var(--line); }
+button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
+
+a { color: var(--link); }
+
+.seg { display: inline-flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); }
+.seg button { min-height: 38px; padding: 0 14px; border-radius: 9px; background: transparent; color: var(--text-2); font-size: 14px; }
+.seg button[aria-pressed="true"] { background: var(--text); color: var(--bg); }
+
+.card { padding: 22px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); }
+.label { font-size: 14px; color: var(--muted); }
+.big { font-family: var(--display); font-size: 44px; font-weight: 800; line-height: 1; }
+.note { font-size: 13px; color: var(--muted); line-height: 1.45; }
+.grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.stack { display: flex; flex-direction: column; gap: 20px; }
+.muted { color: var(--muted); }
+
+/* Key for the grey "без світла" bands of LineChart. */
+.hatch-key { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; color: var(--text-2); }
+.hatch-key i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; border: 1px solid #333842; background: #1C2027; }
+
+/* Breadcrumbs above the device and scenario pages, as in the mockups. */
+.crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; color: var(--muted); }
+.crumbs a { display: inline-flex; align-items: center; min-height: 44px; color: var(--link); text-decoration: none; }
+
+/* Secondary button or link-button ("Відкрити", "Запустити зараз") and the blue accent one ("Новий сценарій"). */
+.secondary { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 16px; border-radius: 10px; background: var(--raised); border: 1px solid #333842; color: var(--text); font-size: 14px; font-weight: 600; text-decoration: none; }
+.accent { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 18px; border-radius: 12px; background: var(--info); color: #0B1A33; font-size: 15px; font-weight: 700; text-decoration: none; }
+
+/* On/off switch of a scenario. */
+.switch { position: relative; flex: none; width: 52px; height: 30px; min-height: 0; padding: 0; border-radius: 15px; background: #3A3F49; }
+.switch::after { content: ''; position: absolute; top: 4px; left: 4px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: left 0.15s; }
+.switch[aria-checked='true'] { background: var(--info); }
+.switch[aria-checked='true']::after { left: 26px; }
