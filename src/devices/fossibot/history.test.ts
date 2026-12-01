@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { MinuteAggregator, dailyEnergy, downsample, historyCsv, outages, splitGaps, tickLabel, tickStepMin, timeTicks, trimHistory, type Point } from './history'
+import { MinuteAggregator, dailyEnergy, downsample, historyCsv, outages, rawCsv, splitGaps, tickLabel, tickStepMin, timeTicks, trimHistory, type Point, type RawMinute } from './history'
 import { status } from './fixtures'
 import { demoHistory } from './demo'
 
@@ -304,6 +304,54 @@ describe('IndexedDB storage', () => {
     expect(await loadHistory()).toEqual([y12, y13, today])
     expect([...idb.data.keys()].sort()).toEqual(['fossibot-history-2026-11-29', 'fossibot-history-2026-11-30'])
     expect(idb.data.get('fossibot-history-2026-11-29')).toEqual([y12, y13])
+  })
+
+  const raw = (t: number, v: number): RawMinute => ({ t, s: Array(80).fill(v) })
+  const day = 24 * 3600_000
+
+  test('raw registers: each minute goes into its day and comes back in time order', async () => {
+    const { saveRaw, loadRaw } = await storage()
+    const idb = fakeIndexedDB(false)
+    vi.stubGlobal('indexedDB', idb)
+    await saveRaw(raw(at(23, 59) - day, 1))
+    await saveRaw(raw(at(0, 1), 3))
+    await saveRaw(raw(at(0, 0), 2))
+    expect((await loadRaw()).map((m) => m.s[0])).toEqual([1, 2, 3])
+    expect([...idb.data.keys()].sort()).toEqual(['fossibot-raw-2026-11-29', 'fossibot-raw-2026-11-30'])
+  })
+
+  test('raw days past the week are dropped; history days are left alone, and history loading leaves raw days alone', async () => {
+    const { saveRaw, loadHistory } = await storage()
+    const idb = fakeIndexedDB(false)
+    vi.stubGlobal('indexedDB', idb)
+    idb.data.set('fossibot-raw-2026-11-22', [raw(at(12, 0) - 8 * day, 1)])
+    idb.data.set('fossibot-raw-2026-11-23', [raw(at(12, 0) - 7 * day, 1)])
+    idb.data.set('fossibot-history-2026-11-30', [pt(at(10, 0))])
+    await saveRaw(raw(at(12, 0), 2))
+    expect(await loadHistory()).toEqual([pt(at(10, 0))])
+    expect([...idb.data.keys()].sort()).toEqual(['fossibot-history-2026-11-30', 'fossibot-raw-2026-11-23', 'fossibot-raw-2026-11-30'])
+  })
+})
+
+describe('rawCsv', () => {
+  const regs = (v: number) => Array<number>(80).fill(v)
+  const names = (p: string) => Array.from({ length: 80 }, (_, i) => `${p}${i}`).join(';')
+
+  test('a row per minute: status registers, then settings carried on until they change', () => {
+    const rows = rawCsv([
+      { t: at(8, 5), s: regs(1), c: regs(7) },
+      { t: at(8, 6), s: regs(2) },
+      { t: at(8, 7), s: regs(3), c: regs(9) },
+    ]).split('\r\n')
+    expect(rows[0]).toBe(`﻿Час;${names('st')};${names('set')}`)
+    expect(rows[1]).toBe(`2026-11-30 08:05;${regs(1).join(';')};${regs(7).join(';')}`)
+    expect(rows[2]).toBe(`2026-11-30 08:06;${regs(2).join(';')};${regs(7).join(';')}`)
+    expect(rows[3]).toBe(`2026-11-30 08:07;${regs(3).join(';')};${regs(9).join(';')}`)
+    expect(rows[4]).toBe('')
+  })
+
+  test('before the first settings read the settings cells are empty', () => {
+    expect(rawCsv([{ t: at(8, 5), s: regs(0) }]).split('\r\n')[1]).toBe(`2026-11-30 08:05;${regs(0).join(';')}${';'.repeat(80)}`)
   })
 })
 

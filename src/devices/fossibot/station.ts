@@ -4,7 +4,7 @@ import { rememberStation } from './name'
 import { watchScenarios } from './scenarios'
 import { createDemoTransport, demoHistory } from './demo'
 import { addSample, smoothed, type EtaSample } from './eta'
-import { MinuteAggregator, loadHistory, mergePoints, saveHistory, trimHistory, type Point } from './history'
+import { MinuteAggregator, loadHistory, mergePoints, saveHistory, saveRaw, trimHistory, type Point } from './history'
 import { FrameAssembler, decodeSettings, decodeStatus, type Settings, type Status } from './protocol'
 import { addWear, loadWear, saveWear, type Wear } from './wear'
 
@@ -63,10 +63,17 @@ export function createStation(
       })
     : null
 
+  let savedSettings = '' // the settings registers last saved with the raw ones
+
   function record(s: Status) {
     const now = Date.now()
     const p = minutes.add(s, now)
     if (!p) return
+    // Raw registers too, every minute while connected, by themselves: the user need not remember to record them.
+    const c = settings.value?.raw
+    const changed = !!c && c.join() !== savedSettings
+    if (changed) savedSettings = c.join()
+    if (persist) void saveRaw({ t: now, s: s.raw, ...(changed && { c }) })
     history.value = trimHistory([...history.value, p], now)
     void loaded?.then(() => saveHistory(history.value))
     void (loaded ?? Promise.resolve()).then(() => {

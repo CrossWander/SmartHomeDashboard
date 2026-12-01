@@ -215,9 +215,9 @@ export function splitGaps(points: Point[], maxGapMs = 2 * MINUTE): Point[][] {
 const PREFIX = 'fossibot-history-'
 const LEGACY = 'fossibot-history' // everything in one array, as stored before days
 const pad = (n: number) => String(n).padStart(2, '0')
-function dayKey(t: number): string {
+function dayKey(t: number, prefix = PREFIX): string {
   const d = new Date(t)
-  return `${PREFIX}${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+  return `${prefix}${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
 const req = <T>(r: IDBRequest<T>) =>
   new Promise<T>((resolve, reject) => {
@@ -284,4 +284,51 @@ export async function saveHistory(points: Point[]): Promise<void> {
   } catch {
     dbp = undefined // storage full, private mode or a closed connection: try afresh next minute
   }
+}
+
+// Raw registers, a minute at a time, kept a week in days of their own ("fossibot-raw-2026-12-01"): only 22 of the
+// 80 registers are documented, and a few days of charging, discharging, full charge and night tell what the rest mean.
+const RAW = 'fossibot-raw-'
+
+/** s: the status registers (0x04); c: the settings registers (0x03), only when they changed. */
+export type RawMinute = { t: number; s: number[]; c?: number[] }
+
+/** Adds a minute to its day and drops raw days past the week. */
+export async function saveRaw(m: RawMinute): Promise<void> {
+  if (typeof indexedDB === 'undefined') return
+  try {
+    const key = dayKey(m.t, RAW)
+    const oldest = dayKey(m.t - 7 * DAY, RAW)
+    const store = (await db()).transaction('kv', 'readwrite').objectStore('kv')
+    const stored = (await req(store.get(key) as IDBRequest<RawMinute[] | undefined>)) ?? []
+    store.put([...stored, m], key)
+    for (const k of (await req(store.getAllKeys())) as string[]) if (k.startsWith(RAW) && k < oldest) store.delete(k)
+  } catch {
+    dbp = undefined // as for history: try afresh next minute
+  }
+}
+
+/** Every stored raw minute, in time order. */
+export async function loadRaw(): Promise<RawMinute[]> {
+  if (typeof indexedDB === 'undefined') return []
+  try {
+    const store = (await db()).transaction('kv', 'readonly').objectStore('kv')
+    const keys = ((await req(store.getAllKeys())) as string[]).filter((k) => k.startsWith(RAW))
+    const days = await Promise.all(keys.map((k) => req(store.get(k) as IDBRequest<RawMinute[] | undefined>)))
+    return days.flatMap((d) => d ?? []).sort((a, b) => a.t - b.t)
+  } catch {
+    dbp = undefined
+    return []
+  }
+}
+
+/** A row per minute: st0..st79, then set0..set79 carried on from the last settings read. Same Excel format as historyCsv. */
+export function rawCsv(minutes: RawMinute[]): string {
+  const names = (p: string) => Array.from({ length: 80 }, (_, i) => `${p}${i}`)
+  let c: (number | string)[] = Array(80).fill('')
+  const rows = minutes.map((m) => {
+    if (m.c) c = m.c
+    return [stamp(m.t), ...m.s, ...c].join(';') + '\r\n'
+  })
+  return [`\uFEFFЧас;${[...names('st'), ...names('set')].join(';')}\r\n`, ...rows].join('')
 }

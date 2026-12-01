@@ -1,14 +1,52 @@
 <script setup lang="ts">
-// No props: the "Діагностика" tab — raw registers and the connection log, for when numbers look wrong.
+// No props: the "Діагностика" tab — raw registers, their recording and the connection log, for when numbers look wrong.
+import { onMounted, onUnmounted, ref } from 'vue'
+import { loadRaw, rawCsv, stamp } from '../devices/fossibot/history'
+import { formatDuration } from '../devices/fossibot/runway'
 import { useStation } from '../devices/fossibot/station'
 import RawRegisters from './RawRegisters.vue'
 
 const { status, settings, rejected, log } = useStation()
+
+// What the station has recorded by itself (see saveRaw): minutes and the first of them.
+const rec = ref<{ n: number; from: number } | null>(null)
+async function refresh() {
+  const m = await loadRaw()
+  rec.value = m.length ? { n: m.length, from: m[0].t } : null
+}
+let tick = 0
+onMounted(() => {
+  void refresh()
+  tick = window.setInterval(refresh, 60_000)
+})
+onUnmounted(() => clearInterval(tick))
+const FROM = new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
+
+async function download() {
+  const url = URL.createObjectURL(new Blob([rawCsv(await loadRaw())], { type: 'text/csv;charset=utf-8' }))
+  Object.assign(document.createElement('a'), { href: url, download: `fossibot-registers-${stamp(Date.now()).slice(0, 10)}.csv` }).click()
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
+}
 </script>
 
 <template>
   <div class="stack">
     <RawRegisters :status="status?.raw ?? null" :settings="settings?.raw ?? null" :rejected="rejected" />
+    <section class="card rec" aria-labelledby="rec-h">
+      <div>
+        <h2 id="rec-h">Запис регістрів</h2>
+        <p class="note">
+          Сайт сам записує всі регістри щохвилини, поки станцію підключено, і тримає 7 днів.
+          <template v-if="rec">Записано <span class="nw">{{ formatDuration(rec.n) }}</span>, перший запис — {{ FROM.format(rec.from) }}.</template>
+          <template v-else>Поки нічого не записано.</template>
+        </p>
+        <p class="note">
+          Описано лише 22 з 80 регістрів. Кілька днів запису в різних режимах — заряд, розряд, <span class="nw">100 %</span>, ніч — покажуть, що
+          означають інші: зокрема 21-й і чи є дані про балансування комірок.
+        </p>
+      </div>
+      <button v-if="rec" type="button" class="ghost" @click="download">Завантажити CSV</button>
+    </section>
     <section class="card">
       <h2>Журнал підключення</h2>
       <ol v-if="log.length">
@@ -24,4 +62,9 @@ h2 { margin-bottom: 8px; }
 ol { margin: 0; padding: 0; list-style: none; font-family: ui-monospace, Consolas, monospace; font-size: 13px; color: var(--text-2); max-height: 420px; overflow: auto; }
 li { padding: 2px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 p { margin: 0; font-size: 14px; }
+.rec { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.rec > div { flex: 1 1 320px; }
+.rec .note { font-size: 13px; }
+.rec .note + .note { margin-top: 6px; }
+.nw { white-space: nowrap; }
 </style>

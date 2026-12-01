@@ -2,17 +2,21 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { bluetoothSupport, type Transport } from './ble'
 import { createStation, explainConnectError } from './station'
 import { frame, regsFrom } from './fixtures'
-import type { Point } from './history'
+import type { Point, RawMinute } from './history'
 
 const storage = vi.hoisted(() => ({
   load: null as null | (() => Promise<Point[]>),
   saved: [] as Point[][],
+  raw: [] as RawMinute[],
 }))
 vi.mock('./history', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./history')>()),
   loadHistory: () => (storage.load ? storage.load() : Promise.resolve([])),
   saveHistory: async (p: Point[]) => {
     storage.saved.push(p)
+  },
+  saveRaw: async (m: RawMinute) => {
+    storage.raw.push(m)
   },
 }))
 
@@ -53,6 +57,7 @@ beforeEach(() => {
 afterEach(() => {
   storage.load = null
   storage.saved = []
+  storage.raw = []
   vi.useRealTimers()
   vi.unstubAllGlobals()
 })
@@ -251,6 +256,18 @@ describe('createStation', () => {
     expect(st.history.value).toHaveLength(1)
     expect(loads).toBe(0)
     expect(storage.saved).toEqual([])
+    expect(storage.raw).toEqual([])
+  })
+
+  test('the raw registers are saved every minute, the settings ones only when they changed', async () => {
+    const t = fakeTransport()
+    t.answering = true
+    const st = createStation(t, { support: ok })
+    await st.connect()
+    await vi.advanceTimersByTimeAsync(3 * 60_000 + 5000)
+    expect(storage.raw).toHaveLength(3)
+    expect(storage.raw.every((m) => m.s.length === 80 && m.s[56] === 410)).toBe(true)
+    expect(storage.raw.map((m) => m.c?.[66])).toEqual([100, undefined, undefined])
   })
 
   test('battery cycles count from the stored week, go on with each new minute, and are kept', async () => {
