@@ -5,7 +5,7 @@ let touchTimer = 0
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { splitGaps, tickLabel, timeTicks, type Point } from '../devices/fossibot/history'
+import { gapKind, gapNote, splitGaps, tickLabel, timeTicks, type Point } from '../devices/fossibot/history'
 import { clock, formatDuration } from '../devices/fossibot/runway'
 
 export interface Series {
@@ -38,6 +38,12 @@ const props = withDefaults(
     height?: number
     /** Legend under the label; off when the card's header already has one. */
     legend?: boolean
+    /** Joins each line across a gap with a dashed one (the charge chart). */
+    bridge?: boolean
+    /** Says in each gap what the charge tells the station did then (the chart under the charge). */
+    gapNotes?: boolean
+    /** The last point before the window: a gap that began earlier (a night or days off) gets its line and note too. */
+    before?: Point | null
   }>(),
   { height: 180, legend: true },
 )
@@ -76,6 +82,42 @@ const paths = computed(() =>
       })
       .join(''),
   ),
+)
+// Where nothing was recorded: from the end of one piece of the line to the start of the next,
+// and from the last reading before the window when the first piece starts after a gap.
+const gaps = computed(() => {
+  const out = segments.value.slice(1).map((seg, i) => ({ a: segments.value[i].at(-1)!, b: seg[0] }))
+  const first = props.points[0]
+  if (props.before && first && first.t - props.before.t > (props.gapMs ?? 2 * 60_000)) out.unshift({ a: props.before, b: first })
+  return out
+})
+// A gap from before the window starts at its left edge, at the value the dashed line has there.
+const edge = (a: Point, b: Point, v: (p: Point) => number) => {
+  const t = Math.max(a.t, props.from)
+  return { t, v: v(a) + ((v(b) - v(a)) * (t - a.t)) / (b.t - a.t) }
+}
+const bridges = computed(() =>
+  props.bridge
+    ? props.series
+        .filter((s) => !s.area)
+        .flatMap((s) =>
+          gaps.value.map(({ a, b }) => {
+            const e = edge(a, b, s.value)
+            return { color: s.color, d: `M${x(e.t).toFixed(1)},${y(e.v).toFixed(1)}L${x(b.t).toFixed(1)},${y(s.value(b)).toFixed(1)}` }
+          }),
+        )
+    : [],
+)
+const NOTE_MIN = 96 // px: a narrower gap has no room for the words
+const notes = computed(() =>
+  props.gapNotes
+    ? gaps.value
+        .map(({ a, b }) => {
+          const left = x(Math.max(a.t, props.from))
+          return { left, width: x(b.t) - left, text: gapNote(gapKind(a, b)) }
+        })
+        .filter((n) => n.width >= NOTE_MIN)
+    : [],
 )
 // Areas first, so the lines stay on top.
 const order = computed(() => props.series.map((s, i) => ({ s, i })).sort((a, b) => Number(!!b.s.area) - Number(!!a.s.area)))
@@ -156,6 +198,7 @@ function onMove(e: PointerEvent) {
           <text v-for="v in yTicks" :key="v" :x="PAD.l - 8" :y="y(v) + 4" text-anchor="end">{{ v }}</text>
           <text v-for="k in xTicks" :key="k.t" :x="x(k.t)" :y="H - 6" text-anchor="middle">{{ k.label }}</text>
         </g>
+        <path v-for="(b, i) in bridges" :key="`b${i}`" :d="b.d" :stroke="b.color" class="bridge" />
         <template v-for="o in order" :key="o.s.name">
           <path v-if="o.s.area" :d="paths[o.i]" :fill="o.s.color" class="area" />
           <path v-else :d="paths[o.i]" :stroke="o.s.color" :stroke-width="o.s.width ?? 2" class="line" />
@@ -168,6 +211,7 @@ function onMove(e: PointerEvent) {
           <circle v-for="s in series" :key="s.name" :cx="x(hovered.t)" :cy="y(s.value(hovered))" r="4" :fill="s.color" class="dot" />
         </g>
       </svg>
+      <div v-for="(n, i) in notes" :key="i" class="gap-note" :style="{ left: `${n.left}px`, width: `${n.width}px`, top: `${PAD.t}px`, height: `${bottom - PAD.t}px` }">{{ n.text }}</div>
       <div v-if="hovered" class="tip" :style="tipStyle">
         <b>{{ tipTime(hovered.t) }}</b>
         <div v-for="s in series" :key="s.name"><i :style="{ background: s.color }"></i>{{ s.name }}: {{ num(s.value(hovered)) }} {{ unit }}</div>
@@ -188,6 +232,8 @@ svg { display: block; touch-action: pan-y; }
 .axis text { fill: var(--muted); font-size: 11px; }
 .line { fill: none; stroke-linejoin: round; stroke-linecap: round; }
 .area { opacity: 0.7; }
+.bridge { fill: none; stroke-width: 1.5; stroke-dasharray: 4 4; opacity: 0.6; }
+.gap-note { position: absolute; display: flex; align-items: center; justify-content: center; padding: 0 8px; text-align: center; font-size: 12px; line-height: 1.3; color: var(--muted); overflow: hidden; pointer-events: none; }
 .cross { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
 .dot { stroke: var(--surface); stroke-width: 2; }
 .tip { position: absolute; top: 8px; width: 150px; padding: 8px 10px; border-radius: 10px; background: var(--raised); border: 1px solid var(--line); font-size: 13px; pointer-events: none; }

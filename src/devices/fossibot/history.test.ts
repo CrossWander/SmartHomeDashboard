@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { MinuteAggregator, dailyEnergy, downsample, historyCsv, outages, rawCsv, splitGaps, tickLabel, tickStepMin, timeTicks, trimHistory, type Point, type RawMinute } from './history'
+import { MinuteAggregator, dailyEnergy, downsample, gapKind, gapNote, historyCsv, lastBefore, outages, rawCsv, splitGaps, tickLabel, tickStepMin, timeTicks, trimHistory, type Point, type RawMinute } from './history'
 import { status } from './fixtures'
 import { demoHistory } from './demo'
 
@@ -81,6 +81,62 @@ describe('outages', () => {
   test('energy used across a gap counts the charge the battery lost during it', () => {
     const p = [...run(at(9, 0), 3, false, 80), ...run(at(10, 0), 2, false, 70), ...run(at(10, 2), 1, true)]
     expect(outages(p, at(12, 0))[0].usedKWh).toBe(0.21) // 50 Wh recorded + 8 % of 2048 Wh
+  })
+
+  /** n one-minute points without the grid at a steady charge, 50 W out. */
+  const steady = (from: number, n: number, soc: number): Point[] =>
+    Array.from({ length: n }, (_, i) => ({ t: from + i * 60_000, soc, inW: 0, outW: 50, grid: false }))
+  const DAY = 24 * 3600_000
+
+  test('a long gap where the charge hardly fell (the station was off) is not an outage: it ends at the last record, a new one starts after', () => {
+    // The live case: 95 % at 21:00, the station off overnight, 92 % at 16:30 next day.
+    const p = [...steady(at(19, 40), 81, 95), ...steady(at(16, 30) + DAY, 5, 92)]
+    expect(outages(p, at(16, 35) + DAY).map((x) => [x.start, x.end])).toEqual([
+      [at(16, 30) + DAY, null],
+      [at(19, 40), at(21, 1)],
+    ])
+  })
+
+  test('a long gap where the charge kept falling (the station fed the house, the site was closed) stays one outage', () => {
+    const p = [...steady(at(9, 0), 3, 80), ...steady(at(12, 0), 3, 70), ...run(at(12, 3), 1, true)]
+    expect(outages(p, at(13, 0)).map((x) => [x.start, x.end])).toEqual([[at(9, 0), at(12, 3)]])
+  })
+
+  test('a gap of up to an hour stays one outage even when the charge did not move', () => {
+    const p = [...steady(at(9, 0), 3, 80), ...steady(at(9, 50), 3, 80), ...run(at(9, 53), 1, true)]
+    expect(outages(p, at(13, 0)).map((x) => [x.start, x.end])).toEqual([[at(9, 0), at(9, 53)]])
+  })
+})
+
+describe('lastBefore', () => {
+  test('the last point before a moment, or none', () => {
+    const p = [pt(at(9, 0)), pt(at(10, 0)), pt(at(11, 0))]
+    expect(lastBefore(p, at(10, 30))).toBe(p[1])
+    expect(lastBefore(p, at(10, 0))).toBe(p[0])
+    expect(lastBefore(p, at(8, 0))).toBeNull()
+  })
+})
+
+describe('gapKind', () => {
+  const p = (t: number, soc: number): Point => ({ t, soc, inW: 0, outW: 0 })
+
+  test('the charge hardly fell: the station was off or nothing was drawing from it', () => {
+    expect(gapKind(p(at(0, 0), 95), p(at(19, 30), 92))).toBe('off') // 0.15 % an hour
+  })
+
+  test('the charge fell at least 0.5 % an hour: the station fed the house', () => {
+    expect(gapKind(p(at(9, 0), 80), p(at(12, 0), 70))).toBe('feeding')
+    expect(gapKind(p(at(0, 0), 80), p(at(10, 0), 75))).toBe('feeding') // exactly 0.5 % an hour
+  })
+
+  test('the charge rose: the station was charging', () => {
+    expect(gapKind(p(at(9, 0), 30), p(at(12, 0), 60))).toBe('charging')
+  })
+
+  test('each kind has its note for the chart', () => {
+    expect(gapNote('off')).toBe('станція була вимкнена або без навантаження')
+    expect(gapNote('feeding')).toBe('сайт не записував — станція живила дім')
+    expect(gapNote('charging')).toBe('сайт не записував — станція заряджалась')
   })
 })
 

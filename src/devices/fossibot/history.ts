@@ -48,10 +48,36 @@ export type Outage = { start: number; end: number | null; minutes: number; usedK
 
 const GAP = 2 * MINUTE
 
+/** What the station did while nothing was recorded, told by its charge before (a) and after (b) the gap. */
+export type GapKind = 'off' | 'feeding' | 'charging'
+
 /**
- * Runs of minutes without the grid, newest first. A run continues across missing data
- * (site was closed) when the grid was off on both sides and the charge did not rise;
- * end null = still going on.
+ * Rose: it charged. Fell at least 0.5 % an hour: it fed the house (10 W is about that; 50 W is 2.4 % an hour).
+ * Otherwise it was off or nothing drew from it: a live night off went 95 → 92 % in 19.5 h, 0.15 % an hour.
+ */
+export function gapKind(a: Point, b: Point): GapKind {
+  if (b.soc > a.soc + 1) return 'charging'
+  return a.soc - b.soc >= (0.5 * (b.t - a.t)) / (60 * MINUTE) ? 'feeding' : 'off'
+}
+
+const GAP_NOTE: Record<GapKind, string> = {
+  off: 'станція була вимкнена або без навантаження',
+  feeding: 'сайт не записував — станція живила дім',
+  charging: 'сайт не записував — станція заряджалась',
+}
+export const gapNote = (k: GapKind) => GAP_NOTE[k]
+
+/** The last point before t (points in time order): where a gap that runs into a chart's window began. */
+export function lastBefore(points: Point[], t: number): Point | null {
+  for (let i = points.length - 1; i >= 0; i--) if (points[i].t < t) return points[i]
+  return null
+}
+
+/**
+ * Runs of minutes without the grid, newest first; end null = still going on. A run continues across
+ * missing data when the grid was off on both sides and, for a gap over an hour, the charge kept falling
+ * (the station fed the house while the site was closed). A gap where it charged, or a long one where it
+ * hardly moved (station off: the grid then is unknown), ends the run at the last record.
  */
 export function outages(points: Point[], nowMs: number): Outage[] {
   const out: Outage[] = []
@@ -85,7 +111,10 @@ export function outages(points: Point[], nowMs: number): Outage[] {
       continue
     }
     const prev = run.at(-1)
-    if (prev && p.t - prev.t > GAP && p.soc > prev.soc + 1) close() // charged during the gap: the grid was back
+    if (prev && p.t - prev.t > GAP) {
+      const kind = gapKind(prev, p)
+      if (kind === 'charging' || (kind === 'off' && p.t - prev.t > 60 * MINUTE)) close()
+    }
     run.push(p)
   }
   close()

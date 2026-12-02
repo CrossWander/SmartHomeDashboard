@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // No props: reads the minute history from useStation().
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { downsample, outages } from '../devices/fossibot/history'
+import { downsample, lastBefore, outages } from '../devices/fossibot/history'
 import { useStation } from '../devices/fossibot/station'
 import LineChart, { type Series } from './LineChart.vue'
 
@@ -35,6 +35,8 @@ const points = computed(() => {
   return long.value ? downsample(inside, 10) : inside
 })
 const gapMs = computed(() => (long.value ? 25 * 60_000 : undefined))
+// Where a gap that runs into the window began: a night or days with the station off.
+const before = computed(() => lastBefore(history.value, win.value.from))
 
 // Colours of the mockup: charge white, output amber, input a filled blue area.
 const SOC: Series[] = [{ name: 'заряд', color: '#ECEEF1', value: (p) => p.soc, width: 2.5, dot: true }]
@@ -63,8 +65,8 @@ const wMax = computed(() => Math.max(100, Math.ceil(Math.max(0, ...points.value.
     </div>
 
     <template v-if="points.length">
-      <LineChart v-model:hover="hover" label="заряд, %" unit="%" :points="points" :series="SOC" :y-max="100" :from="win.from" :to="win.to" :bands="bands" :gap-ms="gapMs" :height="170" :legend="false" />
-      <LineChart v-model:hover="hover" label="потужність, W" unit="W" :points="points" :series="POWER" :y-max="wMax" :from="win.from" :to="win.to" :bands="bands" :gap-ms="gapMs" :height="140" :legend="false" />
+      <LineChart v-model:hover="hover" label="заряд, %" unit="%" :points="points" :series="SOC" :y-max="100" :from="win.from" :to="win.to" :bands="bands" :gap-ms="gapMs" :height="170" :legend="false" :before="before" bridge />
+      <LineChart v-model:hover="hover" label="потужність, W" unit="W" :points="points" :series="POWER" :y-max="wMax" :from="win.from" :to="win.to" :bands="bands" :gap-ms="gapMs" :height="140" :legend="false" :before="before" gap-notes />
     </template>
     <p v-else class="muted">За цей період ще немає даних — вони пишуться, лише поки сайт відкритий і станцію підключено.</p>
   </section>

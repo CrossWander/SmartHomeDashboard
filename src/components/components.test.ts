@@ -191,6 +191,36 @@ describe('LineChart', () => {
     const xs = [...d.matchAll(/[ML]([\d.]+),/g)].map((m) => m[1])
     expect(new Set(xs).size).toBeGreaterThan(1)
   })
+
+  // The station was off for hours: 95 % before, 94 % four hours later (0.25 % an hour).
+  const gapped = [
+    { t: to - 5 * H, soc: 95, inW: 0, outW: 50 },
+    { t: to - 5 * H + 60_000, soc: 95, inW: 0, outW: 50 },
+    { t: to - H, soc: 94, inW: 0, outW: 50 },
+  ]
+
+  test('across a gap the charge goes on as a dashed line; the other chart says there what the charge tells', async () => {
+    const charge = await render(LineChart, { ...base, points: gapped, from: to - 6 * H, to, bridge: true })
+    expect(charge.match(/class="bridge"/g)).toHaveLength(1)
+    const power = text(await render(LineChart, { ...base, points: gapped, from: to - 6 * H, to, gapNotes: true }))
+    expect(power).toMatch(/станція була вимкнена або без навантаження/)
+  })
+
+  test('without asking, a chart draws nothing across a gap', async () => {
+    const html = await render(LineChart, { ...base, points: gapped, from: to - 6 * H, to })
+    expect(html).not.toMatch(/class="bridge"/)
+    expect(text(html)).not.toMatch(/вимкнена/)
+  })
+
+  test('a gap that began before the window (6 h of a night off) still gets its dashed line from the left edge, and its note', async () => {
+    const before = { t: to - 20 * H, soc: 95, inW: 0, outW: 50 } // the last reading, yesterday evening
+    const points = [{ t: to - H, soc: 94, inW: 0, outW: 45 }, { t: to - H + 60_000, soc: 94, inW: 0, outW: 45 }]
+    const charge = await render(LineChart, { ...base, points, before, from: to - 6 * H, to, bridge: true })
+    const d = charge.match(/<path[^>]*class="bridge"[^>]*>/)![0].match(/ d="M([\d.]+),/)![1]
+    expect(Number(d)).toBe(40) // the plot's left edge, not off the chart
+    const power = text(await render(LineChart, { ...base, points, before, from: to - 6 * H, to, gapNotes: true }))
+    expect(power).toMatch(/станція була вимкнена або без навантаження/)
+  })
 })
 
 describe('DetailPanel', () => {

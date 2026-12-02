@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { historyCsv, outages, stamp } from '../devices/fossibot/history'
+import { historyCsv, lastBefore, outages, stamp } from '../devices/fossibot/history'
 import { clock, formatDuration } from '../devices/fossibot/runway'
 import { useStation } from '../devices/fossibot/station'
 import LineChart, { type Series } from './LineChart.vue'
@@ -15,6 +15,7 @@ onUnmounted(() => clearInterval(tick))
 
 const hover = ref<number | null>(null)
 const points = computed(() => history.value.filter((p) => p.t >= now.value - DAY))
+const before = computed(() => lastBefore(history.value, now.value - DAY)) // where a gap into the window began
 const bands = computed(() =>
   outages(history.value, now.value)
     .map((o) => ({ from: o.start, to: o.end ?? now.value }))
@@ -63,8 +64,8 @@ function download() {
       </div>
       <template v-if="points.length">
         <p v-if="bands.length" class="hatch-key"><i aria-hidden="true"></i>без світла</p>
-        <LineChart v-model:hover="hover" label="Заряд, %" unit="%" :points="points" :series="SOC" :y-max="100" :from="now - DAY" :to="now" :bands="bands" />
-        <LineChart v-model:hover="hover" label="Потужність, W" unit="W" :points="points" :series="POWER" :y-max="wMax" :from="now - DAY" :to="now" :bands="bands" />
+        <LineChart v-model:hover="hover" label="Заряд, %" unit="%" :points="points" :series="SOC" :y-max="100" :from="now - DAY" :to="now" :bands="bands" :before="before" bridge />
+        <LineChart v-model:hover="hover" label="Потужність, W" unit="W" :points="points" :series="POWER" :y-max="wMax" :from="now - DAY" :to="now" :bands="bands" :before="before" gap-notes />
       </template>
       <p v-else class="muted">Ще немає даних. Підключіть станцію — перша точка з’явиться за хвилину.</p>
     </section>
