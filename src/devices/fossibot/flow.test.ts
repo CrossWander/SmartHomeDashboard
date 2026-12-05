@@ -1,0 +1,54 @@
+import { describe, expect, test } from 'vitest'
+import { arcPath, flowOf } from './flow'
+import { status } from './fixtures'
+
+const on = { usb: true, dc: false, ac: true, light: false }
+
+describe('flowOf', () => {
+  test('no grid: the battery feeds the sockets and USB; 12 V off', () => {
+    const f = flowOf(status({ soc: 41, outTotal: 420, usbA: [7.5, 0], usbC: [7.5, 0, 0, 0], outputs: on }))
+    expect(f.grid).toMatchObject({ on: false, text: 'немає', live: false })
+    expect(f.solar).toMatchObject({ on: false, text: 'немає', live: false })
+    expect(f.outputs.map((o) => [o.label, o.text, o.live])).toEqual([
+      ['Розетки 230 V', '≈ 405 W', true],
+      ['USB', '15 W', true],
+      ['Вихід 12 V', 'вимкнено', false],
+    ])
+    expect(f).toMatchObject({ soc: 41, kwh: '0,84', net: -420, outW: 420 })
+  })
+
+  test('grid charging: its watts flow in, the battery gains what the house does not take', () => {
+    const f = flowOf(status({ soc: 60, gridHz: 50, acIn: 1100, inTotal: 1100, outTotal: 150, outputs: on }))
+    expect(f.grid).toMatchObject({ on: true, text: '1100 W', live: true })
+    expect(f.net).toBe(950)
+    expect(f.inW).toBe(1100)
+  })
+
+  test('grid present but not taking power: «є», no moving line', () => {
+    expect(flowOf(status({ soc: 100, gridHz: 50, acIn: 0 })).grid).toMatchObject({ on: true, text: 'є', live: false })
+  })
+
+  test('solar in watts when it gives any', () => {
+    expect(flowOf(status({ dcIn: 180, inTotal: 180 })).solar).toMatchObject({ on: true, text: '180 W', live: true })
+  })
+
+  test('sockets with the 12 V output on: their watts are unknown, both just «увімкнено»', () => {
+    const f = flowOf(status({ outTotal: 420, outputs: { ...on, dc: true } }))
+    expect(f.outputs.map((o) => [o.text, o.live])).toEqual([
+      ['увімкнено', true],
+      ['0 W', false],
+      ['увімкнено', true],
+    ])
+  })
+})
+
+describe('arcPath', () => {
+  test('the output arc on the right, a quarter circle for 1200 W; the input arc on the left', () => {
+    expect(arcPath(1200, 'out')).toBe('M232.0 68.0 A116 116 0 0 1 232.0 232.0')
+    expect(arcPath(1200, 'in')).toBe('M68.0 232.0 A116 116 0 0 1 68.0 68.0')
+  })
+  test('nothing for no watts; never past a half circle', () => {
+    expect(arcPath(0, 'in')).toBeNull()
+    expect(arcPath(9000, 'out')).toBe(arcPath(2400, 'out'))
+  })
+})

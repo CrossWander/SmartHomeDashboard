@@ -5,8 +5,10 @@ import ChargeCard from './ChargeCard.vue'
 import ConnectionInfo from './ConnectionInfo.vue'
 import ConnectionLog from './ConnectionLog.vue'
 import DetailPanel from './DetailPanel.vue'
+import EnergyFlowCard from './EnergyFlowCard.vue'
 import EventsCard from './EventsCard.vue'
 import FlowCard from './FlowCard.vue'
+import { flowView } from './flowView'
 import Glossary from './Glossary.vue'
 import MetricsTable from './MetricsTable.vue'
 import OutagesCard from './OutagesCard.vue'
@@ -26,7 +28,8 @@ const waiting = computed(() => state.value === 'connected' || state.value === 'r
   <!-- Layout of the mockups "2 · Пристрій — простий режим" and "3 · Пристрій — детальний режим". -->
   <div v-if="status && mode === 'simple'" class="stack">
     <RunwayCard :status="status" :stale="stale" :as-of="lastUpdate" :limit="settings?.chargeLimit" />
-    <div class="grid" :class="{ dim: stale }">
+    <EnergyFlowCard v-if="flowView !== 'text'" :status="status" :stale="stale" />
+    <div v-else class="grid" :class="{ dim: stale }">
       <ChargeCard :status="status" :settings="settings" :stale="stale" />
       <FlowCard :status="status" :settings="settings" />
     </div>

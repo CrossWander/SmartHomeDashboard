@@ -4,13 +4,17 @@ import { renderToString } from 'vue/server-renderer'
 import { decodeSettings } from '../devices/fossibot/protocol'
 import { regsFrom, status } from '../devices/fossibot/fixtures'
 import { rememberReturn } from '../devices/core/runway'
+import { useStation } from '../devices/core/stations'
 import ChargeCard from './ChargeCard.vue'
 import DetailPanel from './DetailPanel.vue'
 import DevicesSection from './DevicesSection.vue'
+import EnergyFlowCard from './EnergyFlowCard.vue'
+import { flowView } from './flowView'
 import FlowCard from './FlowCard.vue'
 import LineChart from './LineChart.vue'
 import RunwayCard from './RunwayCard.vue'
 import ScenarioList from './ScenarioList.vue'
+import StationView from './StationView.vue'
 
 const render = (c: Component, props: Record<string, unknown>) => renderToString(createSSRApp({ render: () => h(c, props) }))
 const text = (html: string) => html.replace(/<!--.*?-->/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
@@ -286,5 +290,57 @@ describe('DevicesSection', () => {
     const detail = await render(DevicesSection, { mode: 'detail' })
     expect(detail).toMatch(/class="off"[^>]*>Потрібні всі цифри/)
     expect(detail).not.toMatch(/class="off"[^>]*>Показано всі цифри/)
+  })
+})
+
+describe('EnergyFlowCard', () => {
+  const on = { usb: true, dc: false, ac: true, light: false }
+  const discharging = status({ soc: 41, outTotal: 420, usbA: [7.5, 0], usbC: [7.5, 0, 0, 0], outputs: on })
+  const charging = status({ soc: 60, gridHz: 50, acIn: 1100, inTotal: 1100, outTotal: 150, usbA: [7.5, 0], usbC: [7.5, 0, 0, 0], outputs: on })
+  afterEach(() => (flowView.value = 'ring'))
+
+  test('«Кільце»: sources, the charge in the ring, each output with its watts, what the battery loses', async () => {
+    const t = text(await render(EnergyFlowCard, { status: discharging }))
+    expect(t).toMatch(/Від батареї/)
+    expect(t).toMatch(/Мережа немає/)
+    expect(t).toMatch(/41 %/)
+    expect(t).toMatch(/Розетки 230 V ≈ 405 W/)
+    expect(t).toMatch(/USB 15 W/)
+    expect(t).toMatch(/Батарея віддає 420 W/)
+  })
+
+  test('only live flows run: the grid line runs while charging, not while the grid is off', async () => {
+    const run = (html: string) => (html.match(/class="flow[^"]*live/g) ?? []).length
+    expect(run(await render(EnergyFlowCard, { status: discharging }))).toBe(4) // sockets and USB, wide and narrow drawing
+    const html = await render(EnergyFlowCard, { status: charging })
+    expect(run(html)).toBe(6)
+    expect(text(html)).toMatch(/Заряджається/)
+    expect(text(html)).toMatch(/Батарея отримує 950 W/)
+  })
+
+  test('«Стрічка» and «Дуги» are chosen in the settings', async () => {
+    flowView.value = 'strip'
+    expect(text(await render(EnergyFlowCard, { status: discharging }))).toMatch(/Дім бере 420 W/)
+    flowView.value = 'arcs'
+    const t = text(await render(EnergyFlowCard, { status: charging }))
+    expect(t).toMatch(/Вхід 1100 W/)
+    expect(t).toMatch(/Вихід 150 W/)
+  })
+
+  test('old numbers: the card says so and nothing runs', async () => {
+    const html = await render(EnergyFlowCard, { status: discharging, stale: true })
+    expect(text(html)).toMatch(/Немає зв’язку/)
+    expect(html).toMatch(/class="[^"]*still/)
+  })
+
+  test('the station page shows the drawing or, with «Текст», the text tiles — never both', async () => {
+    useStation().status.value = discharging
+    const drawn = text(await render(StationView, { mode: 'simple' }))
+    expect(drawn).toMatch(/Потоки енергії/)
+    expect(drawn).not.toMatch(/Віддає зараз/)
+    flowView.value = 'text'
+    const plain = text(await render(StationView, { mode: 'simple' }))
+    expect(plain).toMatch(/Віддає зараз 420 W/)
+    expect(plain).not.toMatch(/Потоки енергії/)
   })
 })

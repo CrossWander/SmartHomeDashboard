@@ -4,6 +4,7 @@ import { useStationName } from '../devices/core/name'
 import { askPermission, permission } from '../devices/core/scenarios'
 import { useStation, useStations } from '../devices/core/stations'
 import StationSettingsList from './StationSettingsList.vue'
+import { FLOW_VIEWS, flowView } from './flowView'
 import ConnectionLog from './ConnectionLog.vue'
 
 const st = useStation()
@@ -63,6 +64,14 @@ function forget() {
         <p class="muted">Коли і про що сповіщати — у розділі <a href="#scenarios">«Сценарії»</a>, там і ваші попередні налаштування.</p>
       </template>
       <p class="note">Працюють, лише поки сайт відкритий.</p>
+    </section>
+
+    <section class="card stack">
+      <h2>Схема потоків енергії</h2>
+      <p class="muted">Як показати в огляді станції, звідки приходить і куди йде енергія: схемою або просто текстом. Для всіх станцій.</p>
+      <div class="seg" role="group" aria-label="Схема потоків енергії">
+        <button v-for="v in FLOW_VIEWS" :key="v.id" type="button" :aria-pressed="flowView === v.id" @click="flowView = v.id">{{ v.label }}</button>
+      </div>
     </section>
 
     <section class="card stack">
