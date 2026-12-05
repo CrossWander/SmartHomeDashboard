@@ -411,6 +411,98 @@ describe('createStation', () => {
   })
 })
 
+describe('sharing the link with BrightEMS', () => {
+  test('reads once a minute and lets go of the station between readings; settings every fifth reading', async () => {
+    const t = fakeTransport()
+    t.answering = true
+    const st = createStation(fossibotF2400, t, { support: ok, id: ID })
+    st.share.value = true
+    await st.connect()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(t.reads).toEqual(['status', 'settings'])
+    expect(t.disconnect).toHaveBeenCalledTimes(1)
+    expect(st.state.value).toBe('connected')
+    expect(st.status.value?.soc).toBe(41)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(t.reconnect).toHaveBeenCalledTimes(1)
+    expect(t.reads).toEqual(['status', 'settings', 'status'])
+    expect(t.disconnect).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(4 * 60_000)
+    expect(t.reads.filter((k) => k === 'settings')).toHaveLength(2)
+    expect(t.reads).toHaveLength(8)
+  })
+
+  test('letting go between readings is not a lost link', async () => {
+    const t = fakeTransport()
+    t.answering = true
+    const st = createStation(fossibotF2400, t, { support: ok, id: ID })
+    st.share.value = true
+    await st.connect()
+    await vi.advanceTimersByTimeAsync(0)
+    t.drop() // the browser reports the link it was told to close
+    expect(st.state.value).toBe('connected')
+    await vi.advanceTimersByTimeAsync(59_000)
+    expect(t.reconnect).not.toHaveBeenCalled()
+  })
+
+  test('a station busy with BrightEMS: the reading fails, the numbers are marked old, and it tries again in a minute', async () => {
+    const t = fakeTransport()
+    t.answering = true
+    t.reconnect.mockRejectedValueOnce(new Error('GATT Server is disconnected'))
+    const st = createStation(fossibotF2400, t, { support: ok, id: ID })
+    st.share.value = true
+    await st.connect()
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(st.state.value).toBe('reconnecting')
+    expect(st.log.value.join('\n')).toMatch(/BrightEMS/)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(t.reconnect).toHaveBeenCalledTimes(2)
+    expect(st.state.value).toBe('connected')
+  })
+
+  test('no answer within 8 s fails the reading and lets go of the station', async () => {
+    const t = fakeTransport()
+    t.answering = true
+    const st = createStation(fossibotF2400, t, { support: ok, id: ID })
+    st.share.value = true
+    await st.connect()
+    await vi.advanceTimersByTimeAsync(0)
+    t.answering = false
+    await vi.advanceTimersByTimeAsync(60_000 + 7_000)
+    expect(st.state.value).toBe('connected')
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(st.state.value).toBe('reconnecting')
+    expect(t.disconnect).toHaveBeenCalledTimes(2)
+  })
+
+  test('turning sharing off connects again and goes back to reading every 3 s', async () => {
+    const t = fakeTransport()
+    t.answering = true
+    const st = createStation(fossibotF2400, t, { support: ok, id: ID })
+    st.share.value = true
+    await st.connect()
+    await vi.advanceTimersByTimeAsync(0)
+    st.share.value = false
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(t.reconnect).toHaveBeenCalledTimes(1)
+    expect(st.state.value).toBe('connected')
+    const reads = t.reads.length
+    await vi.advanceTimersByTimeAsync(9_000)
+    expect(t.reads.length).toBe(reads + 3)
+  })
+
+  test('the choice is kept per station', async () => {
+    const kept = new Map<string, string>()
+    vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) })
+    const st = createStation(fossibotF2400, fakeTransport(), { support: ok, id: 'A' })
+    expect(st.share.value).toBe(false)
+    st.share.value = true
+    await vi.advanceTimersByTimeAsync(0)
+    expect(createStation(fossibotF2400, fakeTransport(), { support: ok, id: 'A' }).share.value).toBe(true)
+    expect(createStation(fossibotF2400, fakeTransport(), { support: ok, id: 'B' }).share.value).toBe(false)
+  })
+})
+
 describe('explainConnectError', () => {
   const err = (message: string, name: string) => new DOMException(message, name)
   test('closed picker is not an error', () => {

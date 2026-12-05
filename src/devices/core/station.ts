@@ -1,4 +1,4 @@
-import { ref, shallowRef } from 'vue'
+import { ref, shallowRef, watch } from 'vue'
 import type { AnySettings, AnyStatus } from '../drivers'
 import type { Driver, Support, Transport } from './driver'
 import { addSample, smoothed, type EtaSample } from './eta'
@@ -10,6 +10,19 @@ export type ConnState = 'unsupported' | 'idle' | 'connecting' | 'connected' | 'r
 
 const RETRY_MS = [1000, 2000, 4000, 8000, 16000, 30000]
 const MAX_MISSED = 4 // requests in a row without any answer = link lost
+// Sharing the link: the station takes one Bluetooth connection at a time, so for BrightEMS to get in the site
+// connects for each reading and lets go between them — one reading a minute, settings every fifth.
+const SHARE_MS = 60_000
+const SHARE_SETTINGS_EVERY = 5
+const ANSWER_MS = 8000
+const shareKey = (id: string) => `smd-share-link:${id}`
+function readShare(id: string | null): boolean {
+  try {
+    return !!id && localStorage.getItem(shareKey(id)) === '1'
+  } catch {
+    return false
+  }
+}
 
 /** Ukrainian explanation of a failed first connect; null when the user just closed the picker. */
 export function explainConnectError(e: unknown): string | null {
@@ -107,6 +120,9 @@ export function createStation<S extends Reading, C extends StationSettings>(
   let attempt = 0
   let tick = 0
   let missed = 0
+  let cycleTimer: ReturnType<typeof setTimeout> | undefined
+  let cycles = 0
+  let answered: ((kind: 'status' | 'settings') => void) | null = null
 
   t.onData((chunk) => {
     bytesIn.value += chunk.length
@@ -129,12 +145,62 @@ export function createStation<S extends Reading, C extends StationSettings>(
       } else settings.value = r.settings
       missed = 0
       lastUpdate.value = Date.now()
+      answered?.('status' in r ? 'status' : 'settings')
     }
     rejected.value = parser.rejected
   })
   t.onDisconnect(() => {
-    if (state.value === 'connected') lost()
+    if (state.value === 'connected' && !share.value) lost() // sharing: the link is let go on purpose, readings tell a dead one
   })
+
+  const share = ref(readShare(id.value))
+  watch(share, (on) => {
+    try {
+      if (persist && id.value) localStorage.setItem(shareKey(id.value), on ? '1' : '')
+    } catch {
+      // not kept, but it still applies now
+    }
+    if (state.value !== 'connected' && state.value !== 'reconnecting') return
+    stopTimers()
+    if (on) void readCycle(state.value === 'connected')
+    else {
+      state.value = 'reconnecting' // connect again and hold the link
+      attempt = 0
+      scheduleRetry()
+    }
+  })
+
+  /** Asks for one reading and waits for its answer. */
+  function ask(kind: 'status' | 'settings'): Promise<boolean> {
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => finish(false), ANSWER_MS)
+      const finish = (ok: boolean) => {
+        clearTimeout(timer)
+        answered = null
+        resolve(ok)
+      }
+      answered = (k) => k === kind && finish(true)
+      t.read(kind).catch(() => {}) // a dead link shows up as no answer
+    })
+  }
+
+  // One reading a minute at a steady pace: connect (the first one follows the picker's), read, let go.
+  async function readCycle(linkUp = false) {
+    cycleTimer = setTimeout(() => void readCycle(), SHARE_MS)
+    try {
+      if (!linkUp) await t.reconnect()
+      parser = driver.parser()
+      const ok = (await ask('status')) && (cycles++ % SHARE_SETTINGS_EVERY !== 0 || (await ask('settings')))
+      if (!ok) throw new Error('станція не відповіла')
+      if (state.value === 'reconnecting') state.value = 'connected'
+    } catch (e) {
+      if (state.value === 'idle' || !share.value) return
+      state.value = 'reconnecting'
+      note(`Читання не вдалося (${(e as Error)?.message || e}) — можливо, станцію зайняв BrightEMS. Наступна спроба за хвилину`)
+    } finally {
+      if (share.value && state.value !== 'idle') t.disconnect()
+    }
+  }
 
   // Loss is counted in unanswered requests, not seconds: a background tab whose
   // timers the browser wakes once a minute must not look like a dead station.
@@ -159,6 +225,7 @@ export function createStation<S extends Reading, C extends StationSettings>(
   function stopTimers() {
     clearInterval(pollTimer)
     clearTimeout(retryTimer)
+    clearTimeout(cycleTimer)
   }
 
   function lost() {
@@ -174,7 +241,7 @@ export function createStation<S extends Reading, C extends StationSettings>(
     retryTimer = setTimeout(async () => {
       try {
         await t.reconnect()
-        if (state.value !== 'reconnecting') return
+        if (state.value !== 'reconnecting' || share.value) return
         state.value = 'connected'
         startPolling()
       } catch (e) {
@@ -202,7 +269,10 @@ export function createStation<S extends Reading, C extends StationSettings>(
       }
       deviceName.value = ble
       state.value = 'connected'
-      startPolling()
+      if (!share.value) return startPolling()
+      stopTimers()
+      cycles = 0
+      void readCycle(true)
     } catch (e) {
       state.value = 'idle'
       lastError.value = explainConnectError(e)
@@ -221,7 +291,7 @@ export function createStation<S extends Reading, C extends StationSettings>(
     t.disconnect()
   }
 
-  return { driver, id, state, deviceName, status, settings, lastUpdate, lastError, rejected, crcIgnored, bytesIn, log, history, wear, support, connect, disconnect }
+  return { driver, id, share, state, deviceName, status, settings, lastUpdate, lastError, rejected, crcIgnored, bytesIn, log, history, wear, support, connect, disconnect }
 }
 
 export type Station<S extends Reading = AnyStatus, C extends StationSettings = AnySettings> = ReturnType<typeof createStation<S, C>>

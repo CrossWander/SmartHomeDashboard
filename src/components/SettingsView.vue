@@ -40,6 +40,16 @@ function forget() {
         {{ deviceName ? `Станція: ${deviceName}.` : 'Станцію ще не підключали.' }}
         Якщо зв’язок пропаде, сайт сам перепідключиться, поки станцію не відключити тут.
       </p>
+      <div class="share">
+        <div>
+          <div class="share-t">Не тримати станцію</div>
+          <p class="note">
+            Сайт підключатиметься раз на хвилину, лише щоб прочитати дані, — між читаннями Bluetooth станції вільний для BrightEMS.
+            Якщо BrightEMS саме підключений, сайт спробує знову за хвилину.
+          </p>
+        </div>
+        <button type="button" class="switch" role="switch" :aria-checked="st.share.value" aria-label="Не тримати станцію" @click="st.share.value = !st.share.value"></button>
+      </div>
       <div v-if="state === 'connected' || state === 'reconnecting'"><button class="ghost" @click="disconnect()">Відключити станцію</button></div>
       <ConnectionLog />
     </section>
@@ -91,5 +101,8 @@ function forget() {
 h2 { font-size: 18px; }
 p { margin: 0; }
 .error { color: var(--err); }
+.share { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 14px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.share-t { font-weight: 600; }
+.share .note { margin-top: 4px; font-size: 13px; line-height: 1.45; }
 .name { width: 100%; max-width: 420px; min-height: 48px; padding: 0 14px; border-radius: 10px; border: 1px solid #333842; background: var(--bg); color: var(--text); font: 600 17px var(--display); }
 </style>
