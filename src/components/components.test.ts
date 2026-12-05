@@ -336,15 +336,37 @@ describe('EnergyFlowCard', () => {
     expect(html).toMatch(/class="[^"]*still/)
   })
 
-  test('the station page shows the drawing or, with «Текст», the text tiles — never both', async () => {
+  test('the station page shows the drawing or, with «Текст», the runway card and the text tiles — never both', async () => {
     useStation().status.value = discharging
     const drawn = text(await render(StationView, { mode: 'simple' }))
-    expect(drawn).toMatch(/Потоки енергії/)
+    expect(drawn).toMatch(/Батарея віддає 420 W/)
     expect(drawn).not.toMatch(/Віддає зараз/)
+    expect(drawn).not.toMatch(/Коли дадуть світло\?/) // the runway lives in the drawing's card now
     flowView.value = 'text'
     const plain = text(await render(StationView, { mode: 'simple' }))
     expect(plain).toMatch(/Віддає зараз 420 W/)
-    expect(plain).not.toMatch(/Потоки енергії/)
+    expect(plain).toMatch(/Коли дадуть світло\?/)
+    expect(plain).not.toMatch(/Батарея віддає/)
+  })
+
+  test('the card says how long the charge lasts, at the top', async () => {
+    vi.useFakeTimers({ now: new Date(2026, 10, 30, 12, 30).getTime() })
+    const t = text(await render(EnergyFlowCard, { status: { ...discharging, minutesLeft: 91 } }))
+    expect(t).toMatch(/Заряду вистачить до 14:01 ще 1 год 31 хв, якщо споживання не зміниться/)
+    vi.useRealTimers()
+  })
+
+  test('with the schedule time: whether the charge reaches it, under the drawing; with the grid on, no field', async () => {
+    const now = new Date(2026, 10, 30, 12, 30).getTime()
+    vi.useFakeTimers({ now })
+    vi.stubGlobal('localStorage', { getItem: () => rememberReturn('16:00', now), setItem: () => {} })
+    const short = text(await render(EnergyFlowCard, { status: { ...discharging, minutesLeft: 170 } }))
+    expect(short).toMatch(/Світло за графіком о/)
+    expect(short).toMatch(/Світло ~16:00: не вистачить ~40 хв\. Тримайте навантаження до 340 W \(зараз 420 W\)\./)
+    const enough = text(await render(EnergyFlowCard, { status: { ...discharging, minutesLeft: 400 } }))
+    expect(enough).toMatch(/Світло ~16:00: дотягне із запасом 3 год 10 хв\./)
+    expect(text(await render(EnergyFlowCard, { status: charging }))).not.toMatch(/Світло за графіком о/)
+    vi.useRealTimers()
   })
 
   test('a station’s card in «Пристрої» draws the arcs; with «Текст», the charge as a number', async () => {

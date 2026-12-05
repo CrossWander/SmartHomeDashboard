@@ -27,12 +27,15 @@ const waiting = computed(() => state.value === 'connected' || state.value === 'r
 <template>
   <!-- Layout of the mockups "2 · Пристрій — простий режим" and "3 · Пристрій — детальний режим". -->
   <div v-if="status && mode === 'simple'" class="stack">
-    <RunwayCard :status="status" :stale="stale" :as-of="lastUpdate" :limit="settings?.chargeLimit" />
-    <EnergyFlowCard v-if="flowView !== 'text'" :status="status" :stale="stale" />
-    <div v-else class="grid" :class="{ dim: stale }">
-      <ChargeCard :status="status" :settings="settings" :stale="stale" />
-      <FlowCard :status="status" :settings="settings" />
-    </div>
+    <!-- A drawing carries the runway in its own card; «Текст» keeps the runway card and the tiles. -->
+    <EnergyFlowCard v-if="flowView !== 'text'" :status="status" :stale="stale" :as-of="lastUpdate" :limit="settings?.chargeLimit" />
+    <template v-else>
+      <RunwayCard :status="status" :stale="stale" :as-of="lastUpdate" :limit="settings?.chargeLimit" />
+      <div class="grid" :class="{ dim: stale }">
+        <ChargeCard :status="status" :settings="settings" :stale="stale" />
+        <FlowCard :status="status" :settings="settings" />
+      </div>
+    </template>
     <OutagesCard />
     <Glossary />
   </div>

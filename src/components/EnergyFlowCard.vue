@@ -1,16 +1,20 @@
 <script setup lang="ts">
-// "Потоки енергії": where power comes from and where it goes, drawn the way chosen in the station's settings.
+// "Потоки енергії": how long the charge lasts on top, where power comes from and where it goes in the drawing
+// chosen in the settings, and the scheduled power return at the bottom — the whole answer in one card.
 import { computed } from 'vue'
+import { formatDuration } from '../devices/core/runway'
 import { flowOf } from '../devices/fossibot/flow'
 import type { Status } from '../devices/fossibot/protocol'
 import FlowArcs from './FlowArcs.vue'
 import FlowRing from './FlowRing.vue'
 import FlowStrip from './FlowStrip.vue'
 import { flowView } from './flowView'
+import { useRunway } from './useRunway'
 
-// stale: the numbers are old (no link) — the card dims and nothing runs.
-const props = defineProps<{ status: Status; stale?: boolean }>()
+// stale: the numbers are old (no link) — the card dims and nothing runs. asOf: when they were read. limit: the charge limit, %.
+const props = defineProps<{ status: Status; stale?: boolean; asOf?: number | null; limit?: number }>()
 const flow = computed(() => flowOf(props.status))
+const { returnAt, runway, head, grid, vs, sub } = useRunway(props)
 
 const state = computed(() => {
   const f = flow.value
@@ -28,23 +32,58 @@ const battery = computed(() => {
 <template>
   <section class="card stack flows" :class="{ faded: stale }" aria-labelledby="flows-h">
     <div class="head">
-      <h2 id="flows-h">Потоки енергії</h2>
+      <div class="answer">
+        <h2 id="flows-h" class="label">{{ head ? head.label : 'Батарея' }}</h2>
+        <div class="row">
+          <span class="when" :class="stale ? 'stale' : runway.kind === 'discharging' ? 'warn' : 'ok'">{{ head ? head.value : 'Не розряджається' }}</span>
+          <span class="sub" :class="{ lost: sub.lost }">{{ sub.text }}</span>
+        </div>
+      </div>
       <span class="state" :class="state.tone">{{ state.text }}</span>
     </div>
     <FlowStrip v-if="flowView === 'strip'" :flow="flow" :still="stale" />
     <FlowArcs v-else-if="flowView === 'arcs'" :flow="flow" />
     <FlowRing v-else :flow="flow" :still="stale" />
-    <p class="foot">{{ battery }}</p>
+    <div class="foot">
+      <p>{{ battery }}</p>
+      <!-- With the grid on the light is already here: nothing to ask. -->
+      <label v-if="!grid" class="field">
+        <span>Світло за графіком о</span>
+        <input v-model="returnAt" type="time" />
+      </label>
+    </div>
+    <p v-if="vs" class="verdict" :class="vs.reaches ? 'ok' : 'warn'">
+      <template v-if="vs.reaches">Світло ~{{ vs.when }}: дотягне із запасом {{ formatDuration(vs.marginMin) }}.</template>
+      <template v-else>
+        Світло ~{{ vs.when }}: не вистачить ~{{ formatDuration(-vs.marginMin) }}.
+        {{ vs.maxLoadW < 10 ? 'Не дотягне навіть без навантаження.' : `Тримайте навантаження до ${vs.maxLoadW} W (зараз ${status.outTotal} W).` }}
+      </template>
+    </p>
   </section>
 </template>
 
 <style scoped>
-.head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.state { font-size: 13px; font-weight: 600; }
+.head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.answer { min-width: 0; }
+.label { font-family: inherit; font-size: 14px; font-weight: 500; color: var(--muted); }
+.row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin-top: 4px; }
+.when { font: 800 clamp(26px, 6vw, 36px) / 1.1 var(--display); letter-spacing: -0.02em; }
+.when.warn { color: var(--warn); }
+.when.ok { color: var(--ok); }
+.when.stale { color: var(--muted); }
+.sub { font-size: 15px; color: var(--text-2); }
+.sub.lost { color: var(--warn); }
+.state { flex: none; font-size: 13px; font-weight: 600; }
 .state.warn { color: var(--warn); }
 .state.info { color: var(--info); }
 .state.ok { color: var(--ok); }
 .state.muted { color: var(--muted); }
-.foot { margin: 0; font-size: 15px; color: var(--text-2); }
+.foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.foot p { margin: 0; font-size: 15px; color: var(--text-2); }
+.field { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--muted); }
+.field input { min-height: 40px; padding: 0 12px; font: inherit; font-size: 15px; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 9px; }
+.verdict { margin: 0; padding: 12px 14px; border-radius: 12px; font-size: 14px; line-height: 1.45; }
+.verdict.ok { background: #12201A; border: 1px solid #1E4A33; color: var(--text); }
+.verdict.warn { background: #211B11; border: 1px solid #4A3B1C; color: var(--text); }
 .faded > :not(.head) { opacity: 0.55; }
 </style>

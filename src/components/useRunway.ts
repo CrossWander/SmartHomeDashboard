@@ -1,0 +1,50 @@
+// What the runway card and the «Потоки енергії» card both say: how long the charge lasts, and whether it
+// reaches the power return the user typed in. One place, so the two never count differently.
+import { computed, watch } from 'vue'
+import { returnClock, returnMoment, setReturnClock } from '../devices/core/powerReturn'
+import { clock, dayClock, formatDuration, headline, runwayOf, vsPowerReturn } from '../devices/core/runway'
+import type { Status } from '../devices/fossibot/protocol'
+
+const LONG = 48 * 60
+
+// stale: the link is down, so `status` is what the station said at `asOf`, not now. limit: the charge limit, %.
+export function useRunway(p: { status: Status; stale?: boolean; asOf?: number | null; limit?: number }) {
+  const returnAt = computed({ get: () => returnClock(Date.now()), set: (v: string) => setReturnClock(v, Date.now()) })
+  // Power came back at the given time while the page was open: clear it for the next outage.
+  watch(
+    () => p.status,
+    () => {
+      if (returnAt.value && !returnClock(Date.now())) returnAt.value = ''
+    },
+  )
+  // Counted from the moment the reading was taken; recomputed on every frame.
+  const at = computed(() => p.asOf ?? Date.now())
+  const runway = computed(() => runwayOf(p.status, at.value))
+  const head = computed(() => headline(runway.value, at.value, p.limit))
+  // "післязавтра 02:35" is set as a smaller word above the time: at 84 px it would not fit on one line.
+  const big = computed(() => {
+    const m = head.value?.value.match(/^(.+) (\d\d:\d\d)$/)
+    return m ? { day: m[1], time: m[2] } : { day: '', time: head.value?.value ?? '' }
+  })
+  // With the grid on the light is already here: there is nothing to ask.
+  const grid = computed(() => p.status.gridHz > 0)
+  const vs = computed(() => {
+    const r = runway.value
+    const now = Date.now()
+    const moment = returnMoment(now)
+    if (p.stale || r.kind !== 'discharging' || !moment) return null
+    return { ...vsPowerReturn(r.minutesLeft, p.status.outTotal, now, moment), when: dayClock(moment, now) }
+  })
+  // The line under the answer; lost: the numbers are old.
+  const sub = computed(() => {
+    const r = runway.value
+    const s = p.status
+    if (p.stale && p.asOf) return { lost: true, text: `Зв’язку зі станцією немає — це дані на ${clock(new Date(p.asOf))}.` }
+    if (r.kind === 'discharging') return { lost: false, text: `${r.minutesLeft <= LONG ? `ще ${formatDuration(r.minutesLeft)}, якщо` : 'Якщо'} споживання не зміниться` }
+    if (r.kind === 'charging') return { lost: false, text: `ще ${formatDuration(r.minutesToFull)}, заряджання ${s.inTotal} W` }
+    if (grid.value) return { lost: false, text: 'Мережа є — прилади живляться від мережі.' }
+    if (s.outTotal) return { lost: false, text: 'Вхід покриває споживання — батарея не розряджається.' }
+    return { lost: false, text: 'Станція нічого не віддає й не заряджається.' }
+  })
+  return { returnAt, runway, head, big, grid, vs, sub }
+}

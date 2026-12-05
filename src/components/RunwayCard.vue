@@ -1,40 +1,11 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
-import { returnClock, returnMoment, setReturnClock } from '../devices/core/powerReturn'
+import { formatDuration } from '../devices/core/runway'
 import type { Status } from '../devices/fossibot/protocol'
-import { clock, dayClock, formatDuration, headline, runwayOf, vsPowerReturn } from '../devices/core/runway'
+import { useRunway } from './useRunway'
 
 // stale: the link is down, so `status` is what the station said at `asOf`, not now. limit: the charge limit, %.
 const props = defineProps<{ status: Status; stale: boolean; asOf: number | null; limit?: number }>()
-
-const returnAt = computed({ get: () => returnClock(Date.now()), set: (v: string) => setReturnClock(v, Date.now()) })
-// Power came back at the given time while the page was open: clear it for the next outage.
-watch(
-  () => props.status,
-  () => {
-    if (returnAt.value && !returnClock(Date.now())) returnAt.value = ''
-  },
-)
-
-// Counted from the moment the reading was taken; recomputed on every frame.
-const at = computed(() => props.asOf ?? Date.now())
-const runway = computed(() => runwayOf(props.status, at.value))
-const head = computed(() => headline(runway.value, at.value, props.limit))
-// "післязавтра 02:35" is set as a smaller word above the time: at 84 px it would not fit on one line.
-const big = computed(() => {
-  const m = head.value?.value.match(/^(.+) (\d\d:\d\d)$/)
-  return m ? { day: m[1], time: m[2] } : { day: '', time: head.value?.value ?? '' }
-})
-// With the grid on the light is already here: there is nothing to ask.
-const grid = computed(() => props.status.gridHz > 0)
-const vs = computed(() => {
-  const r = runway.value
-  const now = Date.now()
-  const moment = returnMoment(now)
-  if (props.stale || r.kind !== 'discharging' || !moment) return null
-  return { ...vsPowerReturn(r.minutesLeft, props.status.outTotal, now, moment), when: dayClock(moment, now) }
-})
-const LONG = 48 * 60
+const { returnAt, runway, head, big, grid, vs, sub } = useRunway(props)
 </script>
 
 <template>
@@ -49,14 +20,7 @@ const LONG = 48 * 60
         <div class="time text" :class="{ stale }">Не розряджається</div>
       </template>
 
-      <div v-if="stale && asOf" class="sub lost">Зв’язку зі станцією немає — це дані на {{ clock(new Date(asOf)) }}.</div>
-      <div v-else-if="runway.kind === 'discharging'" class="sub">
-        {{ runway.minutesLeft <= LONG ? `ще ${formatDuration(runway.minutesLeft)}, якщо` : 'Якщо' }} споживання не зміниться
-      </div>
-      <div v-else-if="runway.kind === 'charging'" class="sub">ще {{ formatDuration(runway.minutesToFull) }}, заряджання {{ status.inTotal }} W</div>
-      <div v-else-if="grid" class="sub">Мережа є — прилади живляться від мережі.</div>
-      <div v-else-if="status.outTotal" class="sub">Вхід покриває споживання — батарея не розряджається.</div>
-      <div v-else class="sub">Станція нічого не віддає й не заряджається.</div>
+      <div class="sub" :class="{ lost: sub.lost }">{{ sub.text }}</div>
     </div>
 
     <!-- The schedule time is typed in here; the panel turns amber when the charge falls short, as in the mockup. -->
