@@ -1,27 +1,36 @@
 <script setup lang="ts">
 import { version } from '../../package.json'
-import { DEFAULT_NAME, useStationName } from '../devices/fossibot/name'
-import { askPermission, permission } from '../devices/fossibot/scenarios'
-import { useStation } from '../devices/fossibot/station'
+import { useStationName } from '../devices/core/name'
+import { askPermission, permission } from '../devices/core/scenarios'
+import { useStation, useStations } from '../devices/core/stations'
 import StationSettingsList from './StationSettingsList.vue'
 import ConnectionLog from './ConnectionLog.vue'
 
-const { settings, deviceName, state, disconnect } = useStation()
+const st = useStation()
+const { driver, id, settings, deviceName, state, disconnect } = st
 // Saved on leaving the field (lazy): while it is being cleared it must not jump back to the model's name.
-const name = useStationName(deviceName)
+const name = useStationName(deviceName, driver.model)
 
 // The same permission as on the scenario pages: allowed here, they see it at once.
 const supported = permission.value !== 'unsupported'
+
+// Forgets the station and all it has stored here; the station itself is not touched.
+const { remove } = useStations()
+function forget() {
+  if (!confirm(`Прибрати «${name.value}» з сайту разом з її історією?`)) return
+  remove(st)
+  location.hash = ''
+}
 </script>
 
 <template>
   <div class="stack">
     <section class="card stack">
       <h2><label for="station-name">Назва станції</label></h2>
-      <input id="station-name" v-model.lazy="name" class="name" type="text" maxlength="40" :placeholder="DEFAULT_NAME" />
+      <input id="station-name" v-model.lazy="name" class="name" type="text" maxlength="40" :placeholder="driver.model" />
       <p class="note">
         Так станцію підписано на сайті й у сповіщеннях. Сама станція модель не повідомляє — лише Bluetooth-ім’я{{ deviceName ? ` ${deviceName}` : '' }}.
-        Порожнє поле — знову «{{ DEFAULT_NAME }}».
+        Порожнє поле — знову «{{ driver.model }}».
       </p>
     </section>
 
@@ -59,6 +68,12 @@ const supported = permission.value !== 'unsupported'
       <h2>Налаштування станції · лише перегляд</h2>
       <StationSettingsList :settings="settings" />
       <p class="note">Змінити їх можна в застосунку BrightEMS — сайт навмисно нічого не записує в станцію.</p>
+    </section>
+
+    <section v-if="id" class="card stack">
+      <h2>Прибрати станцію</h2>
+      <p class="muted">Сайт забуде цю станцію: назву, історію за тиждень, запис регістрів і лічильник циклів. Саму станцію це не змінює — її можна додати знову.</p>
+      <div><button class="ghost" @click="forget">Прибрати станцію</button></div>
     </section>
 
     <section class="card stack">

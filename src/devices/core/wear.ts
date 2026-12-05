@@ -17,20 +17,32 @@ export function addWear(w: Wear | null, p: Point): Wear {
   return { ...w, t: p.t }
 }
 
-const KEY = 'smd-battery-wear'
+const KEY = (id: string) => `smd-battery-wear:${id}`
+const OLD = 'smd-battery-wear' // kept before stations had names; the first station takes it
 
-export function loadWear(): Wear | null {
+/** adopt: also take the count kept before stations had names (only the first station does). */
+export function loadWear(id: string, adopt = false): Wear | null {
   try {
-    const w = JSON.parse(localStorage.getItem(KEY) ?? 'null')
+    const old = adopt ? localStorage.getItem(OLD) : null
+    if (old !== null) localStorage.removeItem(OLD) // the station saves it under its own key at once
+    const w = JSON.parse(localStorage.getItem(KEY(id)) ?? old ?? 'null')
     return w && ['since', 't', 'ref', 'pct'].every((k) => Number.isFinite(w[k])) ? w : null
   } catch {
     return null
   }
 }
 
-export function saveWear(w: Wear | null) {
+export function dropWear(id: string) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(w))
+    localStorage.removeItem(KEY(id))
+  } catch {
+    // nothing kept anyway
+  }
+}
+
+export function saveWear(id: string, w: Wear | null) {
+  try {
+    localStorage.setItem(KEY(id), JSON.stringify(w))
   } catch {
     // Storage off or full: the count is not kept, but reading the station must not fail over it.
   }

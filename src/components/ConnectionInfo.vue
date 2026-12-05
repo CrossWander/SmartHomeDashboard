@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // No props: reads the link state and counters from useStation().
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { useStation } from '../devices/fossibot/station'
+import { useStation } from '../devices/core/stations'
 
 const { state, deviceName, lastUpdate, bytesIn, rejected, crcIgnored, disconnect } = useStation()
 

@@ -2,13 +2,12 @@
 // "Енергія": what the station gave and took by day, how long the grid was off, the latest outages.
 // Counted from the minutes the site recorded: while it is closed nothing is recorded, and that is said.
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { CAPACITY_WH } from '../devices/fossibot/energy'
-import { dailyEnergy } from '../devices/fossibot/history'
-import { formatDuration } from '../devices/fossibot/runway'
-import { useStation } from '../devices/fossibot/station'
+import { dailyEnergy } from '../devices/core/history'
+import { formatDuration } from '../devices/core/runway'
+import { useStation } from '../devices/core/stations'
 import OutagesCard, { day } from './OutagesCard.vue'
 
-const { history, wear } = useStation()
+const { driver, history, wear } = useStation()
 const now = ref(Date.now())
 let tick = 0
 onMounted(() => (tick = window.setInterval(() => (now.value = Date.now()), 60_000)))
@@ -58,7 +57,7 @@ const name = (t: number) => {
   <section v-if="wear" class="card" aria-labelledby="bat-h">
     <h2 id="bat-h">Батарея</h2>
     <div class="stats">
-      <div><div class="k">Повних циклів</div><div class="v">{{ cycles }}</div><div class="n">≈ {{ kwh(((wear.pct / 100) * CAPACITY_WH) / 1000) }} віддала батарея</div></div>
+      <div><div class="k">Повних циклів</div><div class="v">{{ cycles }}</div><div class="n">≈ {{ kwh(((wear.pct / 100) * driver.capacityWh) / 1000) }} віддала батарея</div></div>
       <div><div class="k">Рахується з</div><div class="v">{{ name(wear.since) }}</div><div class="n">перший запис станції на цьому пристрої</div></div>
       <div><div class="k">Ресурс LiFePO4</div><div class="v">2500–3500</div><div class="n">циклів до 80 % ємності, за даними FOSSiBOT</div></div>
     </div>

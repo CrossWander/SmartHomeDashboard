@@ -1,5 +1,5 @@
-// Web Bluetooth link to the station. The Transport interface can only ask for
-// the two read commands — it never accepts arbitrary bytes.
+// Web Bluetooth link to a FOSSiBOT station: it sends only the two read commands.
+import type { Support, Transport } from '../core/driver'
 import { NOTIFY_UUID, SERVICE_UUID, WRITE_UUID, readCommand } from './protocol'
 
 // TypeScript's DOM lib has no Web Bluetooth types; only what we use.
@@ -31,22 +31,6 @@ declare global {
       ): Promise<BluetoothDevice>
     }
   }
-}
-
-export type Support = 'ok' | 'no-api' | 'insecure'
-
-export interface Transport {
-  /** Shows the browser's device picker and connects; resolves with the device name.
-   *  showAll lists every nearby device, for a station whose name the filter misses. */
-  connect(showAll?: boolean): Promise<string>
-  /** Connects again to the device picked earlier, without a picker. */
-  reconnect(): Promise<void>
-  read(kind: 'status' | 'settings'): Promise<void>
-  onData(cb: (chunk: Uint8Array) => void): void
-  onDisconnect(cb: () => void): void
-  disconnect(): void
-  /** Human-readable connection steps, for the on-screen log. */
-  onLog?(cb: (line: string) => void): void
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))

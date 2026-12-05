@@ -1,0 +1,42 @@
+// A station brand: how to reach it and how to read what it sends. Everything else — history,
+// scenarios, pages — works from the common Reading. Adding a brand = one driver next to fossibot/.
+import type { Point } from './history'
+import type { Reading, StationSettings } from './types'
+
+export type Support = 'ok' | 'no-api' | 'insecure'
+
+/** The link to one station. It can only ask for the two readings — it never accepts arbitrary bytes. */
+export interface Transport {
+  /** Shows the browser's device picker and connects; resolves with the device name.
+   *  showAll lists every nearby device, for a station whose name the filter misses. */
+  connect(showAll?: boolean): Promise<string>
+  /** Connects again to the device picked earlier, without a picker. */
+  reconnect(): Promise<void>
+  read(kind: 'status' | 'settings'): Promise<void>
+  onData(cb: (chunk: Uint8Array) => void): void
+  onDisconnect(cb: () => void): void
+  disconnect(): void
+  /** Human-readable connection steps, for the on-screen log. */
+  onLog?(cb: (line: string) => void): void
+}
+
+/** Turns the bytes as they arrive into readings; counts what it had to throw away. */
+export interface Parser<S extends Reading = Reading, C extends StationSettings = StationSettings> {
+  push(chunk: Uint8Array): ({ status: S } | { settings: C })[]
+  readonly rejected: number
+  /** True once it started taking frames without a valid checksum. */
+  readonly crcIgnored: boolean
+}
+
+export interface Driver<S extends Reading = Reading, C extends StationSettings = StationSettings> {
+  /** Kept with each station in storage; never change it once released. */
+  id: string
+  /** Shown until the user names the station. */
+  model: string
+  capacityWh: number
+  support(): Support
+  transport(): Transport
+  parser(): Parser<S, C>
+  /** Dev-only fake stations (/?demo, /?demo=2), the i-th of them; undefined in the build. */
+  demo?: { transport(i: number): Transport; history(nowMs: number, i: number): Point[] }
+}

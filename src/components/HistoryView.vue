@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { historyCsv, lastBefore, outages, stamp } from '../devices/fossibot/history'
-import { clock, formatDuration } from '../devices/fossibot/runway'
-import { useStation } from '../devices/fossibot/station'
+import { historyCsv, lastBefore, outages, stamp } from '../devices/core/history'
+import { clock, formatDuration } from '../devices/core/runway'
+import { useStation } from '../devices/core/stations'
 import LineChart, { type Series } from './LineChart.vue'
 
 const { history } = useStation()

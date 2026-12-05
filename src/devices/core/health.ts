@@ -1,4 +1,4 @@
-import type { Settings, Status } from './protocol'
+import type { Reading, StationSettings } from './types'
 import { dayClock, formatDuration, runwayOf, vsPowerReturn } from './runway'
 import type { ConnState } from './station'
 
@@ -10,7 +10,7 @@ export const SHORT_OF_RETURN = 'Станції не вистачить до св
  * Why the station needs attention, or null. The header badge, the charge bar and the charge tile all follow it.
  * returnAt: when the power is due back by the schedule the user typed in, if any.
  */
-export function attentionOf(s: Status, settings: Settings | null, nowMs: number, returnAt: Date | null = null): string | null {
+export function attentionOf(s: Reading, settings: StationSettings | null, nowMs: number, returnAt: Date | null = null): string | null {
   const r = runwayOf(s, nowMs)
   const limit = settings?.dischargeLimit ?? 10
   // At the limit the station shuts its sockets: nothing is drawn, so this is checked before the run time.
@@ -26,8 +26,8 @@ export function attentionOf(s: Status, settings: Settings | null, nowMs: number,
 /** One word about the station for the header, with the reason when it needs attention. */
 export function healthOf(
   state: ConnState,
-  s: Status | null,
-  settings: Settings | null,
+  s: Reading | null,
+  settings: StationSettings | null,
   nowMs: number,
   lastUpdate: number | null = null,
   returnAt: Date | null = null,

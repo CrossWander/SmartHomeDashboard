@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { acOutEstimateW, chargeEtaMin } from '../devices/fossibot/energy'
+import { chargeEtaMin } from '../devices/core/energy'
+import { CAPACITY_WH, acOutEstimateW } from '../devices/fossibot/energy'
 import type { Settings, Status } from '../devices/fossibot/protocol'
-import { formatDuration } from '../devices/fossibot/runway'
+import { formatDuration } from '../devices/core/runway'
 
 // settings: optional; without them the charging card does not say how long charging takes.
 const props = defineProps<{ status: Status; settings?: Settings | null }>()
@@ -18,7 +19,7 @@ const eta = computed(() => {
   // No-break spaces: "1 год 6 хв" must not leave "хв" alone on the last line.
   if (s.inTotal && s.minutesToFull > 0) return formatDuration(s.minutesToFull).replace(/ /g, '\u00a0')
   if (!props.settings) return null
-  const min = chargeEtaMin(s.soc, limit.value, s.inTotal ? s.inTotal - s.outTotal : props.settings.acChargeW)
+  const min = chargeEtaMin(s.soc, limit.value, s.inTotal ? s.inTotal - s.outTotal : props.settings.acChargeW, CAPACITY_WH)
   return min === null ? null : formatDuration(min).replace(/ /g, '\u00a0')
 })
 </script>

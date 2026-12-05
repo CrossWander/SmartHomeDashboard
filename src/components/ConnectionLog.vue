@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useStation } from '../devices/fossibot/station'
+import { useStation } from '../devices/core/stations'
 
 defineProps<{ open?: boolean }>()
 const { log } = useStation()

@@ -1,8 +1,8 @@
-import { effectScope, ref, watch, type Ref } from 'vue'
+import { effectScope, onScopeDispose, ref, watch, type Ref } from 'vue'
 import { outages, type Point } from './history'
 import { stationName } from './name'
 import { returnMoment } from './powerReturn'
-import type { Settings, Status } from './protocol'
+import type { Reading, StationSettings } from './types'
 import { clock, dayClock, formatDuration, runwayOf, vsPowerReturn } from './runway'
 import type { ConnState, Station } from './station'
 
@@ -29,8 +29,8 @@ export interface Rule {
 /** What the conditions are checked against. */
 export interface Ctx {
   now: number
-  status: Status | null
-  settings: Settings | null
+  status: Reading | null
+  settings: StationSettings | null
   state: ConnState
   lastUpdate: number | null
   /** Start of the current outage, from the minute history; null when unknown or the grid is on. */
@@ -244,7 +244,7 @@ export const BUILTIN: Rule[] = [
   { id: 'link', on: false, when: [{ kind: 'linkLost', min: 10 }], everyMin: 30 },
 ]
 
-// Stored in the browser: the rules, and when each last fired.
+// Stored in the browser: the rules (one set for every station), and when each last fired, per station.
 const KEY = 'smd-scenarios'
 const FIRED = 'smd-scenario-fired'
 const OLD = 'smd-alerts'
@@ -255,7 +255,9 @@ const read = (key: string): unknown => {
     return null
   }
 }
-let store: { rules: Ref<Rule[]>; firedAt: Ref<Record<string, number>>; since: Ref<Record<string, number>> } | undefined
+/** By station id, then by rule id. */
+type PerStation = Record<string, Record<string, number>>
+let store: { rules: Ref<Rule[]>; firedAt: Ref<PerStation>; since: Ref<PerStation> } | undefined
 // The six notifications with what is stored for them: the switch, the threshold (as typed, even emptied —
 // it never fires until fixed) and the minutes between repeats. Anything else stored is left out.
 function withSaved(saved: unknown): Rule[] {
@@ -276,21 +278,23 @@ export function useScenarios() {
   if (!store) {
     const saved = read(KEY)
     const rules = ref<Rule[]>(withSaved(Array.isArray(saved) ? saved : rulesFromPrefs({ ...OLD_DEFAULTS, ...(read(OLD) as Partial<OldPrefs> | null) })))
-    const firedAt = ref<Record<string, number>>((read(FIRED) as Record<string, number> | null) ?? {})
+    // Before stations had a list the times were not per station: dropped, at worst one notification comes again.
+    const fired = read(FIRED) as PerStation | null
+    const firedAt = ref<PerStation>(fired && Object.values(fired).every((v) => v && typeof v === 'object') ? fired : {})
     // A scope of its own: called first from a page, the watchers must outlive that page.
     effectScope(true).run(() => {
       watch(rules, (v) => localStorage.setItem(KEY, JSON.stringify(v)), { deep: true, immediate: true }) // immediate: the migration is saved once
       watch(firedAt, (v) => localStorage.setItem(FIRED, JSON.stringify(v)), { deep: true })
     })
-    store = { rules, firedAt, since: ref<Record<string, number>>({}) } // since: for this page only, not stored
+    store = { rules, firedAt, since: ref<PerStation>({}) } // since: for this page only, not stored
   }
   return store
 }
 
-let live: LiveGrid | null = null // fed by watchScenarios
+const live = new WeakMap<Station, LiveGrid>() // per station, fed by watchScenarios
 
 export function ctxOf(st: Station, nowMs: number): Ctx {
-  const since = gridSince(st.history.value, nowMs, live)
+  const since = gridSince(st.history.value, nowMs, live.get(st) ?? null)
   return {
     now: nowMs, status: st.status.value, settings: st.settings.value, state: st.state.value, lastUpdate: st.lastUpdate.value,
     gridOffSince: since.off, gridOnSince: since.on, returnAt: returnMoment(nowMs),
@@ -312,8 +316,8 @@ export async function notify(title: string, body: string, tag: string) {
   else new Notification(title, options)
 }
 
-/** Sends the rule's notification, titled with the station's name. */
-export const runActions = (r: Rule, title: string) => notify(title, messageOf(r.when[0]), r.id).catch(() => {})
+/** Sends the rule's notification, titled with the station's name; one per station and rule, the newest replacing the last. */
+export const runActions = (r: Rule, title: string, station: string) => notify(title, messageOf(r.when[0]), `${station}:${r.id}`).catch(() => {})
 
 /** Checks the rules on every station update and every half minute (time-based conditions). */
 export function watchScenarios(st: Station) {
@@ -332,16 +336,18 @@ export function watchScenarios(st: Station) {
     { deep: true },
   )
   const step = () => {
-    if (!st.status.value) return
-    const r = stepRules(rules.value, was, firedAt.value, ctxOf(st, Date.now()))
+    const id = st.id.value // a new station has none until it is connected
+    if (!st.status.value || !id) return
+    const r = stepRules(rules.value, was, firedAt.value[id] ?? {}, ctxOf(st, Date.now()))
     was = r.was
-    since.value = sinceOf(since.value, was, Date.now())
-    if (r.fired.length) firedAt.value = r.firedAt
-    for (const f of r.fired) void runActions(f.rule, stationName(st.deviceName.value))
+    since.value = { ...since.value, [id]: sinceOf(since.value[id] ?? {}, was, Date.now()) }
+    if (r.fired.length) firedAt.value = { ...firedAt.value, [id]: r.firedAt }
+    for (const f of r.fired) void runActions(f.rule, stationName(st.deviceName.value, st.driver.model), id)
   }
   watch(st.status, (s) => {
-    if (s) live = trackGrid(live, s.gridHz > 0, Date.now())
+    if (s) live.set(st, trackGrid(live.get(st) ?? null, s.gridHz > 0, Date.now()))
     step()
   })
-  setInterval(step, 30_000)
+  const timer = setInterval(step, 30_000)
+  onScopeDispose(() => clearInterval(timer)) // a station removed from the list stops checking
 }

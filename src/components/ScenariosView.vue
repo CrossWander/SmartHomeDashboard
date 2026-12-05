@@ -2,14 +2,15 @@
 // "Сценарії": the notifications the site sends by itself, as a list of settings — a switch and a threshold
 // per row, one "не частіше ніж" for all. Without Home Assistant a notification is the only action there is.
 import { computed, ref } from 'vue'
-import { useStationName } from '../devices/fossibot/name'
-import { askPermission, notify, permission, useScenarios } from '../devices/fossibot/scenarios'
-import { useStation } from '../devices/fossibot/station'
+import { useStationName } from '../devices/core/name'
+import { askPermission, notify, permission, useScenarios } from '../devices/core/scenarios'
+import { useStation } from '../devices/core/stations'
 import ScenarioList from './ScenarioList.vue'
 
 defineProps<{ mode: 'simple' | 'detail' }>()
 const { rules } = useScenarios()
-const name = useStationName(useStation().deviceName)
+const { deviceName, driver } = useStation()
+const name = useStationName(deviceName, driver.model)
 const onCount = computed(() => rules.value.filter((r) => r.on).length)
 
 // One limit for all rows, written to each.

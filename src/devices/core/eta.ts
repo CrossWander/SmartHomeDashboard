@@ -1,4 +1,4 @@
-import type { Status } from './protocol'
+import type { Reading } from './types'
 
 // The station's own "time left" (register 59) and "time to full" (58) jump by hours at a small load:
 // 27 h and 50 h a few minutes apart at 15–19 W. Smoothed here over the last 3 minutes, before any page sees them.
@@ -8,7 +8,7 @@ const WINDOW = 3 * MIN
 export type EtaSample = { t: number; left: number; full: number }
 
 /** Adds a reading and keeps the last 3 minutes. */
-export function addSample(buf: EtaSample[], s: Status, now: number): EtaSample[] {
+export function addSample(buf: EtaSample[], s: Reading, now: number): EtaSample[] {
   return [...buf.filter((x) => now - x.t < WINDOW), { t: now, left: s.minutesLeft, full: s.minutesToFull }]
 }
 

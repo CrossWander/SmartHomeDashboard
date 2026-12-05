@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import { decodeSettings, type Status } from './protocol'
-import { regsFrom, status } from './fixtures'
+import { decodeSettings, type Status } from '../fossibot/protocol'
+import { regsFrom, status } from '../fossibot/fixtures'
 import { attentionList, homeBanner, stationCard, type Input } from './overview'
 
 const MIN = 60_000
@@ -8,7 +8,7 @@ const now = new Date(2026, 10, 30, 12, 30).getTime()
 const settings = decodeSettings(regsFrom({ 66: 100, 67: 1000 })) // limits 10 % and 100 %
 const onBattery = (f: Partial<Status> = {}) => status({ soc: 41, outTotal: 420, minutesLeft: 91, gridHz: 0, ...f })
 const input = (over: Partial<Input> = {}): Input => ({
-  status: onBattery(), settings, state: 'connected', now, lastUpdate: now, offSince: now - 134 * MIN, returnAt: null, ...over,
+  status: onBattery(), settings, state: 'connected', now, lastUpdate: now, offSince: now - 134 * MIN, returnAt: null, name: 'FOSSiBOT F2400', ...over,
 })
 
 describe('edge states', () => {
@@ -28,6 +28,11 @@ describe('edge states', () => {
   test('the card carries the name the user gave the station, the model until then', () => {
     expect(stationCard(input()).name).toBe('FOSSiBOT F2400')
     expect(stationCard(input({ name: 'Вітальня' })).name).toBe('Вітальня')
+  })
+
+  test('the card names the station’s Bluetooth name, so two unnamed stations differ', () => {
+    expect(stationCard(input({ deviceName: 'POWER-0084' })).sub).toBe('Портативна станція · POWER-0084')
+    expect(stationCard(input({ deviceName: null })).sub).toBe('Портативна станція · Bluetooth') // a new station, not yet connected
   })
 
   test('grid on: the card does not say "раніше за світло"', () => {

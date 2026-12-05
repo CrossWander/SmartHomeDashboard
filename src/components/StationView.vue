@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useStation } from '../devices/fossibot/station'
+import { useStation } from '../devices/core/stations'
 import ChargeCard from './ChargeCard.vue'
 import ConnectionInfo from './ConnectionInfo.vue'
 import ConnectionLog from './ConnectionLog.vue'

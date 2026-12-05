@@ -42,26 +42,37 @@ describe('kept between visits', () => {
   afterEach(() => vi.unstubAllGlobals())
   const memory = () => {
     const m = new Map<string, string>()
-    return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) }
+    return { m, getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) }
   }
 
-  test('what is saved comes back', () => {
+  test('what is saved comes back, per station', () => {
     vi.stubGlobal('localStorage', memory())
     const w = { since: t0, t: t0 + MIN, ref: 85, pct: 5 }
-    saveWear(w)
-    expect(loadWear()).toEqual(w)
+    saveWear('A', w)
+    expect(loadWear('A')).toEqual(w)
+    expect(loadWear('B')).toBeNull()
+  })
+
+  test('the first station takes the count kept before stations had names', () => {
+    const s = memory()
+    vi.stubGlobal('localStorage', s)
+    const w = { since: t0, t: t0 + MIN, ref: 85, pct: 5 }
+    s.setItem('smd-battery-wear', JSON.stringify(w))
+    expect(loadWear('B')).toBeNull()
+    expect(loadWear('A', true)).toEqual(w)
+    expect(s.m.has('smd-battery-wear')).toBe(false)
   })
 
   test('nothing saved, or something broken: start over', () => {
     const s = memory()
     vi.stubGlobal('localStorage', s)
-    expect(loadWear()).toBeNull()
-    s.setItem('smd-battery-wear', '{"pct":"a lot"}')
-    expect(loadWear()).toBeNull()
+    expect(loadWear('A')).toBeNull()
+    s.setItem('smd-battery-wear:A', '{"pct":"a lot"}')
+    expect(loadWear('A')).toBeNull()
   })
 
   test('no storage at all: not kept, but nothing fails', () => {
-    expect(() => saveWear({ since: t0, t: t0, ref: 80, pct: 0 })).not.toThrow()
-    expect(loadWear()).toBeNull()
+    expect(() => saveWear('A', { since: t0, t: t0, ref: 80, pct: 0 })).not.toThrow()
+    expect(loadWear('A')).toBeNull()
   })
 })

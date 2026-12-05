@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { addSample, smoothed, type EtaSample } from './eta'
-import { status } from './fixtures'
+import { status } from '../fossibot/fixtures'
 
 const now = new Date(2026, 11, 1, 20, 0).getTime()
 const STEP = 3000 // the station is read every 3 s

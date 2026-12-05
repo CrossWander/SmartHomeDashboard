@@ -1,6 +1,6 @@
 <script lang="ts">
-import type { Outage } from '../devices/fossibot/history'
-import { clock, formatDuration } from '../devices/fossibot/runway'
+import type { Outage } from '../devices/core/history'
+import { clock, formatDuration } from '../devices/core/runway'
 
 const kwh = (v: number) => v.toFixed(2).replace('.', ',')
 
@@ -33,10 +33,10 @@ export function outageLine(o: Outage, nowMs: number): { when: string; used: stri
 <script setup lang="ts">
 // No props: reads the history of the app-wide station.
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { outages } from '../devices/fossibot/history'
-import { useStation } from '../devices/fossibot/station'
+import { outages } from '../devices/core/history'
+import { useStation } from '../devices/core/stations'
 
-const { history } = useStation()
+const { driver, history } = useStation()
 
 const now = ref(Date.now())
 let tick = 0
@@ -44,7 +44,7 @@ onMounted(() => (tick = window.setInterval(() => (now.value = Date.now()), 60_00
 onUnmounted(() => clearInterval(tick))
 
 const rows = computed(() =>
-  outages(history.value, now.value)
+  outages(history.value, now.value, driver.capacityWh)
     .slice(0, 3)
     .map((o) => ({ key: o.start, ...outageLine(o, now.value) })),
 )

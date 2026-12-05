@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { healthOf } from './health'
-import { decodeSettings, type Status } from './protocol'
-import { regsFrom, status } from './fixtures'
+import { decodeSettings, type Status } from '../fossibot/protocol'
+import { regsFrom, status } from '../fossibot/fixtures'
 
 const now = new Date(2026, 10, 30, 12, 30).getTime()
 const discharging = (fields: Partial<Status>) => status({ soc: 41, outTotal: 420, minutesLeft: 91, ...fields })

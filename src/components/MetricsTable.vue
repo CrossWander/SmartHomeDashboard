@@ -94,7 +94,7 @@ export const count = (gs: Group[]) => gs.reduce((a, g) => a + g.rows.length, 0)
 // compact: the short list for the overview, as in the mockup ("Показники · 14 з 29"); the full one is its own tab.
 // Register numbers are positions in the 80-register status block; "н." marks the settings block.
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { useStation } from '../devices/fossibot/station'
+import { useStation } from '../devices/core/stations'
 
 const props = defineProps<{ compact?: boolean }>()
 const { status, settings, lastUpdate } = useStation()

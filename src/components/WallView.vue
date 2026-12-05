@@ -2,10 +2,10 @@
 // "Настінний екран": an old phone or tablet on the wall shows from across the room whether there is power,
 // the charge and how long it lasts. The screen stays on, and while the page is open the scenarios keep working.
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { homeBanner, useOverviewInput } from '../devices/fossibot/overview'
-import { clock, dayClock, headline, runwayOf } from '../devices/fossibot/runway'
-import { useStation } from '../devices/fossibot/station'
-import { keepScreenOn, type Awake } from '../devices/fossibot/wakeLock'
+import { homeBanner, useOverviewInput } from '../devices/core/overview'
+import { clock, dayClock, headline, runwayOf } from '../devices/core/runway'
+import { useStation } from '../devices/core/stations'
+import { keepScreenOn, type Awake } from '../devices/core/wakeLock'
 import ConnectionBar from './ConnectionBar.vue'
 
 const { state, status, settings } = useStation()

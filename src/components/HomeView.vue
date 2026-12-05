@@ -1,16 +1,16 @@
 <script setup lang="ts">
 // "Огляд дому" (mockup 1): is there power, what needs attention, the scenarios, the devices.
 import { computed } from 'vue'
-import { storedKWh } from '../devices/fossibot/energy'
-import { attentionList, homeBanner, useOverviewInput } from '../devices/fossibot/overview'
-import { useScenarios } from '../devices/fossibot/scenarios'
-import { useStation } from '../devices/fossibot/station'
+import { storedKWh } from '../devices/core/energy'
+import { attentionList, homeBanner, useOverviewInput } from '../devices/core/overview'
+import { useScenarios } from '../devices/core/scenarios'
+import { useStation } from '../devices/core/stations'
 import ConnectionBar from './ConnectionBar.vue'
 import DevicesSection from './DevicesSection.vue'
 import ScenarioList from './ScenarioList.vue'
 
 defineProps<{ mode: 'simple' | 'detail' }>()
-const { state, status } = useStation()
+const { driver, state, status } = useStation()
 const input = useOverviewInput()
 const banner = computed(() => homeBanner(input.value))
 const attention = computed(() => attentionList(input.value))
@@ -18,7 +18,7 @@ const attention = computed(() => attentionList(input.value))
 const { rules } = useScenarios()
 const onCount = computed(() => rules.value.filter((r) => r.on).length)
 
-const kwh = (soc: number) => storedKWh(soc).toFixed(2).replace('.', ',')
+const kwh = (soc: number) => storedKWh(soc, driver.capacityWh).toFixed(2).replace('.', ',')
 const pct = (v: number) => String(v).replace('.', ',')
 </script>
 

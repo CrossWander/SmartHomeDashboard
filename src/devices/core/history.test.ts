@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { MinuteAggregator, dailyEnergy, downsample, gapKind, gapNote, historyCsv, lastBefore, outages, rawCsv, splitGaps, tickLabel, tickStepMin, timeTicks, trimHistory, type Point, type RawMinute } from './history'
-import { status } from './fixtures'
-import { demoHistory } from './demo'
+import { status } from '../fossibot/fixtures'
+import { demoHistory } from '../fossibot/demo'
 
 const at = (h: number, m: number, s = 0) => new Date(2026, 10, 30, h, m, s).getTime()
 const pt = (t: number): Point => ({ t, soc: 50, inW: 0, outW: 100 })
@@ -63,7 +63,7 @@ describe('outages', () => {
       ...run(at(11, 0), 4, false),
       ...run(at(11, 4), 1, true),
     ]
-    const o = outages(p, at(12, 0))
+    const o = outages(p, at(12, 0), 2048)
     expect(o.map((x) => [x.start, x.end, x.minutes, x.usedKWh])).toEqual([
       [at(11, 0), at(11, 4), 4, 0.04],
       [at(9, 0), at(10, 2), 62, 0.07], // 50 Wh recorded + 1 % of 2048 Wh over the gap
@@ -80,7 +80,7 @@ describe('outages', () => {
 
   test('energy used across a gap counts the charge the battery lost during it', () => {
     const p = [...run(at(9, 0), 3, false, 80), ...run(at(10, 0), 2, false, 70), ...run(at(10, 2), 1, true)]
-    expect(outages(p, at(12, 0))[0].usedKWh).toBe(0.21) // 50 Wh recorded + 8 % of 2048 Wh
+    expect(outages(p, at(12, 0), 2048)[0].usedKWh).toBe(0.21) // 50 Wh recorded + 8 % of 2048 Wh
   })
 
   /** n one-minute points without the grid at a steady charge, 50 W out. */
@@ -243,7 +243,7 @@ describe('demo day', () => {
     expect(pts.every((p) => p.soc >= 0 && p.soc <= 100 && p.inW <= 1100)).toBe(true)
     expect(pts.filter((p) => p.inW > 0).every((p) => p.grid)).toBe(true)
 
-    const o = outages(pts, now)
+    const o = outages(pts, now, 2048)
     expect(o.map((x) => x.end === null)).toEqual([true, false])
     expect(o[0].socTo).toBe(41) // the live charge of the demo station
     for (const x of o) {
@@ -320,18 +320,18 @@ describe('IndexedDB storage', () => {
     const { loadHistory, saveHistory } = await storage()
     const idb = fakeIndexedDB()
     vi.stubGlobal('indexedDB', idb)
-    await saveHistory([pt(1)]) // the browser had closed the connection: fails quietly
-    await saveHistory([pt(2)])
+    await saveHistory('A', [pt(1)]) // the browser had closed the connection: fails quietly
+    await saveHistory('A', [pt(2)])
     expect(idb.opens).toBe(2)
-    expect(await loadHistory()).toEqual([pt(2)])
+    expect(await loadHistory('A')).toEqual([pt(2)])
   })
 
   test('saving keeps minutes another window (or a failed load) left in storage', async () => {
     const { loadHistory, saveHistory } = await storage()
     vi.stubGlobal('indexedDB', fakeIndexedDB(false))
-    await saveHistory([pt(at(10, 0)), pt(at(10, 1))]) // window A
-    await saveHistory([pt(at(10, 1)), pt(at(10, 2))]) // window B, which never saw 10:00
-    expect(await loadHistory()).toEqual([pt(at(10, 0)), pt(at(10, 1)), pt(at(10, 2))])
+    await saveHistory('A', [pt(at(10, 0)), pt(at(10, 1))]) // window A
+    await saveHistory('A', [pt(at(10, 1)), pt(at(10, 2))]) // window B, which never saw 10:00
+    expect(await loadHistory('A')).toEqual([pt(at(10, 0)), pt(at(10, 1)), pt(at(10, 2))])
   })
 
   test('a save every minute rewrites only the day of the newest point, not the whole week', async () => {
@@ -339,53 +339,89 @@ describe('IndexedDB storage', () => {
     const idb = fakeIndexedDB(false)
     vi.stubGlobal('indexedDB', idb)
     const yesterday = pt(at(0, 0) - 60_000)
-    await saveHistory([yesterday, pt(at(0, 0)), pt(at(0, 1))])
-    expect(idb.puts).toEqual(['fossibot-history-2026-11-30'])
-    expect(idb.data.get('fossibot-history-2026-11-30')).toEqual([pt(at(0, 0)), pt(at(0, 1))])
+    await saveHistory('A', [yesterday, pt(at(0, 0)), pt(at(0, 1))])
+    expect(idb.puts).toEqual(['history:A:2026-11-30'])
+    expect(idb.data.get('history:A:2026-11-30')).toEqual([pt(at(0, 0)), pt(at(0, 1))])
   })
 
-  test('loading reads every day back in order, drops days past a week, and splits the old single store into days', async () => {
+  test('each station keeps its own days', async () => {
+    const { loadHistory, saveHistory } = await storage()
+    vi.stubGlobal('indexedDB', fakeIndexedDB(false))
+    await saveHistory('A', [pt(at(10, 0))])
+    await saveHistory('B', [pt(at(10, 1))])
+    expect(await loadHistory('A')).toEqual([pt(at(10, 0))])
+    expect(await loadHistory('B')).toEqual([pt(at(10, 1))])
+  })
+
+  const day = 24 * 3600_000
+
+  test('loading reads every day back in order and drops days past a week', async () => {
     const { loadHistory } = await storage()
     const idb = fakeIndexedDB(false)
     vi.stubGlobal('indexedDB', idb)
-    const day = 24 * 3600_000
     const old = pt(at(12, 0) - 9 * day)
+    const y13 = pt(at(13, 0) - day)
+    const today = pt(at(10, 0))
+    idb.data.set('history:A:2026-11-21', [old])
+    idb.data.set('history:A:2026-11-29', [y13])
+    idb.data.set('history:A:2026-11-30', [today])
+    expect(await loadHistory('A')).toEqual([y13, today])
+    expect([...idb.data.keys()].sort()).toEqual(['history:A:2026-11-29', 'history:A:2026-11-30'])
+  })
+
+  test('the first station takes the history and raw days stored before stations had names, the old single store too', async () => {
+    const { loadHistory, loadRaw } = await storage()
+    const idb = fakeIndexedDB(false)
+    vi.stubGlobal('indexedDB', idb)
     const y12 = pt(at(12, 0) - day)
     const y13 = pt(at(13, 0) - day)
     const today = pt(at(10, 0))
-    idb.data.set('fossibot-history', [old, y12]) // as stored before days
-    idb.data.set('fossibot-history-2026-11-21', [old])
+    idb.data.set('fossibot-history', [y12]) // as stored before days
     idb.data.set('fossibot-history-2026-11-29', [y13])
     idb.data.set('fossibot-history-2026-11-30', [today])
-    expect(await loadHistory()).toEqual([y12, y13, today])
-    expect([...idb.data.keys()].sort()).toEqual(['fossibot-history-2026-11-29', 'fossibot-history-2026-11-30'])
-    expect(idb.data.get('fossibot-history-2026-11-29')).toEqual([y12, y13])
+    idb.data.set('fossibot-raw-2026-11-30', [raw(at(10, 0), 7)])
+    expect(await loadHistory('B')).toEqual([]) // not the first station: leaves them
+    expect(await loadHistory('A', true)).toEqual([y12, y13, today])
+    expect([...idb.data.keys()].sort()).toEqual(['history:A:2026-11-29', 'history:A:2026-11-30', 'raw:A:2026-11-30'])
+    expect(idb.data.get('history:A:2026-11-29')).toEqual([y12, y13])
+    expect((await loadRaw('A')).map((m) => m.s[0])).toEqual([7])
+  })
+
+  test('forgetting a station deletes its history and raw days only', async () => {
+    const { dropStationData, saveHistory, saveRaw } = await storage()
+    const idb = fakeIndexedDB(false)
+    vi.stubGlobal('indexedDB', idb)
+    await saveHistory('A', [pt(at(10, 0))])
+    await saveRaw('A', raw(at(10, 0), 1))
+    await saveHistory('B', [pt(at(10, 0))])
+    await dropStationData('A')
+    expect([...idb.data.keys()]).toEqual(['history:B:2026-11-30'])
   })
 
   const raw = (t: number, v: number): RawMinute => ({ t, s: Array(80).fill(v) })
-  const day = 24 * 3600_000
 
   test('raw registers: each minute goes into its day and comes back in time order', async () => {
     const { saveRaw, loadRaw } = await storage()
     const idb = fakeIndexedDB(false)
     vi.stubGlobal('indexedDB', idb)
-    await saveRaw(raw(at(23, 59) - day, 1))
-    await saveRaw(raw(at(0, 1), 3))
-    await saveRaw(raw(at(0, 0), 2))
-    expect((await loadRaw()).map((m) => m.s[0])).toEqual([1, 2, 3])
-    expect([...idb.data.keys()].sort()).toEqual(['fossibot-raw-2026-11-29', 'fossibot-raw-2026-11-30'])
+    await saveRaw('A', raw(at(23, 59) - day, 1))
+    await saveRaw('A', raw(at(0, 1), 3))
+    await saveRaw('A', raw(at(0, 0), 2))
+    await saveRaw('B', raw(at(0, 2), 9))
+    expect((await loadRaw('A')).map((m) => m.s[0])).toEqual([1, 2, 3])
+    expect([...idb.data.keys()].sort()).toEqual(['raw:A:2026-11-29', 'raw:A:2026-11-30', 'raw:B:2026-11-30'])
   })
 
   test('raw days past the week are dropped; history days are left alone, and history loading leaves raw days alone', async () => {
     const { saveRaw, loadHistory } = await storage()
     const idb = fakeIndexedDB(false)
     vi.stubGlobal('indexedDB', idb)
-    idb.data.set('fossibot-raw-2026-11-22', [raw(at(12, 0) - 8 * day, 1)])
-    idb.data.set('fossibot-raw-2026-11-23', [raw(at(12, 0) - 7 * day, 1)])
-    idb.data.set('fossibot-history-2026-11-30', [pt(at(10, 0))])
-    await saveRaw(raw(at(12, 0), 2))
-    expect(await loadHistory()).toEqual([pt(at(10, 0))])
-    expect([...idb.data.keys()].sort()).toEqual(['fossibot-history-2026-11-30', 'fossibot-raw-2026-11-23', 'fossibot-raw-2026-11-30'])
+    idb.data.set('raw:A:2026-11-22', [raw(at(12, 0) - 8 * day, 1)])
+    idb.data.set('raw:A:2026-11-23', [raw(at(12, 0) - 7 * day, 1)])
+    idb.data.set('history:A:2026-11-30', [pt(at(10, 0))])
+    await saveRaw('A', raw(at(12, 0), 2))
+    expect(await loadHistory('A')).toEqual([pt(at(10, 0))])
+    expect([...idb.data.keys()].sort()).toEqual(['history:A:2026-11-30', 'raw:A:2026-11-23', 'raw:A:2026-11-30'])
   })
 })
 

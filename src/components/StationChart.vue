@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // No props: reads the minute history from useStation().
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { downsample, lastBefore, outages } from '../devices/fossibot/history'
-import { useStation } from '../devices/fossibot/station'
+import { downsample, lastBefore, outages } from '../devices/core/history'
+import { useStation } from '../devices/core/stations'
 import LineChart, { type Series } from './LineChart.vue'
 
 const { history } = useStation()

@@ -1,5 +1,4 @@
-import { CAPACITY_WH } from './energy'
-import type { Status } from './protocol'
+import type { Reading } from './types'
 
 /** One minute of station data; t is the start of the minute (ms). grid: was the grid present (undefined in points saved before it was recorded). */
 export type Point = { t: number; soc: number; inW: number; outW: number; grid?: boolean }
@@ -16,7 +15,7 @@ export class MinuteAggregator {
   private grid = false
 
   /** Adds a sample; returns the finished previous minute when a new one starts. */
-  add(s: Status, nowMs: number): Point | null {
+  add(s: Reading, nowMs: number): Point | null {
     const minute = Math.floor(nowMs / MINUTE) * MINUTE
     let done: Point | null = null
     if (minute !== this.minute) {
@@ -78,8 +77,9 @@ export function lastBefore(points: Point[], t: number): Point | null {
  * missing data when the grid was off on both sides and, for a gap over an hour, the charge kept falling
  * (the station fed the house while the site was closed). A gap where it charged, or a long one where it
  * hardly moved (station off: the grid then is unknown), ends the run at the last record.
+ * capacityWh counts the charge lost in a gap into usedKWh; callers that need only the times leave it out.
  */
-export function outages(points: Point[], nowMs: number): Outage[] {
+export function outages(points: Point[], nowMs: number, capacityWh = 0): Outage[] {
   const out: Outage[] = []
   let run: Point[] = []
   const close = () => {
@@ -92,7 +92,7 @@ export function outages(points: Point[], nowMs: number): Outage[] {
     run.forEach((p, i) => {
       wh += p.outW / 60
       const prev = run[i - 1]
-      if (prev && p.t - prev.t > GAP) wh += (Math.max(0, prev.soc - p.soc) / 100) * CAPACITY_WH
+      if (prev && p.t - prev.t > GAP) wh += (Math.max(0, prev.soc - p.soc) / 100) * capacityWh
     })
     if (ms >= 2 * MINUTE)
       out.push({
@@ -239,12 +239,16 @@ export function splitGaps(points: Point[], maxGapMs = 2 * MINUTE): Point[][] {
   return out
 }
 
-// Plain IndexedDB, one key per local day ("fossibot-history-2026-11-30", at most 1 440 points):
+// Plain IndexedDB, one key per station and local day ("history:POWER-0084:2026-11-30", at most 1 440 points):
 // a save every minute rewrites only today, not the whole week.
-const PREFIX = 'fossibot-history-'
-const LEGACY = 'fossibot-history' // everything in one array, as stored before days
+const HISTORY = (id: string) => `history:${id}:`
+const RAW = (id: string) => `raw:${id}:`
+// Stored before stations had names; the first station takes them.
+const OLD_HISTORY = 'fossibot-history-'
+const OLD_SINGLE = 'fossibot-history' // everything in one array, as stored before days
+const OLD_RAW = 'fossibot-raw-'
 const pad = (n: number) => String(n).padStart(2, '0')
-function dayKey(t: number, prefix = PREFIX): string {
+function dayKey(t: number, prefix: string): string {
   const d = new Date(t)
   return `${prefix}${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
@@ -269,26 +273,33 @@ function db(): Promise<IDBDatabase> {
   }))
 }
 
-/** Every stored day, in time order; drops days past the week and moves the old single store into days. */
-export async function loadHistory(): Promise<Point[]> {
+/**
+ * The station's stored days, in time order; drops days past the week. adopt: also take the history
+ * and raw days stored before stations had names (only the first station does).
+ */
+export async function loadHistory(id: string, adopt = false): Promise<Point[]> {
   if (typeof indexedDB === 'undefined') return []
   try {
     const store = (await db()).transaction('kv', 'readwrite').objectStore('kv')
-    const keys = ((await req(store.getAllKeys())) as string[]).filter((k) => k === LEGACY || k.startsWith(PREFIX))
+    const allKeys = (await req(store.getAllKeys())) as string[]
+    const old = adopt ? allKeys.filter((k) => k === OLD_SINGLE || k.startsWith(OLD_HISTORY)) : []
+    const keys = [...allKeys.filter((k) => k.startsWith(HISTORY(id))), ...old]
     const stored = await Promise.all(keys.map((k) => req(store.get(k) as IDBRequest<Point[] | undefined>)))
     const all = mergePoints([], stored.flatMap((v) => v ?? []))
     const kept = trimHistory(all, all.at(-1)?.t ?? 0)
     const days = new Map<string, Point[]>()
     for (const p of kept) {
-      const k = dayKey(p.t)
+      const k = dayKey(p.t, HISTORY(id))
       if (!days.has(k)) days.set(k, [])
       days.get(k)!.push(p)
     }
-    if (keys.includes(LEGACY)) {
-      for (const [k, v] of days) store.put(v, k)
-      store.delete(LEGACY)
-    }
-    for (const k of keys) if (k !== LEGACY && !days.has(k)) store.delete(k)
+    if (old.length) for (const [k, v] of days) store.put(v, k)
+    for (const k of keys) if (!days.has(k)) store.delete(k)
+    if (adopt)
+      for (const k of allKeys.filter((k) => k.startsWith(OLD_RAW))) {
+        store.put(await req(store.get(k)), RAW(id) + k.slice(OLD_RAW.length))
+        store.delete(k)
+      }
     return kept
   } catch {
     dbp = undefined
@@ -300,13 +311,13 @@ export async function loadHistory(): Promise<Point[]> {
  * Saves the day of the newest point, merged with what is stored for that day in one transaction:
  * another window or a failed load must not cost stored minutes. Earlier days were saved while they were today.
  */
-export async function saveHistory(points: Point[]): Promise<void> {
+export async function saveHistory(id: string, points: Point[]): Promise<void> {
   const last = points.at(-1)
   if (typeof indexedDB === 'undefined' || !last) return
   try {
     const from = new Date(last.t).setHours(0, 0, 0, 0)
     const today = points.filter((p) => p.t >= from)
-    const key = dayKey(last.t)
+    const key = dayKey(last.t, HISTORY(id))
     const store = (await db()).transaction('kv', 'readwrite').objectStore('kv')
     const stored = (await req(store.get(key) as IDBRequest<Point[] | undefined>)) ?? []
     store.put(mergePoints(stored, today), key)
@@ -315,39 +326,49 @@ export async function saveHistory(points: Point[]): Promise<void> {
   }
 }
 
-// Raw registers, a minute at a time, kept a week in days of their own ("fossibot-raw-2026-12-01"): only 22 of the
+// Raw registers, a minute at a time, kept a week in days of their own ("raw:POWER-0084:2026-12-01"): only 22 of the
 // 80 registers are documented, and a few days of charging, discharging, full charge and night tell what the rest mean.
-const RAW = 'fossibot-raw-'
 
 /** s: the status registers (0x04); c: the settings registers (0x03), only when they changed. */
 export type RawMinute = { t: number; s: number[]; c?: number[] }
 
 /** Adds a minute to its day and drops raw days past the week. */
-export async function saveRaw(m: RawMinute): Promise<void> {
+export async function saveRaw(id: string, m: RawMinute): Promise<void> {
   if (typeof indexedDB === 'undefined') return
   try {
-    const key = dayKey(m.t, RAW)
-    const oldest = dayKey(m.t - 7 * DAY, RAW)
+    const key = dayKey(m.t, RAW(id))
+    const oldest = dayKey(m.t - 7 * DAY, RAW(id))
     const store = (await db()).transaction('kv', 'readwrite').objectStore('kv')
     const stored = (await req(store.get(key) as IDBRequest<RawMinute[] | undefined>)) ?? []
     store.put([...stored, m], key)
-    for (const k of (await req(store.getAllKeys())) as string[]) if (k.startsWith(RAW) && k < oldest) store.delete(k)
+    for (const k of (await req(store.getAllKeys())) as string[]) if (k.startsWith(RAW(id)) && k < oldest) store.delete(k)
   } catch {
     dbp = undefined // as for history: try afresh next minute
   }
 }
 
-/** Every stored raw minute, in time order. */
-export async function loadRaw(): Promise<RawMinute[]> {
+/** Every stored raw minute of the station, in time order. */
+export async function loadRaw(id: string): Promise<RawMinute[]> {
   if (typeof indexedDB === 'undefined') return []
   try {
     const store = (await db()).transaction('kv', 'readonly').objectStore('kv')
-    const keys = ((await req(store.getAllKeys())) as string[]).filter((k) => k.startsWith(RAW))
+    const keys = ((await req(store.getAllKeys())) as string[]).filter((k) => k.startsWith(RAW(id)))
     const days = await Promise.all(keys.map((k) => req(store.get(k) as IDBRequest<RawMinute[] | undefined>)))
     return days.flatMap((d) => d ?? []).sort((a, b) => a.t - b.t)
   } catch {
     dbp = undefined
     return []
+  }
+}
+
+/** Deletes everything stored for a station the user removed. */
+export async function dropStationData(id: string): Promise<void> {
+  if (typeof indexedDB === 'undefined') return
+  try {
+    const store = (await db()).transaction('kv', 'readwrite').objectStore('kv')
+    for (const k of (await req(store.getAllKeys())) as string[]) if (k.startsWith(HISTORY(id)) || k.startsWith(RAW(id))) store.delete(k)
+  } catch {
+    dbp = undefined
   }
 }
 

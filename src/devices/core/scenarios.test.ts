@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from 'vitest'
 import { effectScope, nextTick, ref } from 'vue'
-import { decodeSettings } from './protocol'
-import { regsFrom, status } from './fixtures'
+import { decodeSettings } from '../fossibot/protocol'
+import { regsFrom, status } from '../fossibot/fixtures'
 import type { Point } from './history'
 import {
   BUILTIN, checkCondition, sinceOf, describeCondition, gridSince, messageOf, ruleState, rulesFromPrefs, stepRules, trackGrid,
@@ -17,6 +17,11 @@ const ctx = (over: Partial<Ctx> = {}): Ctx => ({
 })
 const rule = (over: Partial<Rule> = {}): Rule => ({
   id: 'r1', on: true, when: [{ kind: 'socBelow', pct: 20 }], everyMin: 0, ...over,
+})
+/** What watchScenarios reads of a station; id is its Bluetooth name. */
+const fakeStation = (id: string, soc: number) => ({
+  id: ref(id), deviceName: ref(id), driver: { model: 'FOSSiBOT F2400' },
+  status: ref(status({ soc, gridHz: 0 })), settings: ref(settings), state: ref('connected'), lastUpdate: ref(now), history: ref([]),
 })
 
 describe('checkCondition', () => {
@@ -222,7 +227,7 @@ describe('useScenarios', () => {
     vi.useFakeTimers({ now })
     vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
     const { useScenarios: fresh, watchScenarios } = await import('./scenarios')
-    const st = { status: ref(status({ soc: 22, gridHz: 0 })), settings: ref(settings), state: ref('connected'), lastUpdate: ref(now), history: ref([]), deviceName: ref(null) }
+    const st = fakeStation('A', 22)
     watchScenarios(st as never)
     const { rules, firedAt } = fresh()
     await nextTick()
@@ -234,7 +239,30 @@ describe('useScenarios', () => {
     await nextTick()
     vi.useRealTimers()
     vi.unstubAllGlobals()
-    expect(firedAt.value.low).toBe(now)
+    expect(firedAt.value.A.low).toBe(now)
+  })
+
+  test('each station fires on its own: one station’s notification does not hold back another’s', async () => {
+    vi.resetModules()
+    vi.useFakeTimers({ now })
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
+    const { useScenarios: fresh, watchScenarios } = await import('./scenarios')
+    const a = fakeStation('A', 21)
+    const b = fakeStation('B', 21)
+    watchScenarios(a as never)
+    watchScenarios(b as never)
+    a.status.value = status({ soc: 21, gridHz: 0 })
+    b.status.value = status({ soc: 21, gridHz: 0 })
+    await nextTick()
+    a.status.value = status({ soc: 20, gridHz: 0 })
+    await nextTick()
+    b.status.value = status({ soc: 20, gridHz: 0 })
+    await nextTick()
+    const { firedAt } = fresh()
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    expect(firedAt.value.A.low).toBe(now)
+    expect(firedAt.value.B.low).toBe(now)
   })
 
   test('a notification is titled with the station’s name', async () => {
@@ -245,7 +273,7 @@ describe('useScenarios', () => {
     vi.stubGlobal('navigator', {})
     vi.stubGlobal('Notification', class { static permission = 'granted'; constructor(t: string, o: { body: string }) { sent.push([t, o.body]) } })
     const { watchScenarios } = await import('./scenarios')
-    const st = { status: ref(status({ soc: 21, gridHz: 0 })), settings: ref(settings), state: ref('connected'), lastUpdate: ref(now), history: ref([]), deviceName: ref('POWER-0084') }
+    const st = fakeStation('POWER-0084', 21)
     watchScenarios(st as never)
     st.status.value = status({ soc: 21, gridHz: 0 })
     await nextTick()

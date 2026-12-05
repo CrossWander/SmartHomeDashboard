@@ -1,12 +1,24 @@
 <script setup lang="ts">
-// "Пристрої" of mockup 1: device cards by group. One device for now — the station;
-// Home Assistant devices will come in as the same DeviceCard.
-import { computed } from 'vue'
-import { stationCard, useOverviewInput } from '../devices/fossibot/overview'
+// "Пристрої" of mockup 1: device cards by group — a card per station; Home Assistant devices will come in as the same DeviceCard.
+import { computed, ref } from 'vue'
+import { stationCard, useStationInputs } from '../devices/core/overview'
+import { useStations } from '../devices/core/stations'
 
 defineProps<{ mode: 'simple' | 'detail' }>()
-const input = useOverviewInput()
-const cards = computed(() => [stationCard(input.value)])
+const stations = useStations()
+const inputs = useStationInputs()
+const cards = computed(() => inputs.value.map(({ st, input }) => ({ st, ...stationCard(input) })))
+
+// Another station: picked in the browser's device list right from here (the list opens only on a tap), then opened.
+const adding = ref(false)
+const addError = ref('')
+async function add() {
+  adding.value = true
+  const why = await stations.add()
+  adding.value = false
+  addError.value = why ?? ''
+  if (why === null) location.hash = '#station'
+}
 
 // Status icons of the mockup, by tone.
 const ICON = {
@@ -32,7 +44,7 @@ const ICON = {
     <div class="group">
       <h3>Енергія <span>{{ cards.length }}</span></h3>
       <div class="cards">
-        <article v-for="d in cards" :key="d.name" class="device">
+        <article v-for="d in cards" :key="stations.list.value.indexOf(d.st)" class="device">
           <div class="who">
             <span class="icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="12" rx="3" /><path d="M8 8V5h8v3" /><path d="M12.5 11l-2 4h3l-2 3" /></svg></span>
             <div class="names">
@@ -51,9 +63,15 @@ const ICON = {
           </div>
           <div class="foot">
             <span v-if="d.lock" class="lock"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>Лише перегляд</span>
-            <a :href="d.href">Детальніше<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></a>
+            <a :href="d.href" @click="stations.select(d.st)">Детальніше<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></a>
           </div>
         </article>
+        <div v-if="stations.list.value.length" class="device add">
+          <button type="button" class="ghost" :disabled="adding" @click="add">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>Додати станцію
+          </button>
+          <p class="note">{{ addError || 'Ще одна станція поруч — виберіть її у списку Bluetooth. У кожної своя історія.' }}</p>
+        </div>
         <div class="device later">Інвертор, батарея дому, розетки й інші пристрої з’являться тут після підключення Home Assistant — такою самою карткою.</div>
       </div>
     </div>
@@ -92,5 +110,8 @@ h3 span { font-weight: 500; color: var(--muted); }
 .foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; min-height: 44px; padding-top: 8px; border-top: 1px solid var(--line); }
 .lock { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
 .foot a { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; font-size: 14px; font-weight: 600; color: var(--link); text-decoration: none; }
+.add { justify-content: center; align-items: flex-start; border-style: dashed; border-color: #3A3F49; background: transparent; }
+.add button { display: inline-flex; align-items: center; gap: 8px; }
+.add .note { margin: 0; line-height: 1.45; }
 .later { justify-content: center; border-style: dashed; border-color: #3A3F49; background: transparent; font-size: 14px; color: var(--muted); line-height: 1.45; }
 </style>

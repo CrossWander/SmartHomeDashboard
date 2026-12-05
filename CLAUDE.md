@@ -5,8 +5,9 @@
 
 ## Что это
 
-Vue 3 + TypeScript + Vite PWA. Читает зарядную станцию **FOSSiBOT F2400** напрямую по Web Bluetooth и показывает,
-есть ли свет, заряд, на сколько хватит, историю, энергию, сценарии-уведомления. Home Assistant и других устройств у
+Vue 3 + TypeScript + Vite PWA. Читает зарядные станции — пока одну марку, **FOSSiBOT F2400**, — напрямую по Web Bluetooth
+и показывает, есть ли свет, заряд, на сколько хватит, историю, энергию, сценарии-уведомления. Станций может быть несколько,
+у каждой своя история. Home Assistant и других устройств у
 пользователя нет — разделы «Кімнати» и часть «Енергії» говорят, что появится с HA.
 
 - Макеты дизайна: `C:\Users\CrossWander\Desktop\FOSSiBOT-макеты` (HTML). Образец повторять точно.
@@ -18,7 +19,7 @@ Vue 3 + TypeScript + Vite PWA. Читает зарядную станцию **FO
 ## Жёсткие правила
 
 - **Только чтение станции.** Сайт шлёт ровно две команды: `11 04 00 00 00 50 A6 F2` (статус) и `11 03 00 00 00 50 66 47`
-  (настройки) — замороженные литералы в `protocol.ts`, отдаются только через `readCommand(kind)`. Никаких 0x06/0x07,
+  (настройки) — замороженные литералы в `fossibot/protocol.ts`, отдаются только через `readCommand(kind)`. Никаких 0x06/0x07,
   никаких функций записи: неудачная запись настроек уже «кирпичила» станции. Страж — `readonly.guard.test.ts`, плюс после
   сборки: в `dist/assets/*.js` ровно одно `writeValue` и ни одного `POWER-DEMO`.
 - Интерфейс — на украинском, общение с пользователем — на русском.
@@ -37,33 +38,45 @@ grep -c POWER-DEMO dist/assets/*.js           # должно быть 0
 ```
 
 - `?demo` работает только в dev: демо-станция и демо-история, **ничего не сохраняет** (IndexedDB пустой — для проверки
-  хранилища класть данные в него вручную).
+  хранилища класть данные в него вручную). `?demo=2` — две демо-станции (41 % и 78 %).
 - UI проверялся в headless Chrome через CDP (`--headless=new --remote-debugging-port`, `Emulation.setDeviceMetricsOverride`
   на 1280 / 390 / 360 / 320, `Page.captureScreenshot`, `Browser.setDownloadBehavior` для скачиваний). Скрипты были во
   временной папке сессии — при нужде написать заново.
-- Компонентные тесты — `src/components/components.test.ts` (SSR-рендер); логика — в `src/devices/fossibot/*.test.ts`.
+- Компонентные тесты — `src/components/components.test.ts` (SSR-рендер); логика — в `src/devices/core/*.test.ts` и
+  `src/devices/fossibot/*.test.ts`.
 
 ## Карта кода
 
 - `src/App.vue` — роутер по hash: главная, `#energy`, `#devices`, `#rooms`, `#scenarios`, вкладки станции
   (`#station #control #settings #history #all #diag`; `all`/`diag` только в детальном режиме), `#wall`.
-- `src/devices/fossibot/`:
-  - `protocol.ts` — кадры, CRC, `decodeStatus/decodeSettings` (описаны 22 из 80 регистров);
-  - `ble.ts` — Web Bluetooth (ретраи подключения как в приложении dandwhelan);
-  - `station.ts` — опрос раз в 3 с, настройки каждый 20-й тик; минутная история, сглаживание ETA, счётчик циклов, запись
-    сырых регистров; `useStation()` — синглтон в отдельном effectScope;
-  - `history.ts` — минутные точки, IndexedDB по дням, `outages`, `dailyEnergy`, CSV истории и регистров;
-  - `eta.ts` (сглаживание), `wear.ts` (циклы), `wakeLock.ts`, `name.ts`, `scenarios.ts`, `overview.ts`, `health.ts`,
-    `runway.ts`, `powerReturn.ts`, `events.ts`, `energy.ts` (`CAPACITY_WH = 2048`), `demo.ts`.
+- `src/devices/core/` — всё, что не зависит от марки:
+  - `types.ts` — общие `Reading` (заряд, вход/выход, сеть, оценки времени, сырые регистры) и `StationSettings`;
+  - `driver.ts` — `Transport`, `Parser`, `Driver {id, model, capacityWh, support, transport, parser, demo?}`;
+  - `station.ts` — `createStation(driver, transport, {id, adopt, bind, persist})`: опрос раз в 3 с, настройки каждый 20-й тик;
+    минутная история, сглаживание ETA, счётчик циклов, запись сырых регистров;
+  - `stations.ts` — список станций: `useStations() {list, current, currentKey, select, add, remove}`, `useStation()` = текущая;
+  - `history.ts` — минутные точки, IndexedDB по станции и дню, `outages`, `dailyEnergy`, CSV истории и регистров;
+  - `energy.ts` (`storedKWh`, `chargeEtaMin` с ёмкостью станции), `eta.ts` (сглаживание), `wear.ts` (циклы), `wakeLock.ts`,
+    `name.ts`, `scenarios.ts`, `overview.ts`, `health.ts`, `runway.ts`, `powerReturn.ts`, `events.ts`.
+- `src/devices/fossibot/` — марка FOSSiBOT: `driver.ts` (`fossibotF2400`), `protocol.ts` (кадры, CRC, `decodeStatus/decodeSettings`,
+  описаны 22 из 80 регистров), `ble.ts` (Web Bluetooth, ретраи как в dandwhelan; единственное место с `writeValue`),
+  `energy.ts` (`CAPACITY_WH = 2048`, `acOutEstimateW`), `demo.ts`, `fixtures.ts`.
+- `src/devices/drivers.ts` — `DRIVERS` и объединения `AnyStatus` / `AnySettings`.
+- Новая марка = папка рядом с `fossibot/` со своим `Driver`, плюс строка в `DRIVERS` и её типы в объединения. Компилятор
+  покажет карточки, которые читают поля одной марки (`ChargeCard`, `DetailPanel`, `FlowCard`, `MetricsTable`,
+  `StationSettingsList`, `RawRegisters` — они на типах FOSSiBOT); им нужен вариант под новую марку.
 - `src/components/` — страницы и карточки; `WallView.vue` — настенный экран, `EnergyView.vue` — «Енергія».
 
 ## Хранилище в браузере
 
-- localStorage: `smd-mode` (простой/детальный), `smd-station-names` (имя по Bluetooth-имени), `smd-scenarios`,
-  `smd-scenario-fired`, `smd-alerts` (старый формат, мигрируется), `smd-return` (время «світло за графіком»),
-  `smd-battery-wear` (счётчик циклов).
-- IndexedDB `smd` / store `kv`: `fossibot-history-YYYY-MM-DD` (минутные точки, 7 дней), `fossibot-raw-YYYY-MM-DD`
+- localStorage: `smd-mode` (простой/детальный), `smd-stations` (`[{id, driver}]`, id = Bluetooth-имя), `smd-station-current`,
+  `smd-station-names` (имя по Bluetooth-имени; `last` читается один раз — засеять список), `smd-scenarios` (правила, общие),
+  `smd-scenario-fired` (`{станция: {правило: время}}`), `smd-alerts` (старый формат, мигрируется), `smd-return` (время
+  «світло за графіком»), `smd-battery-wear:<id>` (счётчик циклов).
+- IndexedDB `smd` / store `kv`: `history:<id>:YYYY-MM-DD` (минутные точки, 7 дней), `raw:<id>:YYYY-MM-DD`
   (сырые регистры, 7 дней). Загрузка истории не трогает raw-ключи, и наоборот — на это есть тест.
+- Старые ключи без станции (`fossibot-history-*`, `fossibot-history`, `fossibot-raw-*`, `smd-battery-wear`) забирает
+  первая станция списка при загрузке; проверено и тестом, и в живом Chrome.
 
 ## Решения и почему
 
@@ -76,6 +89,13 @@ grep -c POWER-DEMO dist/assets/*.js           # должно быть 0
 - Автоподключение после перезагрузки страницы нет: `navigator.bluetooth.getDevices()` в Chrome за экспериментальным флагом.
   Пока сайт закрыт, ничего не пишется.
 - Имя станции задаёт пользователь (сама станция отдаёт только Bluetooth-имя вроде `POWER-0084`), хранится по Bluetooth-имени.
+- Несколько станций (2026-12-05): станция узнаётся по Bluetooth-имени. Новая получает его при первом подключении и
+  попадает в список; уже известная станция другое устройство из списка браузера не принимает («Це станція X, а не Y»);
+  станцию, которая уже есть, второй раз не добавить. «Додати станцію» на «Пристрої» сразу открывает список Bluetooth
+  (браузер открывает его только по нажатию). «Прибрати станцію» в её «Налаштуваннях» стирает её историю, регистры,
+  циклы и имя. Сценарии: правила общие, время срабатывания и «з якого часу» — по станции, уведомления с тегом
+  `<id>:<правило>`. Старые времена срабатывания при переходе отброшены (максимум одно повторное уведомление).
+  Страницы перерисовываются при смене станции (`:key="currentKey"` в `App.vue`): они читают станцию один раз при старте.
 - Пропуск в данных (`gapKind` в `history.ts`) судится по заряду до и после: вырос — «заряджалась»; упал ≥ 0,5 %/ч — «живила
   дім» (сайт был закрыт); иначе — «вимкнена або без навантаження» (живой случай: 95 → 92 % за 19,5 ч ночью, станцию
   выключали). Отключение тянется через пропуск до часа как раньше; через более длинный — только если станция «живила дім».
@@ -133,4 +153,5 @@ grep -c POWER-DEMO dist/assets/*.js           # должно быть 0
 ## Коммиты
 
 `95afe52` v1 · `78d0614` карточки не сдвигаются · `c9e3a1a` сглаживание ETA · `415b054` фокус и жёлтый статус ·
-`e9d4c05` «Енергія» · `29a0310` циклы · `9237d51` CSV истории · `c2c1ba2` запись регистров · `cd671c9` настенный экран.
+`e9d4c05` «Енергія» · `29a0310` циклы · `9237d51` CSV истории · `c2c1ba2` запись регистров · `cd671c9` настенный экран ·
+`b5ce509` этот файл · `8a3e5e9` пропуски в данных.

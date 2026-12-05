@@ -1,4 +1,4 @@
-import type { Status } from './protocol'
+import type { Reading } from './types'
 
 export type Runway =
   | { kind: 'discharging'; minutesLeft: number; until: Date }
@@ -7,7 +7,7 @@ export type Runway =
 
 const MIN = 60_000
 
-export function runwayOf(s: Status, nowMs: number): Runway {
+export function runwayOf(s: Reading, nowMs: number): Runway {
   if (s.minutesLeft > 0 && s.outTotal > s.inTotal)
     return { kind: 'discharging', minutesLeft: s.minutesLeft, until: new Date(nowMs + s.minutesLeft * MIN) }
   if (s.minutesToFull > 0 && s.inTotal > s.outTotal)

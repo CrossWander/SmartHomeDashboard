@@ -7,6 +7,7 @@ import HomeBar from './components/HomeBar.vue'
 import HomeView from './components/HomeView.vue'
 import ScenariosView from './components/ScenariosView.vue'
 import WallView from './components/WallView.vue'
+import { useStations } from './devices/core/stations'
 
 type Mode = 'simple' | 'detail'
 const mode = ref<Mode>(localStorage.getItem('smd-mode') === 'detail' ? 'detail' : 'simple')
@@ -56,6 +57,9 @@ watch(
   },
 )
 
+// Another station shown: every page is drawn anew for it (they read the station once, when they start).
+const { currentKey } = useStations()
+
 // Device tabs switch in place (no history entry each), as before.
 const deviceTab = computed({
   get: () => (route.value.page === 'device' ? route.value.tab : 'station'),
@@ -64,7 +68,7 @@ const deviceTab = computed({
 </script>
 
 <template>
-  <div class="page" :class="[`on-${route.page}`, { detail: mode === 'detail' }]">
+  <div :key="currentKey" class="page" :class="[`on-${route.page}`, { detail: mode === 'detail' }]">
     <WallView v-if="route.page === 'wall'" />
     <DevicePage v-else-if="route.page === 'device'" v-model:mode="mode" v-model:tab="deviceTab" />
     <template v-else>

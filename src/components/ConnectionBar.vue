@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { useStation } from '../devices/fossibot/station'
+import { useStation } from '../devices/core/stations'
 
 const { state, lastUpdate, lastError, support, connect, disconnect } = useStation()
 

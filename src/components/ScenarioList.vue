@@ -2,12 +2,14 @@
 // The six notifications as rows: what, and the state now. editable ("Сценарії"): a switch and the threshold as
 // a field in the row. Otherwise (the home overview) read-only: nothing is switched off from there by a stray tap.
 import { computed } from 'vue'
-import { useScenarioCtx } from '../devices/fossibot/overview'
-import { known, ruleState, useScenarios, type Rule } from '../devices/fossibot/scenarios'
+import { useScenarioCtx } from '../devices/core/overview'
+import { known, ruleState, useScenarios, type Rule } from '../devices/core/scenarios'
+import { useStation } from '../devices/core/stations'
 
 defineProps<{ mode: 'simple' | 'detail'; editable?: boolean }>()
 const { rules, firedAt, since } = useScenarios()
 const ctx = useScenarioCtx()
+const id = useStation().id // when the rules last fired and since when they hold: this station's
 
 // The words around the row's number; field: which number it has, if any.
 const ROW: Record<string, { before: string; after?: string; field?: 'pct' | 'min'; max?: number }> = {
@@ -23,7 +25,7 @@ const label = (r: Rule) => {
   const row = ROW[r.id]
   return [row.before, row.field ? cond(r)[row.field] : '', row.after].filter((x) => x !== '' && x !== undefined).join(' ')
 }
-const rows = computed(() => rules.value.map((r) => ({ r, row: ROW[r.id], ok: known(r.when[0]), st: ruleState(r, firedAt.value[r.id] ?? null, since.value[r.id] ?? null, ctx.value) })))
+const rows = computed(() => rules.value.map((r) => ({ r, row: ROW[r.id], ok: known(r.when[0]), st: ruleState(r, firedAt.value[id.value ?? '']?.[r.id] ?? null, since.value[id.value ?? '']?.[r.id] ?? null, ctx.value) })))
 </script>
 
 <template>

@@ -1,17 +1,18 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { SHORT_OF_RETURN, attentionOf, healthOf } from './health'
-import { DEFAULT_NAME, stationName } from './name'
+import { stationName } from './name'
 import { returnMoment } from './powerReturn'
-import type { Settings, Status } from './protocol'
+import type { Reading, StationSettings } from './types'
 import { clock, dayClock, formatDuration, runwayOf, vsPowerReturn } from './runway'
 import { ctxOf, gridSince } from './scenarios'
-import { useStation, type ConnState } from './station'
+import type { ConnState, Station } from './station'
+import { useStation, useStations } from './stations'
 
 // What the home overview ("Огляд дому") says, worked out from the one station there is.
 
 export interface Input {
-  status: Status | null
-  settings: Settings | null
+  status: Reading | null
+  settings: StationSettings | null
   state: ConnState
   now: number
   lastUpdate: number | null
@@ -21,7 +22,7 @@ export interface Input {
   returnAt: Date | null
   deviceName?: string | null
   /** The name the user gave the station; the model until then. */
-  name?: string
+  name: string
 }
 
 const MIN = 60_000
@@ -108,7 +109,7 @@ const WORD = { ok: 'Працює', info: 'Заряджається', warn: 'По
 export function stationCard(i: Input): DeviceCard {
   const s = i.status
   const tone = TONE[healthOf(i.state, s, i.settings, i.now, i.lastUpdate, i.returnAt).level]
-  const base = { name: i.name ?? DEFAULT_NAME, sub: 'Портативна станція · Bluetooth', tone, word: WORD[tone], href: '#station', lock: true, tech: i.deviceName ? `bluetooth: ${i.deviceName}` : '' }
+  const base = { name: i.name, sub: `Портативна станція · ${i.deviceName ?? 'Bluetooth'}`, tone, word: WORD[tone], href: '#station', lock: true, tech: i.deviceName ? `bluetooth: ${i.deviceName}` : '' }
   if (!s) return { ...base, word: i.state === 'connecting' || i.state === 'reconnecting' ? 'Підключення…' : WORD.idle, value: '—', note: 'підключіть станцію', details: [] }
   const details = [
     { k: 'Вхід', v: `${s.inTotal} W` },
@@ -138,14 +139,23 @@ function useNow(ms = 30_000) {
   return now
 }
 
+const inputOf = (st: Station, now: number): Input => ({
+  status: st.status.value, settings: st.settings.value, state: st.state.value, now, lastUpdate: st.lastUpdate.value,
+  offSince: gridSince(st.history.value, now).off, returnAt: returnMoment(now), deviceName: st.deviceName.value,
+  name: stationName(st.deviceName.value, st.driver.model),
+})
+
 export function useOverviewInput() {
   const st = useStation()
   const now = useNow()
-  return computed<Input>(() => ({
-    status: st.status.value, settings: st.settings.value, state: st.state.value, now: now.value, lastUpdate: st.lastUpdate.value,
-    offSince: gridSince(st.history.value, now.value).off, returnAt: returnMoment(now.value), deviceName: st.deviceName.value,
-    name: stationName(st.deviceName.value),
-  }))
+  return computed(() => inputOf(st, now.value))
+}
+
+/** Every station with its card's input, for "Пристрої"; with none in the list yet, the new one. */
+export function useStationInputs() {
+  const { list, current } = useStations()
+  const now = useNow()
+  return computed(() => (list.value.length ? list.value : [current.value]).map((st) => ({ st, input: inputOf(st, now.value) })))
 }
 
 /** What the scenario conditions are checked against, for the scenario pages. */

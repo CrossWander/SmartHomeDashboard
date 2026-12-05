@@ -5,8 +5,8 @@ let touchTimer = 0
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { gapKind, gapNote, splitGaps, tickLabel, timeTicks, type Point } from '../devices/fossibot/history'
-import { clock, formatDuration } from '../devices/fossibot/runway'
+import { gapKind, gapNote, splitGaps, tickLabel, timeTicks, type Point } from '../devices/core/history'
+import { clock, formatDuration } from '../devices/core/runway'
 
 export interface Series {
   name: string

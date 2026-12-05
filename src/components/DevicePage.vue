@@ -8,8 +8,8 @@ export const DETAIL_ONLY: readonly Tab[] = ['all', 'diag']
 <script setup lang="ts">
 // The station's page (mockups 2 and 3): breadcrumbs, header, device tabs.
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { useStationName } from '../devices/fossibot/name'
-import { useStation } from '../devices/fossibot/station'
+import { useStationName } from '../devices/core/name'
+import { useStation } from '../devices/core/stations'
 import ConnectionBar from './ConnectionBar.vue'
 import ControlView from './ControlView.vue'
 import DeviceHeader from './DeviceHeader.vue'
@@ -21,8 +21,8 @@ import StationView from './StationView.vue'
 
 const mode = defineModel<'simple' | 'detail'>('mode', { required: true })
 const tab = defineModel<Tab>('tab', { required: true })
-const { state, deviceName } = useStation()
-const name = useStationName(deviceName)
+const { driver, state, deviceName } = useStation()
+const name = useStationName(deviceName, driver.model)
 
 // The device's sections, as in the mockups; the detail mode adds the full table and diagnostics.
 const TOTAL = count(metricGroups(null, null))

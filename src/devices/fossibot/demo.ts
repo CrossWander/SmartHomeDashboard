@@ -1,18 +1,22 @@
 // Dev-only fake station for looking at the UI without hardware: open /?demo.
 // useStation() picks it only when import.meta.env.DEV, so it is not in the build.
-import type { Transport } from './ble'
+import type { Transport } from '../core/driver'
 import { CAPACITY_WH } from './energy'
 import { frame, regsFrom } from './fixtures'
-import type { Point } from './history'
+import type { Point } from '../core/history'
 
-// Live state: on battery, no grid. 420 W out = AC 405 W + USB-A1 7.5 W + USB-C1 7.5 W.
-const SOC = 41
-const OUT_W = 420
+// Live state: on battery, no grid. 420 W out = AC 405 W + USB-A1 7.5 W + USB-C1 7.5 W. The second station: 78 %, 150 W.
+const DEMO = [
+  { name: 'POWER-DEMO', soc: 41, outW: 420 },
+  { name: 'POWER-DEMO-2', soc: 78, outW: 150 },
+]
+const of = (i: number) => DEMO[i % DEMO.length]
 // Only the energy above the 10 % discharge limit is usable.
-const MINUTES_LEFT = Math.round(((((SOC - 10) / 100) * CAPACITY_WH) / OUT_W) * 60)
+const minutesLeft = (soc: number, outW: number) => Math.round(((((soc - 10) / 100) * CAPACITY_WH) / outW) * 60)
 
 /** A day: grid at full charge, an evening outage, a grid charge, a closed-site gap, then the outage going on now. */
-export function demoHistory(nowMs: number): Point[] {
+export function demoHistory(nowMs: number, i = 0): Point[] {
+  const { soc: SOC, outW: OUT_W } = of(i)
   const M = 60_000
   const H = 60 * M
   const now = Math.floor(nowMs / M) * M
@@ -40,13 +44,14 @@ export function demoHistory(nowMs: number): Point[] {
   return [...pts, ...current]
 }
 
-const STATUS = regsFrom({ 18: 2301, 19: 500, 21: 9, 30: 75, 34: 75, 39: OUT_W, 41: 0x0a00, 56: SOC * 10, 59: MINUTES_LEFT })
 const SETTINGS = regsFrom({ 13: 5, 56: 1, 66: 100, 67: 1000 })
 
-export function createDemoTransport(): Transport {
+export function createDemoTransport(i = 0): Transport {
+  const { name, soc, outW } = of(i)
+  const STATUS = regsFrom({ 18: 2301, 19: 500, 21: 9, 30: 75, 34: 75, 39: outW, 41: 0x0a00, 56: soc * 10, 59: minutesLeft(soc, outW) })
   let data: (chunk: Uint8Array) => void = () => {}
   return {
-    connect: async () => 'POWER-DEMO',
+    connect: async () => name,
     reconnect: async () => {},
     read: async (kind) => {
       setTimeout(() => data(kind === 'status' ? frame(0x04, STATUS) : frame(0x03, SETTINGS)), 50)

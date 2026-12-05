@@ -2,11 +2,12 @@
 // Props: status — the latest decoded status; settings — the settings block, null until the first one arrives;
 // stale — the link is down, so the schedule time is not compared with old numbers.
 import { computed } from 'vue'
-import { CAPACITY_WH, acOutEstimateW, storedKWh } from '../devices/fossibot/energy'
-import { attentionOf } from '../devices/fossibot/health'
-import { returnMoment } from '../devices/fossibot/powerReturn'
+import { storedKWh } from '../devices/core/energy'
+import { CAPACITY_WH, acOutEstimateW } from '../devices/fossibot/energy'
+import { attentionOf } from '../devices/core/health'
+import { returnMoment } from '../devices/core/powerReturn'
 import type { Settings, Status } from '../devices/fossibot/protocol'
-import { formatDuration, headline, runwayOf } from '../devices/fossibot/runway'
+import { formatDuration, headline, runwayOf } from '../devices/core/runway'
 
 const props = defineProps<{ status: Status; settings: Settings | null; stale?: boolean }>()
 
@@ -45,7 +46,7 @@ const outSub = computed(() => {
 const tiles = computed<Tile[]>(() => {
   const s = props.status
   return [
-    { label: 'Заряд', value: `${trim(s.soc)} %`, sub: `${dec(storedKWh(s.soc), 2)} / ${dec(CAPACITY_WH / 1000, 2)} kWh`, warn: attentionOf(s, props.settings, Date.now(), props.stale ? null : returnMoment(Date.now())) !== null },
+    { label: 'Заряд', value: `${trim(s.soc)} %`, sub: `${dec(storedKWh(s.soc, CAPACITY_WH), 2)} / ${dec(CAPACITY_WH / 1000, 2)} kWh`, warn: attentionOf(s, props.settings, Date.now(), props.stale ? null : returnMoment(Date.now())) !== null },
     remain.value,
     { label: 'Вхід', value: `${s.inTotal} W`, sub: `AC ${s.acIn} · DC ${s.dcIn}` },
     { label: 'Вихід', value: `${s.outTotal} W`, sub: outSub.value },

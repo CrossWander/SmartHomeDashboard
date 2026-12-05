@@ -1,11 +1,9 @@
-import { effectScope, ref, shallowRef } from 'vue'
-import { bluetoothSupport, createWebBluetoothTransport, type Support, type Transport } from './ble'
-import { rememberStation } from './name'
-import { watchScenarios } from './scenarios'
-import { createDemoTransport, demoHistory } from './demo'
+import { ref, shallowRef } from 'vue'
+import type { AnySettings, AnyStatus } from '../drivers'
+import type { Driver, Support, Transport } from './driver'
 import { addSample, smoothed, type EtaSample } from './eta'
 import { MinuteAggregator, loadHistory, mergePoints, saveHistory, saveRaw, trimHistory, type Point } from './history'
-import { FrameAssembler, decodeSettings, decodeStatus, type Settings, type Status } from './protocol'
+import type { Reading, StationSettings } from './types'
 import { addWear, loadWear, saveWear, type Wear } from './wear'
 
 export type ConnState = 'unsupported' | 'idle' | 'connecting' | 'connected' | 'reconnecting'
@@ -26,19 +24,32 @@ export function explainConnectError(e: unknown): string | null {
   return `Не вдалося підключитися: ${msg}`
 }
 
-export function createStation(
+export function createStation<S extends Reading, C extends StationSettings>(
+  driver: Driver<S, C>,
   t: Transport,
-  // persist: false keeps history in memory only (the demo must not mix into the real stored day).
-  o: { pollMs?: number; settingsMs?: number; support?: () => Support; persist?: boolean } = {},
+  o: {
+    pollMs?: number
+    settingsMs?: number
+    support?: () => Support
+    /** false keeps everything in memory only (the demo must not mix into the real stored days). */
+    persist?: boolean
+    /** The station's Bluetooth name; none for a new station, which takes the name of the first device it connects to. */
+    id?: string | null
+    /** Take the data stored before stations had names (the first station). */
+    adopt?: boolean
+    /** Asked before a new station takes a name: an error text refuses it (say, a station already in the list). */
+    bind?: (ble: string) => string | null
+  } = {},
 ) {
-  const { pollMs = 3000, settingsMs = 60_000, persist = true } = o
+  const { pollMs = 3000, settingsMs = 60_000, persist = true, adopt = false } = o
   const settingsEvery = Math.max(2, Math.round(settingsMs / pollMs))
-  const support = (o.support ?? bluetoothSupport)()
+  const support = (o.support ?? driver.support)()
 
   const state = ref<ConnState>(support === 'ok' ? 'idle' : 'unsupported')
-  const deviceName = ref<string | null>(null)
-  const status = shallowRef<Status | null>(null)
-  const settings = shallowRef<Settings | null>(null)
+  const id = ref<string | null>(o.id ?? null)
+  const deviceName = ref<string | null>(id.value)
+  const status = shallowRef<S | null>(null)
+  const settings = shallowRef<C | null>(null)
   const lastUpdate = ref<number | null>(null)
   const lastError = ref<string | null>(null)
   const history = shallowRef<Point[]>([])
@@ -54,18 +65,21 @@ export function createStation(
 
   const minutes = new MinuteAggregator()
   // Saving waits for loading, or the first new minute would overwrite the stored day.
-  const loaded = persist
-    ? loadHistory().then((saved) => {
-        history.value = trimHistory(mergePoints(saved, history.value), Date.now())
-        // The stored count goes on from the minutes it has not seen; on the first visit it starts from the stored week.
-        wear.value = history.value.reduce<Wear | null>(addWear, loadWear())
-        saveWear(wear.value)
-      })
-    : null
+  let loaded: Promise<void> | null = null
+  function load(key: string) {
+    if (!persist) return
+    loaded = loadHistory(key, adopt).then((saved) => {
+      history.value = trimHistory(mergePoints(saved, history.value), Date.now())
+      // The stored count goes on from the minutes it has not seen; on the first visit it starts from the stored week.
+      wear.value = history.value.reduce<Wear | null>(addWear, loadWear(key, adopt))
+      saveWear(key, wear.value)
+    })
+  }
+  if (id.value) load(id.value)
 
   let savedSettings = '' // the settings registers last saved with the raw ones
 
-  function record(s: Status) {
+  function record(s: S) {
     const now = Date.now()
     const p = minutes.add(s, now)
     if (!p) return
@@ -73,16 +87,17 @@ export function createStation(
     const c = settings.value?.raw
     const changed = !!c && c.join() !== savedSettings
     if (changed) savedSettings = c.join()
-    if (persist) void saveRaw({ t: now, s: s.raw, ...(changed && { c }) })
+    const key = id.value
+    if (persist && key) void saveRaw(key, { t: now, s: s.raw, ...(changed && { c }) })
     history.value = trimHistory([...history.value, p], now)
-    void loaded?.then(() => saveHistory(history.value))
+    if (key) void loaded?.then(() => saveHistory(key, history.value))
     void (loaded ?? Promise.resolve()).then(() => {
       wear.value = addWear(wear.value, p)
-      if (persist) saveWear(wear.value)
+      if (persist && key) saveWear(key, wear.value)
     })
   }
 
-  let asm = new FrameAssembler()
+  let parser = driver.parser()
   let eta: EtaSample[] = []
   const rejected = ref(0)
   const crcIgnored = ref(false)
@@ -95,27 +110,27 @@ export function createStation(
 
   t.onData((chunk) => {
     bytesIn.value += chunk.length
-    const crcWasIgnored = asm.crcIgnored
-    const frames = asm.push(chunk)
-    if (asm.crcIgnored && !crcWasIgnored) {
+    const crcWasIgnored = parser.crcIgnored
+    const readings = parser.push(chunk)
+    if (parser.crcIgnored && !crcWasIgnored) {
       crcIgnored.value = true
       note('Контрольна сума не збігається тричі поспіль — приймаю дані без неї')
     }
-    if (asm.rejected > rejected.value) note(`Відкинуто кадр (${asm.rejected})`)
-    for (const f of frames) {
-      if (f.fn === 0x04) {
-        const s = decodeStatus(f.regs)
+    if (parser.rejected > rejected.value) note(`Відкинуто кадр (${parser.rejected})`)
+    for (const r of readings) {
+      if ('status' in r) {
+        const s = r.status
         const now = Date.now()
         eta = addSample(eta, s, now)
         const e = smoothed(eta, now)
         // Every page reads the smoothed times; the station's own readings stay in s.raw.
         status.value = { ...s, minutesLeft: e.left, minutesToFull: e.full }
         record(status.value)
-      } else settings.value = decodeSettings(f.regs)
+      } else settings.value = r.settings
       missed = 0
       lastUpdate.value = Date.now()
     }
-    rejected.value = asm.rejected
+    rejected.value = parser.rejected
   })
   t.onDisconnect(() => {
     if (state.value === 'connected') lost()
@@ -134,7 +149,7 @@ export function createStation(
 
   function startPolling() {
     stopTimers()
-    asm = new FrameAssembler()
+    parser = driver.parser()
     tick = 0
     missed = 0
     poll()
@@ -176,8 +191,16 @@ export function createStation(
     state.value = 'connecting'
     lastError.value = null
     try {
-      deviceName.value = await t.connect(showAll)
-      if (persist) rememberStation(deviceName.value) // not the demo's
+      const ble = await t.connect(showAll)
+      // One station, one record: another device picked in the browser's list is refused, not mixed in.
+      const refused =
+        id.value === null ? (o.bind?.(ble) ?? null) : ble === id.value ? null : `Це станція ${ble}, а не ${id.value}. Щоб читати її, додайте її як нову станцію на головній.`
+      if (refused) return refuse(refused)
+      if (id.value === null) {
+        id.value = ble
+        load(ble)
+      }
+      deviceName.value = ble
       state.value = 'connected'
       startPolling()
     } catch (e) {
@@ -186,36 +209,20 @@ export function createStation(
     }
   }
 
+  function refuse(why: string) {
+    t.disconnect()
+    state.value = 'idle'
+    lastError.value = why
+  }
+
   function disconnect() {
     stopTimers()
     state.value = 'idle'
     t.disconnect()
   }
 
-  return { state, deviceName, status, settings, lastUpdate, lastError, rejected, crcIgnored, bytesIn, log, history, wear, support, connect, disconnect }
+  return { driver, id, state, deviceName, status, settings, lastUpdate, lastError, rejected, crcIgnored, bytesIn, log, history, wear, support, connect, disconnect }
 }
 
-export type Station = ReturnType<typeof createStation>
+export type Station<S extends Reading = AnyStatus, C extends StationSettings = AnySettings> = ReturnType<typeof createStation<S, C>>
 
-let station: Station | undefined
-
-/** The app-wide station, connected over Web Bluetooth. */
-export function useStation(): Station {
-  if (!station) {
-    const demo = import.meta.env.DEV && new URLSearchParams(location.search).has('demo')
-    // A scope of its own: whichever page asks first, the station and its watchers outlive that page.
-    station = effectScope(true).run(() => {
-      const st = demo
-        ? createStation(createDemoTransport(), { support: () => 'ok', persist: false })
-        : createStation(createWebBluetoothTransport())
-      watchScenarios(st)
-      return st
-    })!
-    if (demo) {
-      station.history.value = demoHistory(Date.now())
-      station.wear.value = station.history.value.reduce<Wear | null>(addWear, null)
-      station.connect()
-    }
-  }
-  return station
-}

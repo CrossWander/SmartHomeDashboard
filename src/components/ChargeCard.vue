@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { storedKWh } from '../devices/fossibot/energy'
-import { attentionOf } from '../devices/fossibot/health'
-import { returnMoment } from '../devices/fossibot/powerReturn'
+import { storedKWh } from '../devices/core/energy'
+import { CAPACITY_WH } from '../devices/fossibot/energy'
+import { attentionOf } from '../devices/core/health'
+import { returnMoment } from '../devices/core/powerReturn'
 import type { Settings, Status } from '../devices/fossibot/protocol'
 
 // stale: the link is down — old numbers are not compared with the schedule time, as in the runway panel.
 const props = defineProps<{ status: Status; settings: Settings | null; stale?: boolean }>()
-const kwh = (soc: number) => storedKWh(soc).toFixed(2).replace('.', ',')
+const kwh = (soc: number) => storedKWh(soc, CAPACITY_WH).toFixed(2).replace('.', ',')
 const low = computed(() => props.status.soc <= (props.settings?.dischargeLimit ?? 10) + 10)
 // Amber whenever the header says "Потребує уваги": low charge, under an hour left, or short of the scheduled power return.
 const warn = computed(() => attentionOf(props.status, props.settings, Date.now(), props.stale ? null : returnMoment(Date.now())) !== null)

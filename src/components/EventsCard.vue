@@ -1,9 +1,9 @@
 <script setup lang="ts">
 // No props: reads the minute history and the settings from useStation().
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { stationEvents } from '../devices/fossibot/events'
-import { clock } from '../devices/fossibot/runway'
-import { useStation } from '../devices/fossibot/station'
+import { stationEvents } from '../devices/core/events'
+import { clock } from '../devices/core/runway'
+import { useStation } from '../devices/core/stations'
 import { day } from './OutagesCard.vue'
 
 const { history, settings } = useStation()

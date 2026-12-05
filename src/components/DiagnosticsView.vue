@@ -1,17 +1,17 @@
 <script setup lang="ts">
 // No props: the "Діагностика" tab — raw registers, their recording and the connection log, for when numbers look wrong.
 import { onMounted, onUnmounted, ref } from 'vue'
-import { loadRaw, rawCsv, stamp } from '../devices/fossibot/history'
-import { formatDuration } from '../devices/fossibot/runway'
-import { useStation } from '../devices/fossibot/station'
+import { loadRaw, rawCsv, stamp } from '../devices/core/history'
+import { formatDuration } from '../devices/core/runway'
+import { useStation } from '../devices/core/stations'
 import RawRegisters from './RawRegisters.vue'
 
-const { status, settings, rejected, log } = useStation()
+const { id, status, settings, rejected, log } = useStation()
 
 // What the station has recorded by itself (see saveRaw): minutes and the first of them.
 const rec = ref<{ n: number; from: number } | null>(null)
 async function refresh() {
-  const m = await loadRaw()
+  const m = id.value ? await loadRaw(id.value) : []
   rec.value = m.length ? { n: m.length, from: m[0].t } : null
 }
 let tick = 0
@@ -23,7 +23,7 @@ onUnmounted(() => clearInterval(tick))
 const FROM = new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
 
 async function download() {
-  const url = URL.createObjectURL(new Blob([rawCsv(await loadRaw())], { type: 'text/csv;charset=utf-8' }))
+  const url = URL.createObjectURL(new Blob([rawCsv(await loadRaw(id.value!))], { type: 'text/csv;charset=utf-8' }))
   Object.assign(document.createElement('a'), { href: url, download: `fossibot-registers-${stamp(Date.now()).slice(0, 10)}.csv` }).click()
   setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }

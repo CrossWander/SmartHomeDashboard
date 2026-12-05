@@ -2,10 +2,10 @@ import { computed, ref, type Ref } from 'vue'
 
 // The station's name as the user set it. The station itself tells only its Bluetooth name ("POWER-0084"),
 // not the model, so the model is the default. Kept per Bluetooth name, so a second station has its own.
-export const DEFAULT_NAME = 'FOSSiBOT F2400'
 const KEY = 'smd-station-names'
 const version = ref(0) // localStorage is not reactive: bumped on every write
 
+// last: the station connected last, from before stations had a list; only read to start the list.
 type Saved = { last?: string; names?: Record<string, string> }
 function read(): Saved {
   try {
@@ -23,26 +23,22 @@ function write(s: Saved) {
   }
   version.value++
 }
-// Before the station is connected again after a reload its Bluetooth name is not known: the last one's.
-const keyOf = (ble: string | null, s: Saved) => ble ?? s.last ?? ''
-
-export function stationName(ble: string | null): string {
+/** ble: null for a new station not yet connected. */
+export function stationName(ble: string | null, model: string): string {
   void version.value
-  const s = read()
-  return s.names?.[keyOf(ble, s)] || DEFAULT_NAME
+  return (ble && read().names?.[ble]) || model
 }
 
+/** An empty name goes back to the model. */
 export function setStationName(ble: string | null, name: string) {
+  if (!ble) return
   const s = read()
-  const names = { ...s.names, [keyOf(ble, s)]: name.trim() }
-  write({ ...s, names })
+  write({ ...s, names: { ...s.names, [ble]: name.trim() } })
 }
 
-export function rememberStation(ble: string) {
-  write({ ...read(), last: ble })
-}
+export const lastStation = () => read().last ?? null
 
 /** The name for the pages, and to set from the settings; deviceName: the station's Bluetooth name. */
-export function useStationName(deviceName: Ref<string | null>) {
-  return computed({ get: () => stationName(deviceName.value), set: (v: string) => setStationName(deviceName.value, v) })
+export function useStationName(deviceName: Ref<string | null>, model: string) {
+  return computed({ get: () => stationName(deviceName.value, model), set: (v: string) => setStationName(deviceName.value, v) })
 }

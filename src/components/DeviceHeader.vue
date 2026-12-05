@@ -1,14 +1,14 @@
 <script setup lang="ts">
 // Reads the app-wide station; mode: the level of detail, switched here as in the mockups.
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { healthOf, type Health } from '../devices/fossibot/health'
-import { useStationName } from '../devices/fossibot/name'
-import { returnMoment } from '../devices/fossibot/powerReturn'
-import { useStation } from '../devices/fossibot/station'
+import { healthOf, type Health } from '../devices/core/health'
+import { useStationName } from '../devices/core/name'
+import { returnMoment } from '../devices/core/powerReturn'
+import { useStation } from '../devices/core/stations'
 
 const mode = defineModel<'simple' | 'detail'>('mode', { required: true })
-const { state, deviceName, status, settings, lastUpdate } = useStation()
-const name = useStationName(deviceName)
+const { driver, state, deviceName, status, settings, lastUpdate } = useStation()
+const name = useStationName(deviceName, driver.model)
 
 // Ticks so that "оновлено N с тому" and "Дані N хв тому" keep counting.
 const now = ref(Date.now())

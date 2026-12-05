@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 import {
   formatDuration, headline, parseClock, restoreReturn, rememberReturn, runwayOf, vsPowerReturn,
 } from './runway'
-import { status } from './fixtures'
+import { status } from '../fossibot/fixtures'
 
 const at = (h: number, m: number, day = 30) => new Date(2026, 10, day, h, m).getTime()
 const now = at(12, 30)

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
-import { returnClock, returnMoment, setReturnClock } from '../devices/fossibot/powerReturn'
+import { returnClock, returnMoment, setReturnClock } from '../devices/core/powerReturn'
 import type { Status } from '../devices/fossibot/protocol'
-import { clock, dayClock, formatDuration, headline, runwayOf, vsPowerReturn } from '../devices/fossibot/runway'
+import { clock, dayClock, formatDuration, headline, runwayOf, vsPowerReturn } from '../devices/core/runway'
 
 // stale: the link is down, so `status` is what the station said at `asOf`, not now. limit: the charge limit, %.
 const props = defineProps<{ status: Status; stale: boolean; asOf: number | null; limit?: number }>()

@@ -1,21 +1,29 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { bluetoothSupport, type Transport } from './ble'
+import { bluetoothSupport } from '../fossibot/ble'
+import { fossibotF2400 } from '../fossibot/driver'
+import type { Transport } from './driver'
 import { createStation, explainConnectError } from './station'
-import { frame, regsFrom } from './fixtures'
+import { frame, regsFrom } from '../fossibot/fixtures'
 import type { Point, RawMinute } from './history'
 
 const storage = vi.hoisted(() => ({
   load: null as null | (() => Promise<Point[]>),
+  loads: [] as [string, boolean][],
   saved: [] as Point[][],
+  savedIds: [] as string[],
   raw: [] as RawMinute[],
 }))
 vi.mock('./history', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./history')>()),
-  loadHistory: () => (storage.load ? storage.load() : Promise.resolve([])),
-  saveHistory: async (p: Point[]) => {
+  loadHistory: (id: string, adopt = false) => {
+    storage.loads.push([id, adopt])
+    return storage.load ? storage.load() : Promise.resolve([])
+  },
+  saveHistory: async (id: string, p: Point[]) => {
+    storage.savedIds.push(id)
     storage.saved.push(p)
   },
-  saveRaw: async (m: RawMinute) => {
+  saveRaw: async (_id: string, m: RawMinute) => {
     storage.raw.push(m)
   },
 }))
@@ -48,6 +56,7 @@ function fakeTransport() {
 }
 
 const ok = () => 'ok' as const
+const ID = 'FOSSIBOT-F2400' // what the fake transport connects to
 const statusFrame = () => frame(0x04, regsFrom({ 56: 410, 59: 170 }))
 
 beforeEach(() => {
@@ -56,7 +65,9 @@ beforeEach(() => {
 })
 afterEach(() => {
   storage.load = null
+  storage.loads = []
   storage.saved = []
+  storage.savedIds = []
   storage.raw = []
   vi.useRealTimers()
   vi.unstubAllGlobals()
@@ -65,7 +76,7 @@ afterEach(() => {
 describe('createStation', () => {
   test('browser without Web Bluetooth is unsupported and never connects', async () => {
     const t = fakeTransport()
-    const st = createStation(t, { support: () => 'no-api' })
+    const st = createStation(fossibotF2400, t, { support: () => 'no-api' })
     expect(st.state.value).toBe('unsupported')
     await st.connect()
     expect(t.connect).not.toHaveBeenCalled()
@@ -73,7 +84,7 @@ describe('createStation', () => {
 
   test('the time left is the station’s estimate smoothed: one jumpy reading does not move it', async () => {
     const t = fakeTransport()
-    const st = createStation(t, { support: ok })
+    const st = createStation(fossibotF2400, t, { support: ok })
     await st.connect()
     const read = (left: number) => t.emit(frame(0x04, regsFrom({ 56: 1000, 39: 19, 59: left })))
     read(3000)
@@ -88,7 +99,7 @@ describe('createStation', () => {
   test('connect reads status at once, settings on the next tick, then status', async () => {
     const t = fakeTransport()
     t.answering = true
-    const st = createStation(t, { support: ok })
+    const st = createStation(fossibotF2400, t, { support: ok })
     const p = st.connect()
     expect(st.state.value).toBe('connecting')
     await p
@@ -104,7 +115,7 @@ describe('createStation', () => {
   test('one request per tick: settings replace a status read about once a minute', async () => {
     const t = fakeTransport()
     t.answering = true
-    const st = createStation(t, { support: ok })
+    const st = createStation(fossibotF2400, t, { support: ok })
     await st.connect()
     await vi.advanceTimersByTimeAsync(63_000)
     expect(t.reads).toHaveLength(22) // ticks at 0, 3, …, 63 s — never two at once
@@ -114,7 +125,7 @@ describe('createStation', () => {
 
   test('a status frame updates status and lastUpdate', async () => {
     const t = fakeTransport()
-    const st = createStation(t, { support: ok })
+    const st = createStation(fossibotF2400, t, { support: ok })
     await st.connect()
     t.emit(statusFrame())
     expect(st.status.value?.soc).toBe(41)
@@ -123,7 +134,7 @@ describe('createStation', () => {
 
   test('received bytes are counted even when nothing decodes', async () => {
     const t = fakeTransport()
-    const st = createStation(t, { support: ok })
+    const st = createStation(fossibotF2400, t, { support: ok })
     await st.connect()
     t.emit(new Uint8Array(20).fill(0xff))
     const bad = statusFrame()
@@ -137,7 +148,7 @@ describe('createStation', () => {
   test('closing the device picker returns to idle without retrying', async () => {
     const t = fakeTransport()
     t.connect.mockRejectedValueOnce(new DOMException('User cancelled the requestDevice() chooser.', 'NotFoundError'))
-    const st = createStation(t, { support: ok })
+    const st = createStation(fossibotF2400, t, { support: ok })
     await st.connect()
     expect(st.state.value).toBe('idle')
     expect(st.lastError.value).toBeNull()
@@ -148,7 +159,7 @@ describe('createStation', () => {
   test('a failed first connection returns to idle with an error', async () => {
     const t = fakeTransport()
     t.connect.mockRejectedValueOnce(new DOMException('GATT failed', 'NetworkError'))
-    const st = createStation(t, { support: ok })
+    const st = createStation(fossibotF2400, t, { support: ok })
     await st.connect()
     expect(st.state.value).toBe('idle')
     expect(st.lastError.value).not.toBeNull()
@@ -157,7 +168,7 @@ describe('createStation', () => {
   test('lost link reconnects with growing pauses until it succeeds', async () => {
     const t = fakeTransport()
     t.reconnect.mockRejectedValueOnce(new Error('off')).mockRejectedValueOnce(new Error('off'))
-    const st = createStation(t, { support: ok })
+    const st = createStation(fossibotF2400, t, { support: ok })
     await st.connect()
     t.drop()
     expect(st.state.value).toBe('reconnecting')
@@ -179,7 +190,7 @@ describe('createStation', () => {
   test('four unanswered requests in a row count as a lost link', async () => {
     const t = fakeTransport()
     t.answering = true
-    const st = createStation(t, { support: ok })
+    const st = createStation(fossibotF2400, t, { support: ok })
     await st.connect()
     await vi.advanceTimersByTimeAsync(30_000)
     t.answering = false
@@ -192,7 +203,7 @@ describe('createStation', () => {
   test('a background tab whose timers wake once a minute is not a lost link', async () => {
     const t = fakeTransport()
     t.answering = true
-    const st = createStation(t, { support: ok })
+    const st = createStation(fossibotF2400, t, { support: ok })
     await st.connect()
     for (let i = 0; i < 5; i++) {
       vi.setSystemTime(Date.now() + 60_000) // the browser held timers back for a minute
@@ -204,7 +215,7 @@ describe('createStation', () => {
 
   test('status frames are written to history once per minute', async () => {
     const t = fakeTransport()
-    const st = createStation(t, { support: ok })
+    const st = createStation(fossibotF2400, t, { support: ok })
     await st.connect()
     t.emit(statusFrame())
     await vi.advanceTimersByTimeAsync(30_000)
@@ -221,7 +232,7 @@ describe('createStation', () => {
     let release!: (p: Point[]) => void
     storage.load = () => new Promise((r) => (release = r))
     const t = fakeTransport()
-    const st = createStation(t, { support: ok })
+    const st = createStation(fossibotF2400, t, { support: ok, id: ID })
     await st.connect()
     t.emit(statusFrame())
     await vi.advanceTimersByTimeAsync(61_000)
@@ -237,7 +248,7 @@ describe('createStation', () => {
     const at = (m: number): Point => ({ t: new Date(2026, 10, 30, 11, m).getTime(), soc: 50, inW: 0, outW: 0 })
     let release!: (p: Point[]) => void
     storage.load = () => new Promise((r) => (release = r))
-    const st = createStation(fakeTransport(), { support: ok })
+    const st = createStation(fossibotF2400, fakeTransport(), { support: ok, id: ID })
     st.history.value = [at(30), at(10)]
     release([at(20), at(10)])
     await vi.advanceTimersByTimeAsync(0)
@@ -248,7 +259,7 @@ describe('createStation', () => {
     let loads = 0
     storage.load = async () => (loads++, [])
     const t = fakeTransport()
-    const st = createStation(t, { support: ok, persist: false })
+    const st = createStation(fossibotF2400, t, { support: ok, persist: false })
     await st.connect()
     t.emit(statusFrame())
     await vi.advanceTimersByTimeAsync(61_000)
@@ -262,7 +273,7 @@ describe('createStation', () => {
   test('the raw registers are saved every minute, the settings ones only when they changed', async () => {
     const t = fakeTransport()
     t.answering = true
-    const st = createStation(t, { support: ok })
+    const st = createStation(fossibotF2400, t, { support: ok })
     await st.connect()
     await vi.advanceTimersByTimeAsync(3 * 60_000 + 5000)
     expect(storage.raw).toHaveLength(3)
@@ -276,7 +287,7 @@ describe('createStation', () => {
     const at = (h: number, soc: number): Point => ({ t: Date.now() - h * 3600_000, soc, inW: 0, outW: 0 })
     storage.load = async () => [at(2, 90), at(1, 60)]
     const t = fakeTransport()
-    const st = createStation(t, { support: ok })
+    const st = createStation(fossibotF2400, t, { support: ok, id: ID })
     await vi.advanceTimersByTimeAsync(0)
     expect(st.wear.value?.pct).toBe(30)
     await st.connect()
@@ -285,14 +296,14 @@ describe('createStation', () => {
     t.emit(statusFrame())
     await vi.advanceTimersByTimeAsync(0)
     expect(st.wear.value?.pct).toBe(49)
-    expect(JSON.parse(kept.get('smd-battery-wear')!).pct).toBe(49)
+    expect(JSON.parse(kept.get(`smd-battery-wear:${ID}`)!).pct).toBe(49)
   })
 
   test('the demo station counts cycles but does not keep them', async () => {
     const setItem = vi.fn()
     vi.stubGlobal('localStorage', { getItem: () => null, setItem })
     const t = fakeTransport()
-    const st = createStation(t, { support: ok, persist: false })
+    const st = createStation(fossibotF2400, t, { support: ok, persist: false })
     st.wear.value = { since: 0, t: 0, ref: 60, pct: 0 }
     await st.connect()
     t.emit(statusFrame())
@@ -307,7 +318,7 @@ describe('createStation', () => {
     const t = fakeTransport()
     let logCb: (l: string) => void = () => {}
     const tl = Object.assign(t, { onLog: (cb: (l: string) => void) => (logCb = cb) })
-    const st = createStation(tl, { support: ok })
+    const st = createStation(fossibotF2400, tl, { support: ok })
     await st.connect(true)
     expect(t.connect).toHaveBeenCalledWith(true)
     logCb('Підключено, запитую дані')
@@ -319,7 +330,7 @@ describe('createStation', () => {
 
   test('history remembers whether the grid was present each minute', async () => {
     const t = fakeTransport()
-    const st = createStation(t, { support: ok })
+    const st = createStation(fossibotF2400, t, { support: ok })
     await st.connect()
     t.emit(frame(0x04, regsFrom({ 22: 5000, 56: 410 }))) // grid at 50 Hz
     await vi.advanceTimersByTimeAsync(60_000)
@@ -331,7 +342,7 @@ describe('createStation', () => {
 
   test('crcIgnored turns on once three frames in a row fail the checksum', async () => {
     const t = fakeTransport()
-    const st = createStation(t, { support: ok })
+    const st = createStation(fossibotF2400, t, { support: ok })
     await st.connect()
     const bad = statusFrame()
     bad[100] ^= 1
@@ -342,9 +353,52 @@ describe('createStation', () => {
     expect(st.crcIgnored.value).toBe(true)
   })
 
+  test('a new station takes the Bluetooth name of the first device it connects to, then loads and saves under it', async () => {
+    const bind = vi.fn(() => null)
+    const t = fakeTransport()
+    t.answering = true
+    const st = createStation(fossibotF2400, t, { support: ok, bind })
+    expect(st.id.value).toBeNull()
+    expect(storage.loads).toEqual([])
+    await st.connect()
+    expect(bind).toHaveBeenCalledWith(ID)
+    expect(st.id.value).toBe(ID)
+    expect(storage.loads).toEqual([[ID, false]])
+    await vi.advanceTimersByTimeAsync(61_000)
+    expect(storage.savedIds.at(-1)).toBe(ID)
+  })
+
+  test('a known station shows its Bluetooth name before connecting, and the first station takes the old stored data', () => {
+    const st = createStation(fossibotF2400, fakeTransport(), { support: ok, id: 'POWER-0084', adopt: true })
+    expect(st.deviceName.value).toBe('POWER-0084')
+    expect(storage.loads).toEqual([['POWER-0084', true]])
+  })
+
+  test('a known station refuses another device picked in the browser list', async () => {
+    const t = fakeTransport()
+    const st = createStation(fossibotF2400, t, { support: ok, id: 'POWER-0084' })
+    await st.connect()
+    expect(st.state.value).toBe('idle')
+    expect(st.lastError.value).toMatch(/FOSSIBOT-F2400.*POWER-0084/)
+    expect(t.disconnect).toHaveBeenCalled()
+    expect(t.reads).toEqual([])
+    expect(st.deviceName.value).toBe('POWER-0084')
+  })
+
+  test('a new station refused by the list stays new and says why', async () => {
+    const t = fakeTransport()
+    const st = createStation(fossibotF2400, t, { support: ok, bind: () => 'Ця станція вже є у списку.' })
+    await st.connect()
+    expect(st.state.value).toBe('idle')
+    expect(st.lastError.value).toBe('Ця станція вже є у списку.')
+    expect(st.id.value).toBeNull()
+    expect(t.disconnect).toHaveBeenCalled()
+    expect(storage.loads).toEqual([])
+  })
+
   test('user disconnect stops polling and does not reconnect', async () => {
     const t = fakeTransport()
-    const st = createStation(t, { support: ok })
+    const st = createStation(fossibotF2400, t, { support: ok })
     await st.connect()
     st.disconnect()
     t.drop() // the browser fires gattserverdisconnected afterwards
