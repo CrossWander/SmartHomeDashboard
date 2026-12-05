@@ -8,6 +8,7 @@ import HomeView from './components/HomeView.vue'
 import ScenariosView from './components/ScenariosView.vue'
 import WallView from './components/WallView.vue'
 import { useStations } from './devices/core/stations'
+import { watchTitle } from './devices/core/tabTitle'
 
 type Mode = 'simple' | 'detail'
 const mode = ref<Mode>(localStorage.getItem('smd-mode') === 'detail' ? 'detail' : 'simple')
@@ -58,7 +59,9 @@ watch(
 )
 
 // Another station shown: every page is drawn anew for it (they read the station once, when they start).
-const { currentKey } = useStations()
+const { current, currentKey } = useStations()
+// The tab title and the installed app's badge follow the station shown.
+watchTitle(() => current.value)
 
 // Device tabs switch in place (no history entry each), as before.
 const deviceTab = computed({
