@@ -1,14 +1,14 @@
 import { describe, expect, test } from 'vitest'
 import { decodeSettings, type Status } from '../fossibot/protocol'
 import { regsFrom, status } from '../fossibot/fixtures'
-import { attentionList, homeBanner, stationCard, type Input } from './overview'
+import { attentionList, homeBanner, homeOverview, stationCard, type Input } from './overview'
 
 const MIN = 60_000
 const now = new Date(2026, 10, 30, 12, 30).getTime()
 const settings = decodeSettings(regsFrom({ 66: 100, 67: 1000 })) // limits 10 % and 100 %
 const onBattery = (f: Partial<Status> = {}) => status({ soc: 41, outTotal: 420, minutesLeft: 91, gridHz: 0, ...f })
 const input = (over: Partial<Input> = {}): Input => ({
-  status: onBattery(), settings, state: 'connected', now, lastUpdate: now, offSince: now - 134 * MIN, returnAt: null, name: 'FOSSiBOT F2400', ...over,
+  status: onBattery(), settings, state: 'connected', now, lastUpdate: now, offSince: now - 134 * MIN, returnAt: null, name: 'FOSSiBOT F2400', capacityWh: 2048, ...over,
 })
 
 describe('edge states', () => {
@@ -86,6 +86,49 @@ describe('attentionList', () => {
       { tone: 'err', title: 'Станція не на зв’язку', text: 'Дані 5 хв тому. Сайт перепідключається сам.' },
     ])
     expect(attentionList(input({ status: onBattery({ soc: 64, minutesLeft: 300 }) }))).toEqual([])
+  })
+})
+
+describe('homeOverview', () => {
+  const lounge = (over: Partial<Input> = {}) => input({ name: 'Вітальня', ...over })
+  const kitchen = (over: Partial<Input> = {}) => input({ name: 'Кухня', status: onBattery({ soc: 78, outTotal: 150, minutesLeft: 300 }), offSince: now - 20 * MIN, ...over })
+
+  test('one station: the banner, the numbers and «Потребує уваги» as before', () => {
+    const one = lounge({ state: 'reconnecting', lastUpdate: now - 5 * MIN })
+    const h = homeOverview([one])
+    expect(h.banner).toEqual(homeBanner(one))
+    expect(h.attention).toEqual([{ ...attentionList(one)[0], at: 0 }])
+    expect(h.stats).toMatchObject({ many: false, sunW: 0, useW: 420, soc: 41, kwh: 0.84, capKwh: 2.05 }) // old numbers shown, as before
+  })
+
+  test('no power at any station: the outage from the station that saw it first, each station’s own runway', () => {
+    const h = homeOverview([lounge(), kitchen()])
+    expect(h.banner).toEqual({ tone: 'off', title: 'Світла немає 2 год 14 хв — дім працює від станцій', text: 'Заряду вистачить: Вітальня — до 14:01 · Кухня — до 17:30.' })
+    const due = homeOverview([lounge({ returnAt: new Date(now + 98 * MIN) }), kitchen({ returnAt: new Date(now + 98 * MIN) })])
+    expect(due.banner.text).toBe('Заряду вистачить: Вітальня — до 14:01 · Кухня — до 17:30. За графіком світло повернеться ~14:08.')
+  })
+
+  test('the numbers add up over the stations: sun, use, and one charge for all the batteries', () => {
+    expect(homeOverview([lounge(), kitchen()]).stats).toEqual({ many: true, sunW: 0, useW: 570, soc: 59.5, kwh: 2.44, capKwh: 4.1 })
+  })
+
+  test('power at one station is power in the house; the other says it runs from its battery', () => {
+    const charging = status({ soc: 41, gridHz: 50, inTotal: 1100, outTotal: 150, minutesToFull: 70 })
+    expect(homeOverview([lounge({ status: charging, offSince: null }), kitchen()]).banner).toEqual({
+      tone: 'on', title: 'Світло є', text: 'Вітальня — повна о 13:40 · Кухня — від батареї, до 17:30.',
+    })
+  })
+
+  test('two stations with the same name (neither named yet) are told apart by their Bluetooth names', () => {
+    const h = homeOverview([input({ deviceName: 'POWER-0084' }), kitchen({ name: 'FOSSiBOT F2400', deviceName: 'POWER-0085' })])
+    expect(h.banner.text).toBe('Заряду вистачить: POWER-0084 — до 14:01 · POWER-0085 — до 17:30.')
+  })
+
+  test('a station without a link is left out of the sums and named in «Потребує уваги»', () => {
+    const h = homeOverview([lounge(), kitchen({ state: 'reconnecting', lastUpdate: now - 5 * MIN })])
+    expect(h.banner.text).toBe('Заряду вистачить: Вітальня — до 14:01. 1 станція не на зв’язку.')
+    expect(h.stats).toMatchObject({ useW: 420, soc: 41 })
+    expect(h.attention).toEqual([{ tone: 'err', title: 'Кухня не на зв’язку', text: 'Дані 5 хв тому. Сайт перепідключається сам.', at: 1 }])
   })
 })
 

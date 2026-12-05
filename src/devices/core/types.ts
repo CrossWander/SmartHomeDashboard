@@ -10,6 +10,8 @@ export interface Reading {
   /** Grid frequency, Hz, and grid input, W: either above zero means there is power. */
   gridHz: number
   acIn: number
+  /** DC input (solar panels or a car), W. */
+  dcIn: number
   /** The station's own estimates, minutes (smoothed by the station before pages see them). */
   minutesToFull: number
   minutesLeft: number

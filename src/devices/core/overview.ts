@@ -1,4 +1,5 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { storedKWh } from './energy'
 import { SHORT_OF_RETURN, attentionOf, healthOf } from './health'
 import { stationName } from './name'
 import { returnMoment } from './powerReturn'
@@ -8,7 +9,7 @@ import { ctxOf, gridSince } from './scenarios'
 import type { ConnState, Station } from './station'
 import { useStation, useStations } from './stations'
 
-// What the home overview ("Огляд дому") says, worked out from the one station there is.
+// What the home overview ("Огляд дому") says, worked out from the stations there are.
 
 export interface Input {
   status: Reading | null
@@ -23,6 +24,7 @@ export interface Input {
   deviceName?: string | null
   /** The name the user gave the station; the model until then. */
   name: string
+  capacityWh: number
 }
 
 const MIN = 60_000
@@ -69,13 +71,13 @@ export function homeBanner(i: Input): { tone: 'off' | 'on' | 'none'; title: stri
 
 export type Attention = { tone: 'warn' | 'err'; title: string; text: string }
 
-/** "Потребує уваги": what to look at now. */
-export function attentionList(i: Input): Attention[] {
+/** "Потребує уваги": what to look at now. who: how the titles name the station — by its name when there are several. */
+export function attentionList(i: Input, who = 'Станція'): Attention[] {
   const s = i.status
   if (!s) return []
   // Old numbers are not judged as if current: only the lost link is said.
   if (i.state === 'reconnecting' || (i.state === 'connecting' && i.lastUpdate !== null))
-    return [{ tone: 'err', title: 'Станція не на зв’язку', text: `Дані ${ago(i)}. Сайт перепідключається сам.` }]
+    return [{ tone: 'err', title: `${who} не на зв’язку`, text: `Дані ${ago(i)}. Сайт перепідключається сам.` }]
   if (i.state !== 'connected') return [] // disconnected on purpose
   const reason = attentionOf(s, i.settings, i.now, i.returnAt)
   if (!reason) return []
@@ -83,9 +85,62 @@ export function attentionList(i: Input): Attention[] {
   if (reason.startsWith(SHORT_OF_RETURN) && r.kind === 'discharging' && i.returnAt) {
     const vs = vsPowerReturn(r.minutesLeft, s.outTotal, i.now, i.returnAt)
     const fix = vs.maxLoadW < 10 ? 'Дотягнути не вийде навіть без навантаження.' : `Щоб дотягнути, навантаження має бути до ${vs.maxLoadW} W (зараз ${s.outTotal} W).`
-    return [{ tone: 'warn', title: 'Станція сяде раніше, ніж дадуть світло', text: `Вистачить до ${dayClock(r.until, i.now)}, світло ~${dayClock(i.returnAt, i.now)}. ${fix}` }]
+    return [{ tone: 'warn', title: `${who} сяде раніше, ніж дадуть світло`, text: `Вистачить до ${dayClock(r.until, i.now)}, світло ~${dayClock(i.returnAt, i.now)}. ${fix}` }]
   }
-  return [{ tone: 'warn', title: 'Станція потребує уваги', text: reason }]
+  return [{ tone: 'warn', title: `${who} потребує уваги`, text: reason }]
+}
+
+export type HomeStats = { many: boolean; sunW: number; useW: number; soc: number; kwh: number; capKwh: number }
+
+// One station's part of the banner when there are several: each has its own load, so each its own time.
+function partOf(i: Input, s: Reading, gridOn: boolean): string {
+  const r = runwayOf(s, i.now)
+  const limit = i.settings?.chargeLimit ?? 100
+  if (s.gridHz > 0) {
+    if (r.kind === 'charging') return `${limit < 100 ? `до ${limit} %` : 'повна'} ${fullBy(r.minutesToFull, r.fullAt, i.now)}`
+    return s.soc >= limit ? 'заряджена' : 'не заряджається'
+  }
+  if (r.kind === 'charging') return `від сонця +${s.inTotal} W`
+  if (r.kind !== 'discharging') return 'нічого не віддає'
+  const left = r.minutesLeft > TWO_DAYS ? 'понад 2 доби' : `до ${dayClock(r.until, i.now)}`
+  return gridOn ? `від батареї, ${left}` : left
+}
+
+/** The top of the overview for the whole house: one station as before; with several, the power is
+ *  on if any station sees the grid, the numbers add up over the stations on line, «Потребує уваги» names each. */
+export function homeOverview(list: Input[]) {
+  const many = list.length > 1
+  // Two stations nobody has named yet are both the model: then the Bluetooth name tells them apart.
+  const label = (i: Input) => (list.filter((o) => o.name === i.name).length > 1 ? (i.deviceName ?? i.name) : i.name)
+  const attention = list.flatMap((i, at) => attentionList(i, many ? label(i) : undefined).map((a) => ({ ...a, at })))
+  const live = list.filter((i) => i.status && i.state === 'connected')
+  // One station shows its numbers even when old (the banner says they are); several add up only the current ones.
+  const shown = (many ? live : list.filter((i) => i.status)).map((i) => ({ i, s: i.status! }))
+  const cap = shown.reduce((a, x) => a + x.i.capacityWh, 0)
+  const round = (v: number, d: number) => Math.round(v * 10 ** d) / 10 ** d
+  const stats: HomeStats | null = shown.length
+    ? {
+        many,
+        sunW: shown.reduce((a, x) => a + x.s.dcIn, 0),
+        useW: shown.reduce((a, x) => a + x.s.outTotal, 0),
+        soc: round(shown.reduce((a, x) => a + x.s.soc * x.i.capacityWh, 0) / cap, 1),
+        kwh: round(shown.reduce((a, x) => a + storedKWh(x.s.soc, x.i.capacityWh), 0), 2),
+        capKwh: round(shown.reduce((a, x) => a + storedKWh(100, x.i.capacityWh), 0), 2),
+      }
+    : null
+  if (!many || !live.length) return { banner: homeBanner(list[0]), attention, stats }
+
+  const now = live[0].now
+  const gridOn = live.some((i) => i.status!.gridHz > 0)
+  const parts = live.map((i) => `${label(i)} — ${partOf(i, i.status!, gridOn)}`).join(' · ')
+  const offline = list.length - live.length
+  const tail = offline ? ` ${offline} ${offline === 1 ? 'станція' : 'станції'} не на зв’язку.` : ''
+  if (gridOn) return { banner: { tone: 'on' as const, title: 'Світло є', text: `${parts}.${tail}` }, attention, stats }
+  // The outage began when the station that has watched longest saw it go.
+  const starts = live.map((i) => i.offSince).filter((t): t is number => t !== null)
+  const dur = starts.length ? ` ${formatDuration(Math.floor((now - Math.min(...starts)) / MIN))}` : ''
+  const due = live[0].returnAt ? ` За графіком світло повернеться ~${dayClock(live[0].returnAt, now)}.` : ''
+  return { banner: { tone: 'off' as const, title: `Світла немає${dur} — дім працює від станцій`, text: `Заряду вистачить: ${parts}.${due}${tail}` }, attention, stats }
 }
 
 export type DeviceCard = {
@@ -142,7 +197,7 @@ function useNow(ms = 30_000) {
 const inputOf = (st: Station, now: number): Input => ({
   status: st.status.value, settings: st.settings.value, state: st.state.value, now, lastUpdate: st.lastUpdate.value,
   offSince: gridSince(st.history.value, now).off, returnAt: returnMoment(now), deviceName: st.deviceName.value,
-  name: stationName(st.deviceName.value, st.driver.model),
+  name: stationName(st.deviceName.value, st.driver.model), capacityWh: st.driver.capacityWh,
 })
 
 export function useOverviewInput() {

@@ -1,25 +1,27 @@
 <script setup lang="ts">
 // "Огляд дому" (mockup 1): is there power, what needs attention, the scenarios, the devices.
 import { computed } from 'vue'
-import { storedKWh } from '../devices/core/energy'
-import { attentionList, homeBanner, useOverviewInput } from '../devices/core/overview'
+import { homeOverview, useStationInputs } from '../devices/core/overview'
 import { useScenarios } from '../devices/core/scenarios'
-import { useStation } from '../devices/core/stations'
+import { useStation, useStations } from '../devices/core/stations'
 import ConnectionBar from './ConnectionBar.vue'
 import DevicesSection from './DevicesSection.vue'
 import ScenarioList from './ScenarioList.vue'
 
 defineProps<{ mode: 'simple' | 'detail' }>()
-const { driver, state, status } = useStation()
-const input = useOverviewInput()
-const banner = computed(() => homeBanner(input.value))
-const attention = computed(() => attentionList(input.value))
+const { state } = useStation()
+const { select } = useStations()
+// The whole house: every station counts, not only the one opened last.
+const inputs = useStationInputs()
+const home = computed(() => homeOverview(inputs.value.map((x) => x.input)))
+const banner = computed(() => home.value.banner)
+const attention = computed(() => home.value.attention)
+const stats = computed(() => home.value.stats)
 
 const { rules } = useScenarios()
 const onCount = computed(() => rules.value.filter((r) => r.on).length)
 
-const kwh = (soc: number) => storedKWh(soc, driver.capacityWh).toFixed(2).replace('.', ',')
-const pct = (v: number) => String(v).replace('.', ',')
+const num = (v: number, digits?: number) => (digits === undefined ? String(v) : v.toFixed(digits)).replace('.', ',')
 </script>
 
 <template>
@@ -40,18 +42,18 @@ const pct = (v: number) => String(v).replace('.', ',')
     <div class="stats">
       <div>
         <div class="k">Сонце</div>
-        <div class="v">{{ status ? `${status.dcIn} W` : '—' }}</div>
-        <div class="n">{{ mode === 'simple' ? 'дають панелі зараз' : 'DC-вхід станції · рег. 4' }}</div>
+        <div class="v">{{ stats ? `${stats.sunW} W` : '—' }}</div>
+        <div class="n">{{ mode === 'simple' ? 'дають панелі зараз' : `DC-вхід ${stats?.many ? 'станцій' : 'станції'} · рег. 4` }}</div>
       </div>
       <div>
         <div class="k">Споживання</div>
-        <div class="v">{{ status ? `${status.outTotal} W` : '—' }}</div>
-        <div class="n">{{ mode === 'simple' ? 'віддає станція зараз' : 'вихід станції · рег. 39' }}</div>
+        <div class="v">{{ stats ? `${stats.useW} W` : '—' }}</div>
+        <div class="n">{{ mode === 'simple' ? (stats?.many ? 'віддають станції зараз' : 'віддає станція зараз') : `вихід ${stats?.many ? 'станцій' : 'станції'} · рег. 39` }}</div>
       </div>
       <div>
-        <div class="k">Батарея станції</div>
-        <div class="v">{{ status ? `${pct(status.soc)} %` : '—' }}</div>
-        <div class="n">{{ status ? `${kwh(status.soc)} з ${kwh(100)} kWh` : 'немає даних' }}{{ mode === 'detail' ? ' · рег. 56' : '' }}</div>
+        <div class="k">{{ stats?.many ? 'Батарея станцій' : 'Батарея станції' }}</div>
+        <div class="v">{{ stats ? `${num(stats.soc)} %` : '—' }}</div>
+        <div class="n">{{ stats ? `${num(stats.kwh, 2)} з ${num(stats.capKwh, 2)} kWh` : 'немає даних' }}{{ mode === 'detail' ? ' · рег. 56' : '' }}</div>
       </div>
     </div>
   </section>
@@ -69,7 +71,7 @@ const pct = (v: number) => String(v).replace('.', ',')
           <div class="t">{{ a.title }}</div>
           <div class="d">{{ a.text }}</div>
         </div>
-        <a class="secondary" href="#station">Відкрити</a>
+        <a class="secondary" href="#station" @click="select(inputs[a.at].st)">Відкрити</a>
       </div>
     </div>
   </section>
