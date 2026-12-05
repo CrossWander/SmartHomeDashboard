@@ -53,8 +53,8 @@ const tiles = computed<Tile[]>(() => {
     s.outputs.ac
       ? { label: 'AC-вихід', value: `${dec(s.acOutV, 1)} V`, sub: `${dec(s.acOutHz, 1)} Hz` }
       : { label: 'AC-вихід', value: 'вимк.', sub: 'розетки вимкнено' },
-    // In place of the mockup's "Власне споживання": register 21 turned out not to be watts (2221 while charging at 352 W).
-    s.gridHz > 0 ? { label: 'Мережа', value: `${dec(s.gridHz, 1)} Hz`, sub: 'світло є' } : { label: 'Мережа', value: 'немає', sub: 'світла немає' },
+    // In place of the mockup's "Власне споживання": register 21 is the grid voltage, not watts.
+    s.gridHz > 0 ? { label: 'Мережа', value: `${dec(s.gridV, 1)} V`, sub: `${dec(s.gridHz, 1)} Hz` } : { label: 'Мережа', value: 'немає', sub: 'світла немає' },
   ]
 })
 </script>

@@ -119,6 +119,8 @@ export interface Status {
   inTotal: number
   acOutV: number
   acOutHz: number
+  /** Grid voltage, V (input 21 of Sydpower's protocol); a little noise without the grid. */
+  gridV: number
   gridHz: number
   usbA: [number, number]
   usbC: [number, number, number, number]
@@ -142,6 +144,7 @@ export function decodeStatus(r: number[]): Status {
     inTotal: r[6],
     acOutV: tenth(r[18]),
     acOutHz: tenth(r[19]),
+    gridV: tenth(r[21]),
     gridHz: r[22] / 100,
     usbA: [tenth(r[30]), tenth(r[31])],
     usbC: [tenth(r[34]), tenth(r[35]), tenth(r[36]), tenth(r[37])],

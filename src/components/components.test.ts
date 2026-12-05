@@ -228,6 +228,11 @@ describe('LineChart', () => {
 })
 
 describe('DetailPanel', () => {
+  test('the grid tile: its voltage and frequency while there is power, «немає» without', async () => {
+    expect(text(await render(DetailPanel, { status: status({ soc: 60, gridHz: 50, gridV: 222.1, acIn: 300, inTotal: 300 }), settings }))).toMatch(/Мережа 222,1 V 50,0 Hz/)
+    expect(text(await render(DetailPanel, { status: status({ soc: 60, gridV: 0.9 }), settings }))).toMatch(/Мережа немає світла немає/)
+  })
+
   test('long run time in hours, charge tile amber only when low', async () => {
     const html = await render(DetailPanel, { status: status({ soc: 100, outTotal: 30, minutesLeft: 2000 }), settings })
     expect(text(html)).toMatch(/33 год 20 хв/)
@@ -256,11 +261,9 @@ describe('DetailPanel', () => {
     expect(html).not.toMatch(/class="warn t-value"/)
   })
 
-  test('no "Власне споживання" tile (register 21 is not watts); the grid instead', async () => {
+  test('no "Власне споживання" tile (register 21 is the grid voltage, not watts)', async () => {
     const on = text(await render(DetailPanel, { status: status({ soc: 60, gridHz: 50, acIn: 352, inTotal: 352 }), settings }))
     expect(on).not.toMatch(/Власне споживання/)
-    expect(on).toMatch(/Мережа 50,0 Hz/)
-    expect(text(await render(DetailPanel, { status: status({ soc: 60, gridHz: 0 }), settings }))).toMatch(/Мережа немає/)
   })
 
   test('charging to a limit below 100 %: the tile says "до межі", not "до повного заряду"', async () => {

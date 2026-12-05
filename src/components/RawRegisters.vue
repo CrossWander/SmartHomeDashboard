@@ -3,7 +3,7 @@ defineProps<{ status: number[] | null; settings: number[] | null; rejected: numb
 
 const STATUS_NAMES: Record<number, string> = {
   2: 'рівень заряду від мережі', 3: 'acIn', 4: 'dcIn', 6: 'inTotal', 18: 'acOutV ×0.1', 19: 'acOutHz ×0.1',
-  20: 'total W', 21: 'невідомо (не вати)', 22: 'gridHz ×0.01', 30: 'usbA[0] ×0.1', 31: 'usbA[1] ×0.1',
+  20: 'total W', 21: 'gridV ×0.1', 22: 'gridHz ×0.01', 30: 'usbA[0] ×0.1', 31: 'usbA[1] ×0.1',
   34: 'usbC[0] ×0.1', 35: 'usbC[1] ×0.1', 36: 'usbC[2] ×0.1', 37: 'usbC[3] ×0.1', 39: 'outTotal',
   41: 'outputs: біти 9 USB, 10 DC, 11 AC, 12 лампа', 53: 'extra[0] ÷10−1', 55: 'extra[1] ÷10−1',
   56: 'soc ×0.1', 58: 'minutesToFull', 59: 'minutesLeft',

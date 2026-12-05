@@ -121,8 +121,10 @@ describe('decodeStatus', () => {
     expect(s.dcIn).toBe(120)
     expect(s.inTotal).toBe(120)
     expect(s.outTotal).toBe(420)
-    // Register 21 was read as "own consumption, W"; a live station showed 2221 W while charging at 352 W: meaning unknown.
+    // Register 21 is the grid voltage, 0.1 V (Sydpower's protocol); a live station read 2221 while charging from the grid — 222.1 V.
     expect(s).not.toHaveProperty('systemW')
+    expect(s.gridV).toBe(0.9) // no grid: noise
+    expect(decodeStatus(regsFrom({ 21: 2221, 22: 5000 })).gridV).toBe(222.1)
     expect(s.raw[21]).toBe(9)
     expect(s.soc).toBe(41)
     expect(s.minutesLeft).toBe(170)
