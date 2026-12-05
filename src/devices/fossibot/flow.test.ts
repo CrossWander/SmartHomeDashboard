@@ -51,4 +51,8 @@ describe('arcPath', () => {
     expect(arcPath(0, 'in')).toBeNull()
     expect(arcPath(9000, 'out')).toBe(arcPath(2400, 'out'))
   })
+  test('a small drawing (the device card): its own radius and centre, and a small flow still makes a visible arc', () => {
+    // 100 W would be 3.75° each side; the card shows at least 14°.
+    expect(arcPath(100, 'out', { r: 44, c: 48, minDeg: 14 })).toBe('M90.7 37.4 A44 44 0 0 1 90.7 58.6')
+  })
 })

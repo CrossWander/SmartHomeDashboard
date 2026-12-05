@@ -343,4 +343,22 @@ describe('EnergyFlowCard', () => {
     expect(plain).toMatch(/Віддає зараз 420 W/)
     expect(plain).not.toMatch(/Потоки енергії/)
   })
+
+  test('a station’s card in «Пристрої» draws the arcs; with «Текст», the charge as a number', async () => {
+    vi.stubGlobal('location', { search: '', hash: '' })
+    useStation().status.value = discharging
+    const drawn = await render(DevicesSection, { mode: 'simple' })
+    expect(drawn).toMatch(/aria-label="Заряд 41 %; вхід 0 W; вихід 420 W"/)
+    expect(text(drawn)).toMatch(/Вхід 0 W Вихід 420 W/)
+    expect(drawn).toMatch(/<a[^>]*class="device"[^>]*href="#station"|<a[^>]*href="#station"[^>]*class="device"/) // the whole card opens the station
+    expect(drawn).not.toMatch(/Детальніше/)
+    // The detailed rows do not say again in words what the arcs show.
+    const detail = text(await render(DevicesSection, { mode: 'detail' }))
+    expect(detail.match(/Вихід/g)).toHaveLength(1)
+    expect(detail).toMatch(/Мережа немає/)
+    flowView.value = 'text'
+    const plain = await render(DevicesSection, { mode: 'simple' })
+    expect(plain).not.toMatch(/aria-label="Заряд/)
+    expect(plain).toMatch(/class="value"[^>]*>41 %/)
+  })
 })

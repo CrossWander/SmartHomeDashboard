@@ -47,18 +47,17 @@ export function flowOf(s: Status): Flow {
 }
 
 // The "Дуги" view: input on the left of the ring, output on the right; a half circle is 2400 W (the F2400's output).
-const R = 116
-const C = 150
 const MAX_W = 2400
 
-/** The SVG path of the arc for w watts, centred on the left (in) or right (out) of the ring; null for none. */
-export function arcPath(w: number, side: 'in' | 'out'): string | null {
+/** The SVG path of the arc for w watts, centred on the left (in) or right (out) of the ring; null for none.
+ *  r/c: the arc's radius and the drawing's centre; minDeg: the least half-angle, so a small flow still shows. */
+export function arcPath(w: number, side: 'in' | 'out', { r = 116, c = 150, minDeg = 0 } = {}): string | null {
   if (w <= 0) return null
-  const half = (Math.min(w, MAX_W) / MAX_W) * 90
+  const half = Math.max(minDeg, (Math.min(w, MAX_W) / MAX_W) * 90)
   const mid = side === 'in' ? 180 : 0
   const at = (deg: number) => {
-    const r = (deg * Math.PI) / 180
-    return `${(C + R * Math.cos(r)).toFixed(1)} ${(C + R * Math.sin(r)).toFixed(1)}`
+    const a = (deg * Math.PI) / 180
+    return `${(c + r * Math.cos(a)).toFixed(1)} ${(c + r * Math.sin(a)).toFixed(1)}`
   }
-  return `M${at(mid - half)} A${R} ${R} 0 0 1 ${at(mid + half)}`
+  return `M${at(mid - half)} A${r} ${r} 0 0 1 ${at(mid + half)}`
 }
