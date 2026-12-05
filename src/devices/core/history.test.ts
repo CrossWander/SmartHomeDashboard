@@ -209,6 +209,14 @@ describe('tickStepMin', () => {
     expect(tickStepMin(7 * 24 * 3600_000, 486)).toBe(1440)
   })
 
+  test('15 minutes and an hour: labels every 5, 10 or 15 minutes', () => {
+    expect(tickStepMin(15 * 60_000, 1096)).toBe(5)
+    expect(tickStepMin(15 * 60_000, 168)).toBe(5)
+    expect(tickStepMin(60 * 60_000, 1096)).toBe(10)
+    expect(tickStepMin(60 * 60_000, 486)).toBe(30)
+    expect(timeTicks(at(12, 2), at(12, 17), 1096).map((x) => x.label)).toEqual(['12:05', '12:10', '12:15'])
+  })
+
   test('a week is labelled by day at any width: every day when there is room, every 2nd or 3rd when not', () => {
     const to = at(12, 0)
     const from = to - 7 * 24 * 3600_000

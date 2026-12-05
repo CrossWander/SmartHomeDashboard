@@ -328,6 +328,19 @@ describe('createStation', () => {
     expect(text).toMatch(/Зв’язок втрачено/)
   })
 
+  test('the live readings of the last hour are kept in memory for the short charts, not saved', async () => {
+    const t = fakeTransport()
+    t.answering = true
+    const st = createStation(fossibotF2400, t, { support: ok, id: ID })
+    await st.connect()
+    await vi.advanceTimersByTimeAsync(9_000)
+    expect(st.recent.value.map((p) => p.soc)).toEqual([41, 41, 41]) // a status every 3 s, the settings read in between
+    expect(st.recent.value[0]).toMatchObject({ t: Date.now() - 9_000, inW: 0, grid: false })
+    await vi.advanceTimersByTimeAsync(3600_000)
+    expect(st.recent.value[0].t).toBeGreaterThanOrEqual(Date.now() - 3600_000)
+    expect(st.history.value.length).toBeLessThanOrEqual(61) // the stored history stays a minute a point
+  })
+
   test('history remembers whether the grid was present each minute', async () => {
     const t = fakeTransport()
     const st = createStation(fossibotF2400, t, { support: ok })

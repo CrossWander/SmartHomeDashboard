@@ -66,6 +66,8 @@ export function createStation<S extends Reading, C extends StationSettings>(
   const lastUpdate = ref<number | null>(null)
   const lastError = ref<string | null>(null)
   const history = shallowRef<Point[]>([])
+  // Every reading of the last hour, for the 15-minute and 1-hour charts; in memory only, the stored history is a minute a point.
+  const recent = shallowRef<Point[]>([])
   const wear = shallowRef<Wear | null>(null) // battery cycles, kept past the week of history
   // Last steps of connecting and receiving, shown on screen: the only way to see what
   // happens on a phone with no developer console.
@@ -142,6 +144,8 @@ export function createStation<S extends Reading, C extends StationSettings>(
         // Every page reads the smoothed times; the station's own readings stay in s.raw.
         status.value = { ...s, minutesLeft: e.left, minutesToFull: e.full }
         record(status.value)
+        const live = { t: now, soc: s.soc, inW: s.inTotal, outW: s.outTotal, grid: s.gridHz > 0 || s.acIn > 0 }
+        recent.value = [...recent.value.filter((p) => p.t >= now - 3600_000), live]
       } else settings.value = r.settings
       missed = 0
       lastUpdate.value = Date.now()
@@ -291,7 +295,7 @@ export function createStation<S extends Reading, C extends StationSettings>(
     t.disconnect()
   }
 
-  return { driver, id, share, state, deviceName, status, settings, lastUpdate, lastError, rejected, crcIgnored, bytesIn, log, history, wear, support, connect, disconnect }
+  return { driver, id, share, state, deviceName, status, settings, lastUpdate, lastError, rejected, crcIgnored, bytesIn, log, history, recent, wear, support, connect, disconnect }
 }
 
 export type Station<S extends Reading = AnyStatus, C extends StationSettings = AnySettings> = ReturnType<typeof createStation<S, C>>

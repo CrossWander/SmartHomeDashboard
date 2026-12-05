@@ -1,25 +1,33 @@
 <script setup lang="ts">
-// No props: reads the minute history from useStation().
-import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { downsample, lastBefore, outages } from '../devices/core/history'
+// No props: reads the minute history from useStation(), and for 15 minutes and an hour its live readings.
+import { computed, onUnmounted, ref, watchEffect } from 'vue'
+import { downsample, lastBefore, outages, type Point } from '../devices/core/history'
 import { useStation } from '../devices/core/stations'
 import LineChart, { type Series } from './LineChart.vue'
 
-const { history } = useStation()
+const { history, recent } = useStation()
 
 const HOUR = 3600_000
-const now = ref(Date.now())
-let tick = 0
-onMounted(() => (tick = window.setInterval(() => (now.value = Date.now()), 60_000)))
-onUnmounted(() => clearInterval(tick))
-
-// Periods of the mockup's "Заряд і потужність" card.
+// Periods of the mockup's "Заряд і потужність" card, and two short ones to see a load come and go.
 const RANGES = [
+  { id: 0.25, label: '15 хв' },
+  { id: 1, label: '1 год' },
   { id: 6, label: '6 год' },
   { id: 24, label: '24 год' },
   { id: 168, label: '7 днів' },
 ] as const
-const range = ref<6 | 24 | 168>(24)
+const range = ref<(typeof RANGES)[number]['id']>(24)
+const short = computed(() => range.value <= 1)
+
+// The window moves every 5 s on the short periods (readings come every 3 s), every minute on the others.
+const now = ref(Date.now())
+let tick = 0
+watchEffect(() => {
+  clearInterval(tick)
+  tick = window.setInterval(() => (now.value = Date.now()), short.value ? 5000 : 60_000)
+  now.value = Date.now()
+})
+onUnmounted(() => clearInterval(tick))
 const hover = ref<number | null>(null)
 
 const win = computed(() => ({ from: now.value - range.value * HOUR, to: now.value }))
@@ -31,8 +39,14 @@ const bands = computed(() =>
 // More than a day of minutes is averaged to 10 minutes: it draws the same and stays light.
 const long = computed(() => range.value > 24)
 const points = computed(() => {
-  const inside = history.value.filter((p) => p.t >= win.value.from && p.t <= win.value.to)
-  return long.value ? downsample(inside, 10) : inside
+  const inside = (p: Point) => p.t >= win.value.from && p.t <= win.value.to
+  if (short.value) {
+    // Live readings where there are any; before them (the page was just opened) the stored minutes.
+    const first = recent.value[0]?.t ?? Infinity
+    return [...history.value.filter((p) => inside(p) && p.t < first), ...recent.value.filter(inside)]
+  }
+  const mine = history.value.filter(inside)
+  return long.value ? downsample(mine, 10) : mine
 })
 const gapMs = computed(() => (long.value ? 25 * 60_000 : undefined))
 // Where a gap that runs into the window began: a night or days with the station off.

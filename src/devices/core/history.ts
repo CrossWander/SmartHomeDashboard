@@ -169,7 +169,7 @@ export function tickStepMin(spanMs: number, plotW: number): number {
   const days = spanMs > 2 * DAY
   // Times about 150 px apart, as in the mockup; the short day labels fit closer.
   const max = Math.max(days ? 2 : 3, Math.floor(plotW / (days ? 56 : 150)))
-  const steps = days ? [1440, 2880, 4320] : [30, 60, 120, 180, 240, 360, 480, 720, 1440]
+  const steps = days ? [1440, 2880, 4320] : [5, 10, 15, 30, 60, 120, 180, 240, 360, 480, 720, 1440]
   return steps.find((m) => spanMs <= max * m * MINUTE) ?? steps.at(-1)!
 }
 
@@ -196,7 +196,7 @@ export function timeTicks(from: number, to: number, plotW: number): { t: number;
       if (d.getTime() >= from && i++ % (step / 1440) === 0) out.push(d.getTime())
   } else {
     d.setMinutes(0, 0, 0)
-    for (; d.getTime() <= to; d.setMinutes(d.getMinutes() + 30))
+    for (; d.getTime() <= to; d.setMinutes(d.getMinutes() + Math.min(step, 30)))
       if (d.getTime() >= from && (d.getHours() * 60 + d.getMinutes()) % step === 0) out.push(d.getTime())
   }
   return out.map((t) => ({ t, label: tickLabel(t, step) }))
