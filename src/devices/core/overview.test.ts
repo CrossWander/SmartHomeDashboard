@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { decodeSettings, type Status } from '../fossibot/protocol'
 import { regsFrom, status } from '../fossibot/fixtures'
-import { attentionList, homeBanner, homeOverview, stationCard, type Input } from './overview'
+import { attentionList, homeBanner, homeOverview, stationCard, stationLabels, type Input } from './overview'
 
 const MIN = 60_000
 const now = new Date(2026, 10, 30, 12, 30).getTime()
@@ -109,7 +109,7 @@ describe('homeOverview', () => {
   })
 
   test('the numbers add up over the stations: sun, use, and one charge for all the batteries', () => {
-    expect(homeOverview([lounge(), kitchen()]).stats).toEqual({ many: true, sunW: 0, useW: 570, soc: 59.5, kwh: 2.44, capKwh: 4.1 })
+    expect(homeOverview([lounge(), kitchen()]).stats).toEqual({ many: true, sunW: 0, inW: 0, useW: 570, soc: 59.5, kwh: 2.44, capKwh: 4.1 })
   })
 
   test('power at one station is power in the house; the other says it runs from its battery', () => {
@@ -122,6 +122,9 @@ describe('homeOverview', () => {
   test('two stations with the same name (neither named yet) are told apart by their Bluetooth names', () => {
     const h = homeOverview([input({ deviceName: 'POWER-0084' }), kitchen({ name: 'FOSSiBOT F2400', deviceName: 'POWER-0085' })])
     expect(h.banner.text).toBe('Заряду вистачить: POWER-0084 — до 14:01 · POWER-0085 — до 17:30.')
+  })
+  test('the names the pages show: the given name, the Bluetooth name where two are the same', () => {
+    expect(stationLabels([input({ deviceName: 'POWER-0084' }), input({ deviceName: 'POWER-0085' }), input({ name: 'Кухня' })])).toEqual(['POWER-0084', 'POWER-0085', 'Кухня'])
   })
 
   test('a station without a link is left out of the sums and named in «Потребує уваги»', () => {

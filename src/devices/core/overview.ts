@@ -90,7 +90,12 @@ export function attentionList(i: Input, who = 'Станція'): Attention[] {
   return [{ tone: 'warn', title: `${who} потребує уваги`, text: reason }]
 }
 
-export type HomeStats = { many: boolean; sunW: number; useW: number; soc: number; kwh: number; capKwh: number }
+export type HomeStats = { many: boolean; sunW: number; inW: number; useW: number; soc: number; kwh: number; capKwh: number }
+
+/** The names the pages show: the given name; two stations nobody has named yet are both the model, so the Bluetooth name. */
+export function stationLabels(list: Input[]): string[] {
+  return list.map((i) => (list.filter((o) => o.name === i.name).length > 1 ? (i.deviceName ?? i.name) : i.name))
+}
 
 // One station's part of the banner when there are several: each has its own load, so each its own time.
 function partOf(i: Input, s: Reading, gridOn: boolean): string {
@@ -110,9 +115,9 @@ function partOf(i: Input, s: Reading, gridOn: boolean): string {
  *  on if any station sees the grid, the numbers add up over the stations on line, «Потребує уваги» names each. */
 export function homeOverview(list: Input[]) {
   const many = list.length > 1
-  // Two stations nobody has named yet are both the model: then the Bluetooth name tells them apart.
-  const label = (i: Input) => (list.filter((o) => o.name === i.name).length > 1 ? (i.deviceName ?? i.name) : i.name)
-  const attention = list.flatMap((i, at) => attentionList(i, many ? label(i) : undefined).map((a) => ({ ...a, at })))
+  const names = stationLabels(list)
+  const label = (i: Input) => names[list.indexOf(i)]
+  const attention = list.flatMap((i, at) => attentionList(i, many ? names[at] : undefined).map((a) => ({ ...a, at })))
   const live = list.filter((i) => i.status && i.state === 'connected')
   // One station shows its numbers even when old (the banner says they are); several add up only the current ones.
   const shown = (many ? live : list.filter((i) => i.status)).map((i) => ({ i, s: i.status! }))
@@ -122,6 +127,7 @@ export function homeOverview(list: Input[]) {
     ? {
         many,
         sunW: shown.reduce((a, x) => a + x.s.dcIn, 0),
+        inW: shown.reduce((a, x) => a + x.s.inTotal, 0),
         useW: shown.reduce((a, x) => a + x.s.outTotal, 0),
         soc: round(shown.reduce((a, x) => a + x.s.soc * x.i.capacityWh, 0) / cap, 1),
         kwh: round(shown.reduce((a, x) => a + storedKWh(x.s.soc, x.i.capacityWh), 0), 2),
@@ -200,13 +206,7 @@ const inputOf = (st: Station, now: number): Input => ({
   name: stationName(st.deviceName.value, st.driver.model), capacityWh: st.driver.capacityWh,
 })
 
-export function useOverviewInput() {
-  const st = useStation()
-  const now = useNow()
-  return computed(() => inputOf(st, now.value))
-}
-
-/** Every station with its card's input, for "Пристрої"; with none in the list yet, the new one. */
+/** Every station with its input, for the overview and the wall screen; with none in the list yet, the new one. */
 export function useStationInputs() {
   const { list, current } = useStations()
   const now = useNow()
