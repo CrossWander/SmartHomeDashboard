@@ -2,21 +2,30 @@
 // «Світло і заряд по годинах» (G2 of the design canvas): the DTEK schedule of the queue set in «Налаштування» hour by
 // hour, with what the charge will be then. On «Огляд» it counts every station of the house, on a station's page that
 // one. Without a queue nothing, or with askQueue (on «Огляд») a field for it: the user did not find it in «Налаштування».
+// «Змінити чергу» opens the same field with the queue in it.
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { batteryOf, houseForecast, type Battery } from '../devices/core/hourly'
 import { clock } from '../devices/core/runway'
-import { useSchedule, validQueue } from '../devices/core/schedule'
+import { lightAt, useSchedule, validQueue } from '../devices/core/schedule'
 import type { Station } from '../devices/core/station'
 
 const props = defineProps<{ stations: Station[]; askQueue?: boolean }>()
 const { queue, days, fetched, state } = useSchedule()
 
+const editing = ref(false)
 const typed = ref('')
 const typedWrong = ref(false)
+function edit() {
+  typed.value = queue.value
+  typedWrong.value = false
+  editing.value = true
+}
 function setQueue() {
   const q = validQueue(typed.value)
   typedWrong.value = !q
-  if (q) queue.value = q
+  if (!q) return
+  queue.value = q
+  editing.value = false
 }
 
 const now = ref(Date.now())
@@ -54,17 +63,36 @@ const footnote = computed(() => {
   const m = batteries.value.length > 1
   return `Заряд — прогноз, не запис: скільки буде ${m ? 'в станціях' : 'в станції'} о тій годині, якщо прилади братимуть стільки ж, як зараз (~${load} W), а ${m ? 'станції самі' : 'станція сама'} ~${own} W. Сайт перераховує його щохвилини.`
 })
-const cols = computed(() => ({ gridTemplateColumns: `130px repeat(${f.value.columns.length}, minmax(52px, 1fr))` }))
+// The aggregator gets tomorrow only once DTEK publishes it: the hours then stop at midnight, and the card says why.
+const noTomorrow = computed(() => lightAt(days.value, new Date(now.value).setHours(24, 0, 0, 0)) === null)
+// As wide as the hours need: a few fit a phone, fifteen scroll sideways.
+const cols = computed(() => {
+  const n = f.value.columns.length
+  return { gridTemplateColumns: `130px repeat(${n}, minmax(52px, 1fr))`, minWidth: `${130 + n * 58}px` }
+})
 const span = (g: { from: number; to: number }) => ({ gridColumn: `${g.from + 2} / ${g.to + 2}` })
 </script>
 
 <template>
-  <section v-if="queue" class="card stack" aria-labelledby="sch-h">
+  <section v-if="queue || askQueue" class="card stack" aria-labelledby="sch-h">
     <div class="head">
-      <h2 id="sch-h">Світло і заряд по годинах · черга {{ queue }}</h2>
-      <span v-if="fetched" class="when">графік оновлено {{ clock(new Date(fetched)) }}</span>
+      <h2 id="sch-h">{{ queue ? `Світло і заряд по годинах · черга ${queue}` : 'Графік відключень ДТЕК' }}</h2>
+      <div v-if="queue" class="tools">
+        <span v-if="fetched" class="when">графік оновлено {{ clock(new Date(fetched)) }}</span>
+        <button v-if="!editing" type="button" class="ghost" @click="edit">Змінити чергу</button>
+      </div>
     </div>
-    <p v-if="problem" class="problem">{{ problem }}</p>
+    <p v-if="!queue" class="ask">Вкажіть свою чергу — тут з’явиться світло по годинах на сьогодні й завтра, а сайт сам підставлятиме, коли повернеться світло і чи вистачить заряду станції.</p>
+    <form v-if="!queue || editing" class="row" @submit.prevent="setQueue">
+      <label for="queue-here" class="muted">Черга</label>
+      <input id="queue-here" v-model="typed" type="text" inputmode="decimal" maxlength="5" placeholder="напр. 14.1" :aria-invalid="typedWrong" />
+      <button type="submit">{{ queue ? 'Зберегти' : 'Показати графік' }}</button>
+      <button v-if="queue" type="button" class="ghost" @click="editing = false">Скасувати</button>
+      <a href="https://www.dtek-dnem.com.ua/ua/shutdowns" target="_blank" rel="noopener">Як дізнатися свою чергу</a>
+    </form>
+    <p v-if="typedWrong" class="foot warn">Черга записується так: 14.1 — номер, крапка, підчерга.</p>
+    <p v-if="!queue" class="foot">Дніпро, ДнЕМ. Графік береться з відкритого джерела, ваша черга лишається в цьому браузері.</p>
+    <p v-else-if="problem" class="problem">{{ problem }}</p>
     <template v-else>
       <p class="lead">
         {{ f.lead }}
@@ -95,21 +123,9 @@ const span = (g: { from: number; to: number }) => ({ gridColumn: `${g.from + 2} 
           <p v-if="f.charge !== 'ok'" class="why">{{ why }}</p>
         </div>
       </div>
+      <p v-if="noTomorrow" class="foot">Графік на завтра ДТЕК ще не опублікував — години додадуться, щойно він з’явиться.</p>
       <p v-if="footnote" class="foot">{{ footnote }}</p>
     </template>
-  </section>
-
-  <section v-else-if="askQueue" class="card stack" aria-labelledby="sch-ask-h">
-    <h2 id="sch-ask-h">Графік відключень ДТЕК</h2>
-    <p class="ask">Вкажіть свою чергу — тут з’явиться світло по годинах на сьогодні й завтра, а сайт сам підставлятиме, коли повернеться світло і чи вистачить заряду станції.</p>
-    <form class="row" @submit.prevent="setQueue">
-      <label for="queue-here" class="muted">Черга</label>
-      <input id="queue-here" v-model="typed" type="text" inputmode="decimal" maxlength="5" placeholder="напр. 14.1" :aria-invalid="typedWrong" />
-      <button type="submit">Показати графік</button>
-      <a href="https://www.dtek-dnem.com.ua/ua/shutdowns" target="_blank" rel="noopener">Як дізнатися свою чергу</a>
-    </form>
-    <p v-if="typedWrong" class="foot warn">Черга записується так: 14.1 — номер, крапка, підчерга.</p>
-    <p class="foot">Дніпро, ДнЕМ. Графік береться з відкритого джерела, ваша черга лишається в цьому браузері. Змінити її можна в «Налаштуваннях».</p>
   </section>
 </template>
 
@@ -117,6 +133,7 @@ const span = (g: { from: number; to: number }) => ({ gridColumn: `${g.from + 2} 
 .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; }
 .head h2 { font-size: 18px; font-weight: 700; }
 .when { font-size: 13px; color: var(--muted); }
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .problem { margin: 0; font-size: 15px; color: var(--text-2); }
 .lead { margin: 0; font-size: 17px; line-height: 1.5; }
 .lead b { font-weight: 600; }
@@ -124,7 +141,7 @@ const span = (g: { from: number; to: number }) => ({ gridColumn: `${g.from + 2} 
 .warn { color: var(--warn); }
 /* Fifteen columns do not fit a phone: the hours scroll sideways, as a weather forecast does. */
 .scroll { overflow-x: auto; }
-.grid { display: grid; align-items: center; min-width: 880px; }
+.grid { display: grid; align-items: center; }
 .tint { grid-row: 1 / 5; align-self: stretch; border-radius: 14px; background: #2A2113; }
 .gtitle { grid-row: 1; padding: 10px 4px 2px; text-align: center; font-size: 13px; font-weight: 600; color: var(--warn); }
 .rl { grid-column: 1; font-size: 14px; line-height: 1.3; color: var(--text-2); }

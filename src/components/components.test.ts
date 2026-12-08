@@ -542,6 +542,9 @@ describe('ScheduleCard', () => {
     expect(t).toMatch(/Без світла 13:00–19:30 .*Без світла з 22:00/)
     expect(t).toMatch(/Зараз 62 % 12:00 ≈64 % 13:00 ≈76 % 14:00 ≈71 %/)
     expect(t).toMatch(/якщо прилади братимуть стільки ж, як зараз \(~50 W\), а станція сама ~45 W/)
+    expect(t).toMatch(/Змінити чергу/)
+    // Only today is published: why the hours stop at midnight.
+    expect(t).toMatch(/Графік на завтра ДТЕК ще не опублікував — години додадуться, щойно він з’явиться\./)
   })
   test('the station not on line: the schedule alone, and why there is no charge', async () => {
     const t = await card([station('idle')])
