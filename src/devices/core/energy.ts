@@ -1,4 +1,5 @@
 import type { Point } from './history'
+import type { Reading } from './types'
 
 /** kWh in the battery at soc %, two decimals. */
 export const storedKWh = (soc: number, capacityWh: number) => Math.round((soc / 100) * capacityWh / 10) / 100
@@ -39,4 +40,15 @@ export function batteryDraw(points: Point[], capacityWh: number, at: number): Ba
   const fromBatteryW = Math.round(((drop / 100) * capacityWh) / ((last.t - first.t) / (60 * MIN)))
   const outW = Math.round(outSum / n)
   return fromBatteryW < outW ? null : { fromBatteryW, outW, lossW: fromBatteryW - outW }
+}
+
+/**
+ * The same at once, from the station's own «time left»: it counts by the battery's real current (live check of
+ * 2026-12-08: 16 h 56 min at 80.5 % ≈ 97 W against ~98 W measured), down to 0 %. Follows a change of load in about
+ * a minute and a half, as the forecast is smoothed (`eta.ts`). null with something coming in, the grid, or no forecast.
+ */
+export function forecastDraw(s: Reading, capacityWh: number): BatteryDraw | null {
+  if (s.minutesLeft <= 0 || s.inTotal > 4 || s.gridHz > 0) return null
+  const fromBatteryW = Math.round(((s.soc / 100) * capacityWh * 60) / s.minutesLeft)
+  return fromBatteryW < s.outTotal ? null : { fromBatteryW, outW: s.outTotal, lossW: fromBatteryW - s.outTotal }
 }

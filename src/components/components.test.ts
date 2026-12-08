@@ -377,6 +377,25 @@ describe('EnergyFlowCard', () => {
     expect(t).toMatch(/З батареї йде ~82 W: 59 W приладам, ~23 W — на саму станцію/)
   })
 
+  test('the draw at once, from the station’s forecast, with the 30-minute average after it when there is one', async () => {
+    const instant = { fromBatteryW: 97, outW: 42, lossW: 55 }
+    const draw = { fromBatteryW: 98, outW: 50, lossW: 48 }
+    expect(text(await render(EnergyFlowCard, { status: discharging, instant, draw }))).toMatch(/З батареї йде ~97 W: 42 W приладам, ~55 W — на саму станцію; за 30 хв у середньому ~48 W/)
+    const alone = text(await render(EnergyFlowCard, { status: discharging, instant }))
+    expect(alone).toMatch(/~55 W — на саму станцію/)
+    expect(alone).not.toMatch(/за 30 хв/)
+    expect(text(await render(EnergyFlowCard, { status: discharging, instant, stale: true }))).not.toMatch(/З батареї йде/)
+  })
+
+  test('the station page counts the draw from the forecast at once', async () => {
+    const st = useStation()
+    st.status.value = { ...discharging, soc: 80.5, outTotal: 42, minutesLeft: 1016 }
+    st.state.value = 'connected'
+    const t = text(await render(StationView, { mode: 'simple' }))
+    st.state.value = 'idle'
+    expect(t).toMatch(/З батареї йде ~97 W: 42 W приладам, ~55 W — на саму станцію/)
+  })
+
   test('the card says how long the charge lasts, at the top', async () => {
     vi.useFakeTimers({ now: new Date(2026, 10, 30, 12, 30).getTime() })
     const t = text(await render(EnergyFlowCard, { status: { ...discharging, minutesLeft: 91 } }))

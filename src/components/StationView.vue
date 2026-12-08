@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { batteryDraw } from '../devices/core/energy'
+import { batteryDraw, forecastDraw } from '../devices/core/energy'
 import { useStation } from '../devices/core/stations'
 import ChargeCard from './ChargeCard.vue'
 import ConnectionInfo from './ConnectionInfo.vue'
@@ -25,13 +25,14 @@ const stale = computed(() => state.value !== 'connected')
 const waiting = computed(() => state.value === 'connected' || state.value === 'reconnecting')
 // What the battery really gives: the station reports only its outputs.
 const draw = computed(() => batteryDraw(history.value, driver.capacityWh, lastUpdate.value ?? 0))
+const instant = computed(() => (status.value ? forecastDraw(status.value, driver.capacityWh) : null))
 </script>
 
 <template>
   <!-- Layout of the mockups "2 · Пристрій — простий режим" and "3 · Пристрій — детальний режим". -->
   <div v-if="status && mode === 'simple'" class="stack">
     <!-- A drawing carries the runway in its own card; «Текст» keeps the runway card and the tiles. -->
-    <EnergyFlowCard v-if="flowView !== 'text'" :status="status" :stale="stale" :as-of="lastUpdate" :limit="settings?.chargeLimit" :draw="draw" />
+    <EnergyFlowCard v-if="flowView !== 'text'" :status="status" :stale="stale" :as-of="lastUpdate" :limit="settings?.chargeLimit" :draw="draw" :instant="instant" />
     <template v-else>
       <RunwayCard :status="status" :stale="stale" :as-of="lastUpdate" :limit="settings?.chargeLimit" />
       <div class="grid" :class="{ dim: stale }">
@@ -44,7 +45,7 @@ const draw = computed(() => batteryDraw(history.value, driver.capacityWh, lastUp
   </div>
 
   <div v-else-if="status" class="stack detail">
-    <DetailPanel :class="{ dim: stale }" :status="status" :settings="settings" :stale="stale" :draw="draw" />
+    <DetailPanel :class="{ dim: stale }" :status="status" :settings="settings" :stale="stale" :draw="instant ?? draw" />
     <StationChart />
     <div class="columns">
       <MetricsTable class="main" compact />

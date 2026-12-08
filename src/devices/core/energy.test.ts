@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
-import { batteryDraw, chargeEtaMin, storedKWh } from './energy'
+import { batteryDraw, chargeEtaMin, forecastDraw, storedKWh } from './energy'
 import type { Point } from './history'
+import type { Reading } from './types'
 
 describe('storedKWh', () => {
   test('41 % of 2048 Wh is 0.84 kWh', () => {
@@ -50,5 +51,23 @@ describe('batteryDraw', () => {
   test('nothing on old numbers, nor when the battery lost less than went out', () => {
     expect(batteryDraw(steady(), 2048, now + 5 * MIN)).toBeNull()
     expect(batteryDraw(steady().map((p) => ({ ...p, outW: 120 })), 2048, now)).toBeNull()
+  })
+})
+
+describe('forecastDraw', () => {
+  // The live case of 2026-12-08: 80.5 %, «16 год 56 хв», 42 W at the outputs.
+  const r = (over: Partial<Reading> = {}): Reading =>
+    ({ soc: 80.5, inTotal: 0, outTotal: 42, gridHz: 0, acIn: 0, dcIn: 0, minutesToFull: 0, minutesLeft: 1016, raw: [], ...over })
+
+  test('the station’s own «time left» tells the draw at once: 80.5 % of 2048 Wh for 16 h 56 min is ~97 W', () => {
+    expect(forecastDraw(r(), 2048)).toEqual({ fromBatteryW: 97, outW: 42, lossW: 55 })
+  })
+  test('nothing while something comes in or the grid is there, nor without a forecast', () => {
+    expect(forecastDraw(r({ dcIn: 300, inTotal: 300 }), 2048)).toBeNull()
+    expect(forecastDraw(r({ gridHz: 50 }), 2048)).toBeNull()
+    expect(forecastDraw(r({ minutesLeft: 0 }), 2048)).toBeNull()
+  })
+  test('nothing when the forecast says less than goes out', () => {
+    expect(forecastDraw(r({ outTotal: 120 }), 2048)).toBeNull()
   })
 })

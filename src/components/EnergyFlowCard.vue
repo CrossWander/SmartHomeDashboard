@@ -13,8 +13,8 @@ import { flowView } from './flowView'
 import { useRunway } from './useRunway'
 
 // stale: the numbers are old (no link) — the card dims and nothing runs. asOf: when they were read. limit: the charge limit, %.
-// draw: what the battery really gives over the last 30 minutes, when it is counted.
-const props = defineProps<{ status: Status; stale?: boolean; asOf?: number | null; limit?: number; draw?: BatteryDraw | null }>()
+// draw: what the battery really gives over the last 30 minutes, when it is counted; instant: the same now, from the station's forecast.
+const props = defineProps<{ status: Status; stale?: boolean; asOf?: number | null; limit?: number; draw?: BatteryDraw | null; instant?: BatteryDraw | null }>()
 const flow = computed(() => flowOf(props.status))
 const { returnAt, runway, head, grid, vs, sub } = useRunway(props)
 
@@ -29,6 +29,14 @@ const battery = computed(() => {
   const n = flow.value.net
   // What the appliances take, not the battery's loss: next to «З батареї йде» the two would read as one number.
   return n < -4 ? `Прилади беруть ${props.status.outTotal} W` : n > 4 ? `Батарея отримує ${n} W` : 'Батарея не заряджається й не розряджається'
+})
+// Now, from the forecast, so switching something off shows in a minute; the 30-minute average after it as the check.
+const drawLine = computed(() => {
+  const { instant, draw } = props
+  const d = instant ?? draw
+  if (!d || props.stale) return ''
+  const tail = !instant ? ' (за 30 хв)' : draw ? `; за 30 хв у середньому ~${draw.lossW} W` : ''
+  return `З батареї йде ~${d.fromBatteryW} W: ${d.outW} W приладам, ~${d.lossW} W — на саму станцію${tail}`
 })
 </script>
 
@@ -50,7 +58,7 @@ const battery = computed(() => {
     <div class="foot">
       <div>
         <p>{{ battery }}</p>
-        <p v-if="draw && !stale" class="draw">З батареї йде ~{{ draw.fromBatteryW }} W: {{ draw.outW }} W приладам, ~{{ draw.lossW }} W — на саму станцію (за 30 хв)</p>
+        <p v-if="drawLine" class="draw">{{ drawLine }}</p>
       </div>
       <!-- With the grid on the light is already here: nothing to ask. -->
       <label v-if="!grid" class="field">
