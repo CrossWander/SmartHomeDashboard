@@ -549,8 +549,12 @@ describe('ScheduleCard', () => {
     expect(t).not.toMatch(/Заряду вистачить/)
     expect(t).toMatch(/Станція не на зв’язку з сайтом — тому заряд по годинах не рахую/)
   })
-  test('nothing without a queue', async () => {
-    expect(await render(ScheduleCard, { stations: [] })).not.toMatch(/Світло і заряд/)
+  test('nothing without a queue; on «Огляд» a field for it in its place', async () => {
+    expect(await render(ScheduleCard, { stations: [] })).not.toMatch(/Світло і заряд|Графік відключень/)
+    const html = await render(ScheduleCard, { stations: [], askQueue: true })
+    expect(text(html)).toMatch(/Графік відключень ДТЕК Вкажіть свою чергу/)
+    expect(html).toMatch(/<label for="queue-here"[^>]*>Черга<\/label>/)
+    expect(text(html)).toMatch(/Показати графік/)
   })
   test('with nothing loaded yet it says whether it is loading or failed, not that there is no schedule', async () => {
     const sch = useSchedule()

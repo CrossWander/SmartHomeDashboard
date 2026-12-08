@@ -1,15 +1,23 @@
 <script setup lang="ts">
 // «Світло і заряд по годинах» (G2 of the design canvas): the DTEK schedule of the queue set in «Налаштування» hour by
 // hour, with what the charge will be then. On «Огляд» it counts every station of the house, on a station's page that
-// one. Nothing without a queue.
+// one. Without a queue nothing, or with askQueue (on «Огляд») a field for it: the user did not find it in «Налаштування».
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { batteryOf, houseForecast, type Battery } from '../devices/core/hourly'
 import { clock } from '../devices/core/runway'
-import { useSchedule } from '../devices/core/schedule'
+import { useSchedule, validQueue } from '../devices/core/schedule'
 import type { Station } from '../devices/core/station'
 
-const props = defineProps<{ stations: Station[] }>()
+const props = defineProps<{ stations: Station[]; askQueue?: boolean }>()
 const { queue, days, fetched, state } = useSchedule()
+
+const typed = ref('')
+const typedWrong = ref(false)
+function setQueue() {
+  const q = validQueue(typed.value)
+  typedWrong.value = !q
+  if (q) queue.value = q
+}
 
 const now = ref(Date.now())
 let tick = 0
@@ -90,6 +98,19 @@ const span = (g: { from: number; to: number }) => ({ gridColumn: `${g.from + 2} 
       <p v-if="footnote" class="foot">{{ footnote }}</p>
     </template>
   </section>
+
+  <section v-else-if="askQueue" class="card stack" aria-labelledby="sch-ask-h">
+    <h2 id="sch-ask-h">Графік відключень ДТЕК</h2>
+    <p class="ask">Вкажіть свою чергу — тут з’явиться світло по годинах на сьогодні й завтра, а сайт сам підставлятиме, коли повернеться світло і чи вистачить заряду станції.</p>
+    <form class="row" @submit.prevent="setQueue">
+      <label for="queue-here" class="muted">Черга</label>
+      <input id="queue-here" v-model="typed" type="text" inputmode="decimal" maxlength="5" placeholder="напр. 14.1" :aria-invalid="typedWrong" />
+      <button type="submit">Показати графік</button>
+      <a href="https://www.dtek-dnem.com.ua/ua/shutdowns" target="_blank" rel="noopener">Як дізнатися свою чергу</a>
+    </form>
+    <p v-if="typedWrong" class="foot warn">Черга записується так: 14.1 — номер, крапка, підчерга.</p>
+    <p class="foot">Дніпро, ДнЕМ. Графік береться з відкритого джерела, ваша черга лишається в цьому браузері. Змінити її можна в «Налаштуваннях».</p>
+  </section>
 </template>
 
 <style scoped>
@@ -118,4 +139,9 @@ const span = (g: { from: number; to: number }) => ({ gridColumn: `${g.from + 2} 
 .note { min-height: 15px; font-size: 12px; color: var(--warn); white-space: nowrap; }
 .why { grid-row: 4; grid-column: 2 / -1; position: relative; margin: 6px 8px 12px; padding: 12px 16px; border-radius: 12px; background: var(--raised); font-size: 14px; color: var(--text-2); text-align: center; }
 .foot { margin: 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.foot.warn { color: var(--warn); }
+.ask { margin: 0; max-width: 760px; font-size: 15px; color: var(--text-2); }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.row input { width: 140px; min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid #333842; background: var(--bg); color: var(--text); font: 600 17px var(--display); }
+.row a { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 600; text-decoration: none; }
 </style>
