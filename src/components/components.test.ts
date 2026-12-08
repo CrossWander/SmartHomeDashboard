@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { createSSRApp, h, nextTick, type Component } from 'vue'
+import { createSSRApp, h, nextTick, ref, type Component } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { decodeSettings } from '../devices/fossibot/protocol'
 import { regsFrom, status } from '../devices/fossibot/fixtures'
 import { rememberReturn } from '../devices/core/runway'
 import { ownSamples } from '../devices/core/ownDraw'
 import { useSchedule } from '../devices/core/schedule'
+import type { Station } from '../devices/core/station'
 import { useStation } from '../devices/core/stations'
 import ChargeCard from './ChargeCard.vue'
 import DetailPanel from './DetailPanel.vue'
@@ -462,10 +463,10 @@ describe('EnergyFlowCard', () => {
 
   test('once the station’s own draw without sockets is learned, the hint says how long the charge would last without them', async () => {
     vi.useFakeTimers({ now: new Date(2026, 11, 8, 18, 0).getTime() })
-    ownSamples('fossibot-f2400').value = Array(10).fill(8)
+    ownSamples('fossibot-f2400', false).value = Array(10).fill(8)
     const s = status({ soc: 80.5, outTotal: 42, minutesLeft: 1016, outputs: { usb: false, dc: false, ac: true, light: false } })
     const t = text(await render(EnergyFlowCard, { status: s, instant: { fromBatteryW: 97, outW: 42, lossW: 55 } }))
-    ownSamples('fossibot-f2400').value = []
+    ownSamples('fossibot-f2400', false).value = []
     vi.useRealTimers()
     // 80.5 % of 2048 Wh at 42 W + 8 W: about 33 hours.
     expect(t).toMatch(/Без розеток вистачило б приблизно до післязавтра 02:58 \(станція без них бере ~8 W\)\./)
@@ -512,36 +513,54 @@ describe('OutagesCard', () => {
 
 describe('ScheduleCard', () => {
   const TODAY = '111111112222222222222111112222222222222111112222' // 14.1 of ДнЕМ on 2026-12-08
-  test('the queue’s schedule as strips for today and tomorrow, and what comes next', async () => {
-    vi.useFakeTimers({ now: new Date(2026, 11, 8, 17, 51).getTime() })
+  // A station on line, charging 62 % at 0,2 % a minute, 50 W of appliances; with its sockets on it spends 45 W itself.
+  const station = (state = 'connected') =>
+    ({
+      status: ref(state === 'connected' ? status({ soc: 62, gridHz: 50, acIn: 600, inTotal: 600, outTotal: 50, minutesToFull: 190 }) : null),
+      settings: ref(settings), state: ref(state), history: ref([]), deviceName: ref('POWER-0084'),
+      driver: { id: 'card-test', model: 'FOSSiBOT F2400', capacityWh: 2048, acOn: () => true },
+    }) as unknown as Station
+  async function card(stations: Station[]) {
+    vi.useFakeTimers({ now: new Date(2026, 11, 8, 11, 50).getTime() })
     const sch = useSchedule()
     sch.queue.value = '14.1'
     await nextTick() // the queue's watcher empties the days first
     sch.days.value = { '2026-12-08': [...TODAY].map((c) => c === '1') }
-    const html = await render(ScheduleCard, {})
+    const html = await render(ScheduleCard, { stations })
     sch.queue.value = ''
     await nextTick()
     vi.useRealTimers()
-    const t = text(html)
-    expect(t).toMatch(/Графік відключень · черга 14\.1/)
-    expect(t).toMatch(/Сьогодні · світло 9 год/)
-    expect(t).toMatch(/Завтра · графіка ще немає/)
-    expect(t).toMatch(/19:30 — світло до 22:00/)
-    expect(t).toMatch(/22:00 — без світла, далі графіка ще немає/)
-    expect(html).toMatch(/aria-label="Сьогодні без світла 04:00–10:30, 13:00–19:30, 22:00–24:00"/)
+    return text(html)
+  }
+
+  test('hour by hour: the light by the schedule and the charge then, said in a sentence first', async () => {
+    ownSamples('card-test', true).value = Array(10).fill(45)
+    const t = await card([station()])
+    ownSamples('card-test', true).value = []
+    expect(t).toMatch(/Світло і заряд по годинах · черга 14\.1/)
+    expect(t).toMatch(/О 13:00 світло зникне на 6 год 30 хв\. Заряду вистачить: о 13:00 у станції буде близько 76 %, а коли світло повернеться о 19:30 — близько 46 %\./)
+    expect(t).toMatch(/Без світла 13:00–19:30 .*Без світла з 22:00/)
+    expect(t).toMatch(/Зараз 62 % 12:00 ≈64 % 13:00 ≈76 % 14:00 ≈71 %/)
+    expect(t).toMatch(/якщо прилади братимуть стільки ж, як зараз \(~50 W\), а станція сама ~45 W/)
+  })
+  test('the station not on line: the schedule alone, and why there is no charge', async () => {
+    const t = await card([station('idle')])
+    expect(t).toMatch(/О 13:00 світло зникне на 6 год 30 хв\./)
+    expect(t).not.toMatch(/Заряду вистачить/)
+    expect(t).toMatch(/Станція не на зв’язку з сайтом — тому заряд по годинах не рахую/)
   })
   test('nothing without a queue', async () => {
-    expect(await render(ScheduleCard, {})).not.toMatch(/Графік відключень/)
+    expect(await render(ScheduleCard, { stations: [] })).not.toMatch(/Світло і заряд/)
   })
   test('with nothing loaded yet it says whether it is loading or failed, not that there is no schedule', async () => {
     const sch = useSchedule()
     sch.queue.value = '14.1'
     await nextTick()
-    const loading = text(await render(ScheduleCard, {}))
+    const loading = text(await render(ScheduleCard, { stations: [] }))
     sch.state.value = 'error'
-    const failed = text(await render(ScheduleCard, {}))
+    const failed = text(await render(ScheduleCard, { stations: [] }))
     sch.state.value = 'no-queue'
-    const unknown = text(await render(ScheduleCard, {}))
+    const unknown = text(await render(ScheduleCard, { stations: [] }))
     sch.queue.value = ''
     await nextTick()
     expect(loading).toMatch(/Завантажую графік…/)

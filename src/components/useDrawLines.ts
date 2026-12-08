@@ -20,7 +20,7 @@ export function useDrawLines(p: { status: Status; stale?: boolean; draw?: Batter
   })
   // Once the site has seen the station run without sockets (ownDraw.ts): how long the charge would last then, with
   // the same appliances. ponytail: their draw is taken as is; a laptop on USB-C may take a little less than its charger.
-  const own = computed(() => learned(ownSamples(fossibotF2400.id).value))
+  const own = computed(() => learned(ownSamples(fossibotF2400.id, false).value))
   const without = computed(() => {
     if (own.value === null) return ''
     const minutes = ((p.status.soc / 100) * CAPACITY_WH * 60) / (p.status.outTotal + own.value)

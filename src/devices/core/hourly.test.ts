@@ -1,0 +1,109 @@
+import { describe, expect, test } from 'vitest'
+import { ref } from 'vue'
+import { decodeSettings } from '../fossibot/protocol'
+import { regsFrom, status } from '../fossibot/fixtures'
+import { batteryOf, houseForecast, type Battery } from './hourly'
+import type { Station } from './station'
+
+const half = (hm: string) => {
+  const [h, m] = hm.split(':').map(Number)
+  return (h * 60 + m) / 30
+}
+/** A day with power but in the given hours. */
+const cells = (...off: [string, string][]) => {
+  const c = Array<boolean>(48).fill(true)
+  for (const [a, b] of off) for (let i = half(a); i < half(b); i++) c[i] = false
+  return c
+}
+const days = { '2026-12-08': cells(['14:00', '18:00'], ['21:30', '24:00']), '2026-12-09': cells(['00:00', '01:00'], ['08:00', '11:30']) }
+const at = (h: number, m: number, d = 8) => new Date(2026, 11, d, h, m).getTime()
+// 0,2 % a minute of charge; 50 W of appliances and 45 W of the station itself: 95 W, 4,6 % an hour.
+const one: Battery = { name: 'F2400', capacityWh: 2048, soc: 62, chargeLimit: 100, dischargeLimit: 10, chargeRate: 0.2, loadW: 50, ownW: 45 }
+// 31 % that reaches only 40 % by 14:00, with 250 W of appliances.
+const low: Battery = { ...one, soc: 31, chargeRate: 9 / 130, loadW: 250 }
+
+describe('houseForecast', () => {
+  test('a column for now, every hour and every change of the schedule; the outages titled over their columns', () => {
+    const f = houseForecast(days, at(11, 50), true, [one])
+    expect(f.columns.map((c) => c.label + (c.light ? '' : '✗'))).toEqual(
+      ['Зараз', '12:00', '13:00', '14:00✗', '15:00✗', '16:00✗', '17:00✗', '18:00', '19:00', '20:00', '21:00', '21:30✗', '22:00✗', '23:00✗', '00:00✗'],
+    )
+    expect(f.groups).toEqual([
+      { from: 3, to: 7, title: 'Без світла 14:00–18:00' },
+      { from: 11, to: 15, title: 'Без світла 21:30–01:00' },
+    ])
+    const today = houseForecast({ '2026-12-08': days['2026-12-08'] }, at(11, 50), true, [one])
+    expect(today.groups[1].title).toBe('Без світла з 21:30') // tomorrow not published yet
+  })
+
+  test('the charge then: charging while there is power, the appliances and the station itself while there is none', () => {
+    const f = houseForecast(days, at(11, 50), true, [one])
+    expect(f.columns.map((c) => c.soc)).toEqual([62, 64, 76, 88, 83, 79, 74, 69, 81, 93, 100, 100, 98, 93, 88])
+    expect(f.lead).toBe('О 14:00 світло зникне на 4 год.')
+    expect(f.verdict).toEqual({ ok: true, head: 'Заряду вистачить:', text: 'о 14:00 у станції буде близько 88 %, а коли світло повернеться о 18:00 — близько 69 %.' })
+  })
+
+  test('another day is said before the «о»: «завтра о 01:00», never «о завтра 01:00»', () => {
+    expect(houseForecast(days, at(19, 0), true, [one]).verdict?.text).toMatch(/коли світло повернеться завтра о 01:00 — близько/)
+    expect(houseForecast(days, at(23, 0), false, [one]).lead).toBe('Зараз світла немає — за графіком повернеться завтра о 01:00.')
+    const late = { '2026-12-08': cells(), '2026-12-09': cells(['08:00', '11:30']) }
+    expect(houseForecast(late, at(20, 0), true, [one]).lead).toBe('Завтра о 08:00 світло зникне на 3 год 30 хв.')
+    expect(houseForecast(late, at(20, 0), true, [{ ...low, soc: 20, chargeRate: 0 }]).verdict?.text).toMatch(/^завтра близько 08:42 станція розрядиться/)
+  })
+
+  test('short of the return: when the station reaches its discharge limit, and what load would last', () => {
+    const f = houseForecast(days, at(11, 50), true, [low])
+    expect(f.verdict).toEqual({
+      ok: false,
+      head: 'Заряду не вистачить:',
+      text: 'близько 16:05 станція розрядиться до 10 % і вимкне розетки — за 1 год 55 хв до світла. Щоб вистачило, тримайте навантаження до 100 W.',
+    })
+    expect(f.columns[6]).toMatchObject({ label: '17:00', soc: 10, note: 'сяде 16:05' })
+  })
+
+  test('an outage now, off the schedule too: it lasts until the schedule changes, then the schedule goes on', () => {
+    const f = houseForecast(days, at(11, 50), false, [{ ...one, soc: 80 }])
+    expect(f.lead).toBe('Зараз світла немає — за графіком повернеться о 18:00.')
+    expect(f.groups[0]).toEqual({ from: 0, to: 7, title: 'Без світла до 18:00' })
+    expect(f.verdict?.text).toBe('коли світло повернеться о 18:00, у станції буде близько 51 %.')
+  })
+
+  test('the whole house: the charge adds up over the stations, the one that runs out is named', () => {
+    const f = houseForecast(days, at(11, 50), true, [one, { ...low, name: 'Кухня' }])
+    expect(f.columns[3].soc).toBe(64) // 88 % and 40 % of the same capacity
+    expect(f.verdict?.text).toMatch(/^близько 16:05 Кухня розрядиться до 10 % і вимкне розетки/)
+  })
+
+  test('no station on line, or what one spends itself not known yet: the schedule alone, no verdict', () => {
+    const none = houseForecast(days, at(11, 50), null, [])
+    expect(none.charge).toBe('offline')
+    expect(none.verdict).toBeNull()
+    expect(none.columns.every((c) => c.soc === null)).toBe(true)
+    expect(none.lead).toBe('О 14:00 світло зникне на 4 год.')
+    expect(houseForecast(days, at(11, 50), true, [{ ...one, ownW: null }]).charge).toBe('unknown')
+  })
+
+  test('no outage in the published days', () => {
+    const f = houseForecast({ '2026-12-08': cells(), '2026-12-09': cells() }, at(11, 50), true, [one])
+    expect(f.lead).toBe('Відключень за графіком найближчим часом немає.')
+    expect(f.verdict).toBeNull()
+  })
+})
+
+describe('batteryOf', () => {
+  const settings = decodeSettings(regsFrom({ 13: 5, 66: 100, 67: 1000 })) // 1100 W, limits 10 % and 100 %
+  const station = (s: unknown, state = 'connected') =>
+    ({
+      status: ref(s), settings: ref(settings), state: ref(state), history: ref([]), deviceName: ref('POWER-0084'),
+      driver: { id: 'batt-test', model: 'FOSSiBOT F2400', capacityWh: 2048, acOn: () => true },
+    }) as unknown as Station
+
+  test('charging at the station’s own pace while it charges; at the set grid power otherwise', () => {
+    const charging = status({ soc: 62, gridHz: 50, acIn: 500, inTotal: 500, outTotal: 50, minutesToFull: 190 })
+    expect(batteryOf(station(charging), at(11, 50))).toMatchObject({ soc: 62, chargeRate: 0.2, loadW: 50, chargeLimit: 100, dischargeLimit: 10 })
+    const onBattery = status({ soc: 80, outTotal: 50, minutesLeft: 1640 })
+    expect(batteryOf(station(onBattery), at(11, 50))).toMatchObject({ ownW: 10 })
+    expect(batteryOf(station(onBattery), at(11, 50))!.chargeRate).toBeCloseTo((1100 / 2048) * 100 / 60)
+    expect(batteryOf(station(onBattery, 'reconnecting'), at(11, 50))).toBeNull()
+  })
+})

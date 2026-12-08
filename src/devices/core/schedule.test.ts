@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { returnClock, returnIsScheduled, returnMoment, setReturnClock } from './powerReturn'
-import { dayRuns, mergeDays, nextChanges, nextOutage, onHours, parseSchedule, scheduledReturn, useSchedule, validQueue } from './schedule'
+import { lightAt, mergeDays, nextChanges, nextOutage, parseSchedule, scheduledReturn, useSchedule, validQueue } from './schedule'
 
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
 /** The aggregator's cells for a day: "1" power, "2" none, one char per half hour. */
@@ -49,19 +49,11 @@ describe('scheduledReturn', () => {
   })
 })
 
-describe('the day as runs, for the strip', () => {
-  test('equal half hours merge; the run with now is cut in two, what is before it is past', () => {
-    const cells = bools(TODAY)
-    expect(dayRuns(cells).map((r) => [r.from, r.to, r.on])).toEqual([
-      [0, 240, true], [240, 630, false], [630, 780, true], [780, 1170, false], [1170, 1320, true], [1320, 1440, false],
-    ])
-    expect(dayRuns(cells, 35).map((r) => [r.from, r.to, r.on, r.past])).toEqual([
-      [0, 240, true, true], [240, 630, false, true], [630, 780, true, true], [780, 1050, false, true],
-      [1050, 1170, false, false], [1170, 1320, true, false], [1320, 1440, false, false],
-    ])
-  })
-  test('hours with power', () => {
-    expect(onHours(bools(TODAY))).toBe(9)
+describe('lightAt', () => {
+  test('the half hour a moment falls in; null for a day not published', () => {
+    const days = { '2026-12-08': bools(TODAY) }
+    expect([lightAt(days, at(12, 59)), lightAt(days, at(13, 0)), lightAt(days, at(19, 29)), lightAt(days, at(19, 30))]).toEqual([true, false, false, true])
+    expect(lightAt(days, at(0, 0, 9))).toBeNull()
   })
 })
 

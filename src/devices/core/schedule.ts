@@ -59,28 +59,18 @@ export function scheduledReturn(days: ScheduleDays, nowMs: number): Date | null 
   }
 }
 
+/** The schedule at a moment: true power, false none, null when that day is not published. */
+export function lightAt(days: ScheduleDays, t: number): boolean | null {
+  const d = new Date(t)
+  return days[dayKey(d)]?.[Math.floor((d.getHours() * 60 + d.getMinutes()) / 30)] ?? null
+}
+
 /** The cached days with the fresh ones over them; days before yesterday are dropped. */
 export function mergeDays(cached: ScheduleDays, fresh: ScheduleDays, nowMs: number): ScheduleDays {
   const now = new Date(nowMs)
   const from = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1))
   return Object.fromEntries(Object.entries({ ...cached, ...fresh }).filter(([d]) => d >= from))
 }
-
-export type Run = { from: number; to: number; on: boolean; past: boolean }
-
-/** A day as runs of equal half hours, minutes from midnight; the run with the half hour `now` is cut there. */
-export function dayRuns(cells: boolean[], now = -1): Run[] {
-  const out: Run[] = []
-  cells.forEach((on, i) => {
-    const past = i < now
-    const last = out.at(-1)
-    if (last && last.on === on && last.past === past) last.to += 30
-    else out.push({ from: i * 30, to: i * 30 + 30, on, past })
-  })
-  return out
-}
-
-export const onHours = (cells: boolean[]) => cells.filter(Boolean).length / 2
 
 export type Change = { at: Date; on: boolean; until: Date | null }
 

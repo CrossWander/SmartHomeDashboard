@@ -19,7 +19,8 @@ import StationChart from './StationChart.vue'
 import StationSettingsList from './StationSettingsList.vue'
 
 defineProps<{ mode: 'simple' | 'detail' }>()
-const { state, status, settings, rejected, bytesIn, lastUpdate, history, driver } = useStation()
+const station = useStation()
+const { state, status, settings, rejected, bytesIn, lastUpdate, history, driver } = station
 
 // Readings stay on screen after the link drops, but must not look current.
 const stale = computed(() => state.value !== 'connected')
@@ -41,7 +42,7 @@ const instant = computed(() => (status.value ? forecastDraw(status.value, driver
         <FlowCard :status="status" :settings="settings" :stale="stale" :draw="draw" :instant="instant" />
       </div>
     </template>
-    <ScheduleCard />
+    <ScheduleCard :stations="[station]" />
     <OutagesCard />
     <Glossary />
   </div>

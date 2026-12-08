@@ -77,7 +77,7 @@ const num = (v: number, digits?: number) => (digits === undefined ? String(v) : 
     </div>
   </section>
 
-  <ScheduleCard />
+  <ScheduleCard :stations="inputs.map((x) => x.st)" />
 
   <!-- Folded by default: the overview says how many are on; the rows open with the chevron. -->
   <details class="fold">

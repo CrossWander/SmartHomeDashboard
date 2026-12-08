@@ -1,11 +1,14 @@
 <script setup lang="ts">
-// «Графік відключень»: the DTEK schedule of the queue set in «Налаштування», as two strips (today, tomorrow) and
-// the next changes. An outage is a full-height amber bar, power a thin green line: the height tells them apart
-// without the colour. Past half hours are dimmed; a tick marks now. Nothing without a queue.
+// «Світло і заряд по годинах» (G2 of the design canvas): the DTEK schedule of the queue set in «Налаштування» hour by
+// hour, with what the charge will be then. On «Огляд» it counts every station of the house, on a station's page that
+// one. Nothing without a queue.
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { clock, dayClock } from '../devices/core/runway'
-import { dayRuns, nextChanges, onHours, useSchedule } from '../devices/core/schedule'
+import { batteryOf, houseForecast, type Battery } from '../devices/core/hourly'
+import { clock } from '../devices/core/runway'
+import { useSchedule } from '../devices/core/schedule'
+import type { Station } from '../devices/core/station'
 
+const props = defineProps<{ stations: Station[] }>()
 const { queue, days, fetched, state } = useSchedule()
 
 const now = ref(Date.now())
@@ -13,72 +16,79 @@ let tick = 0
 onMounted(() => (tick = window.setInterval(() => (now.value = Date.now()), 60_000)))
 onUnmounted(() => clearInterval(tick))
 
-const pad = (n: number) => String(n).padStart(2, '0')
-const hm = (min: number) => `${pad(Math.floor(min / 60))}:${pad(min % 60)}` // 1440 → "24:00"
-const key = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-const hours = (h: number) => String(h).replace('.', ',')
-
-const rows = computed(() => {
-  const d = new Date(now.value)
-  const half = Math.floor((d.getHours() * 60 + d.getMinutes()) / 30)
-  return [
-    { name: 'Сьогодні', day: d, now: half },
-    { name: 'Завтра', day: new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1), now: -1 },
-  ].map((r) => {
-    const cells = days.value[key(r.day)]
-    const runs = cells ? dayRuns(cells, r.now) : []
-    const off = dayRuns(cells ?? []).filter((x) => !x.on).map((x) => `${hm(x.from)}–${hm(x.to)}`)
-    return {
-      name: r.name,
-      label: cells ? `${r.name} · світло ${hours(onHours(cells))} год` : `${r.name} · графіка ще немає`,
-      aria: off.length ? `${r.name} без світла ${off.join(', ')}` : `${r.name} світло весь день`,
-      runs,
-      nowPct: r.now >= 0 ? ((d.getHours() * 60 + d.getMinutes()) / 1440) * 100 : null,
-    }
-  })
+const batteries = computed(() => props.stations.map((st) => batteryOf(st, now.value)).filter((b): b is Battery => b !== null))
+const many = computed(() => props.stations.length > 1)
+const f = computed(() => {
+  const live = props.stations.filter((st) => st.status.value && st.state.value === 'connected')
+  const lightNow = live.length ? live.some((st) => st.status.value!.gridHz > 0) : null
+  return houseForecast(days.value, now.value, lightNow, batteries.value)
 })
 
-// With no day to draw: loading, failed, or no such queue — never «графіка ще немає» for a file that did not come.
+// With no hours to show: loading, failed, or no such queue.
 const problem = computed(() => {
   if (state.value === 'no-queue') return `У графіку ДнЕМ немає черги ${queue.value}.`
-  if (rows.value.some((r) => r.runs.length)) return ''
+  if (f.value.columns.length) return ''
   if (state.value === 'error') return 'Не вдалося завантажити графік. Спробую знову за 15 хв.'
-  return fetched.value ? '' : 'Завантажую графік…'
+  return fetched.value ? 'Графіка на сьогодні ще немає.' : 'Завантажую графік…'
 })
 
-const changes = computed(() =>
-  nextChanges(days.value, now.value).map(
-    (c) => `${dayClock(c.at, now.value)} — ${c.on ? 'світло' : 'без світла'}${c.until ? ` до ${dayClock(c.until, now.value)}` : ', далі графіка ще немає'}`,
-  ),
+const why = computed(() =>
+  f.value.charge === 'offline'
+    ? `${many.value ? 'Жодна станція не на зв’язку' : 'Станція не на зв’язку'} з сайтом — тому заряд по годинах не рахую. Підключіть її, і він з’явиться тут.`
+    : 'Ще не знаю, скільки станція бере сама, — заряд по годинах порахую після першого відключення, яке побачить сайт.',
 )
+const footnote = computed(() => {
+  if (f.value.charge === 'offline')
+    return 'Графік світла від ДТЕК видно завжди. Заряд по годинах сайт рахує з того, що станція показує зараз, тож без зв’язку з нею цифр не буде.'
+  if (f.value.charge === 'unknown') return ''
+  const load = batteries.value.reduce((a, b) => a + b.loadW, 0)
+  const own = batteries.value.reduce((a, b) => a + b.ownW!, 0)
+  const m = batteries.value.length > 1
+  return `Заряд — прогноз, не запис: скільки буде ${m ? 'в станціях' : 'в станції'} о тій годині, якщо прилади братимуть стільки ж, як зараз (~${load} W), а ${m ? 'станції самі' : 'станція сама'} ~${own} W. Сайт перераховує його щохвилини.`
+})
+const cols = computed(() => ({ gridTemplateColumns: `130px repeat(${f.value.columns.length}, minmax(52px, 1fr))` }))
+const span = (g: { from: number; to: number }) => ({ gridColumn: `${g.from + 2} / ${g.to + 2}` })
 </script>
 
 <template>
   <section v-if="queue" class="card stack" aria-labelledby="sch-h">
     <div class="head">
-      <h2 id="sch-h">Графік відключень · черга {{ queue }}</h2>
-      <span v-if="fetched" class="when">оновлено {{ clock(new Date(fetched)) }}</span>
+      <h2 id="sch-h">Світло і заряд по годинах · черга {{ queue }}</h2>
+      <span v-if="fetched" class="when">графік оновлено {{ clock(new Date(fetched)) }}</span>
     </div>
     <p v-if="problem" class="problem">{{ problem }}</p>
-    <div v-else>
-      <div v-for="r in rows" :key="r.name" class="day">
-        <div class="label">{{ r.label }}</div>
-        <div v-if="r.runs.length" class="strip" role="img" :aria-label="r.aria">
-          <span
-            v-for="x in r.runs"
-            :key="x.from"
-            :class="[x.on ? 'on' : 'off', { past: x.past }]"
-            :style="{ width: `${((x.to - x.from) / 1440) * 100}%` }"
-            :title="`${hm(x.from)}–${hm(x.to)} · ${x.on ? 'світло' : 'без світла'}`"
-          />
-          <i v-if="r.nowPct !== null" class="now" :style="{ left: `${r.nowPct}%` }" />
+    <template v-else>
+      <p class="lead">
+        {{ f.lead }}
+        <template v-if="f.verdict"><b :class="f.verdict.ok ? 'ok' : 'warn'">{{ f.verdict.head }}</b> {{ f.verdict.text }}</template>
+      </p>
+      <div class="scroll">
+        <div class="grid" :style="cols">
+          <template v-for="g in f.groups" :key="g.from">
+            <div class="tint" :style="span(g)" />
+            <div class="gtitle" :style="span(g)">{{ g.title }}</div>
+          </template>
+          <div class="rl" style="grid-row: 3">Світло</div>
+          <div class="rl" style="grid-row: 4">Заряд станції<small>очікуваний</small></div>
+          <template v-for="(c, i) in f.columns" :key="c.t">
+            <div class="time" :class="{ now: !i }" :style="{ gridColumn: i + 2 }">{{ c.label }}</div>
+            <div class="icon" :style="{ gridColumn: i + 2 }">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" :stroke="c.light ? 'var(--ok)' : 'var(--warn)'" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" role="img" :aria-label="`${c.label}: ${c.light ? 'світло є' : 'без світла'}`">
+                <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3z" />
+                <path v-if="!c.light" d="M4 4l16 16" />
+              </svg>
+            </div>
+            <div v-if="c.soc !== null" class="charge" :style="{ gridColumn: i + 2 }">
+              <span class="pct" :class="{ warn: c.note }">{{ i ? '≈' : '' }}{{ c.soc }} %</span>
+              <span class="bar"><i :style="{ width: `${c.soc}%` }" /></span>
+              <span class="note">{{ c.note }}</span>
+            </div>
+          </template>
+          <p v-if="f.charge !== 'ok'" class="why">{{ why }}</p>
         </div>
       </div>
-      <div class="hours" aria-hidden="true"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>
-    </div>
-    <ul v-if="changes.length" class="next">
-      <li v-for="c in changes" :key="c">{{ c }}</li>
-    </ul>
+      <p v-if="footnote" class="foot">{{ footnote }}</p>
+    </template>
   </section>
 </template>
 
@@ -87,14 +97,25 @@ const changes = computed(() =>
 .head h2 { font-size: 18px; font-weight: 700; }
 .when { font-size: 13px; color: var(--muted); }
 .problem { margin: 0; font-size: 15px; color: var(--text-2); }
-.day + .day { margin-top: 12px; }
-.label { font-size: 14px; color: var(--text-2); margin-bottom: 6px; }
-.strip { position: relative; display: flex; align-items: center; height: 16px; }
-.strip span { height: 4px; border-radius: 2px; }
-.strip .off { height: 16px; background: var(--warn); }
-.strip .on { background: var(--ok); }
-.strip .past { opacity: 0.35; }
-.now { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--text); }
-.hours { display: flex; justify-content: space-between; margin-top: 6px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.next { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 15px; color: var(--text-2); }
+.lead { margin: 0; font-size: 17px; line-height: 1.5; }
+.lead b { font-weight: 600; }
+.ok { color: var(--ok); }
+.warn { color: var(--warn); }
+/* Fifteen columns do not fit a phone: the hours scroll sideways, as a weather forecast does. */
+.scroll { overflow-x: auto; }
+.grid { display: grid; align-items: center; min-width: 880px; }
+.tint { grid-row: 1 / 5; align-self: stretch; border-radius: 14px; background: #2A2113; }
+.gtitle { grid-row: 1; padding: 10px 4px 2px; text-align: center; font-size: 13px; font-weight: 600; color: var(--warn); }
+.rl { grid-column: 1; font-size: 14px; line-height: 1.3; color: var(--text-2); }
+.rl small { display: block; font-size: 12px; color: var(--muted); }
+.time { grid-row: 2; padding: 8px 0 6px; text-align: center; font-size: 14px; color: var(--text-2); }
+.time.now { font-weight: 700; color: var(--text); }
+.icon { grid-row: 3; display: flex; justify-content: center; padding: 4px 0; }
+.charge { grid-row: 4; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 6px 0 12px; }
+.pct { font-size: 15px; font-weight: 600; }
+.bar { width: 34px; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.bar i { display: block; height: 4px; background: var(--text-2); }
+.note { min-height: 15px; font-size: 12px; color: var(--warn); white-space: nowrap; }
+.why { grid-row: 4; grid-column: 2 / -1; position: relative; margin: 6px 8px 12px; padding: 12px 16px; border-radius: 12px; background: var(--raised); font-size: 14px; color: var(--text-2); text-align: center; }
+.foot { margin: 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
 </style>
