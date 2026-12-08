@@ -422,6 +422,8 @@ describe('EnergyFlowCard', () => {
     expect(text(await render(EnergyFlowCard, { status: small, instant }))).toMatch(/Розетки віддають ~42 W, а станція сама бере ~55 W/)
     const empty = text(await render(EnergyFlowCard, { status: { ...small, outTotal: 0 }, instant: { fromBatteryW: 55, outW: 0, lossW: 55 } }))
     expect(empty).toMatch(/Розетки увімкнені, але нічого не беруть, а станція сама бере ~55 W/)
+    // A laptop taking a little more for a moment does not hide it: 61 W out, 42 W own still shows.
+    expect(text(await render(EnergyFlowCard, { status: { ...small, outTotal: 61 }, instant: { fromBatteryW: 103, outW: 61, lossW: 42 } }))).toMatch(/Розетки віддають ~61 W, а станція сама бере ~42 W/)
     expect(text(await render(EnergyFlowCard, { status: discharging, instant: { fromBatteryW: 480, outW: 420, lossW: 60 } }))).not.toMatch(/Розетки віддають/)
     expect(text(await render(EnergyFlowCard, { status: small, instant, stale: true }))).not.toMatch(/Розетки віддають/)
     expect(text(await render(EnergyFlowCard, { status: { ...small, outputs: { ...small.outputs, dc: true } }, instant }))).not.toMatch(/Розетки віддають/) // 12 V shares the total

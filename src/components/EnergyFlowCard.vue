@@ -39,11 +39,14 @@ const drawLine = computed(() => {
   const tail = !instant ? ' (за 30 хв)' : draw ? `; за 30 хв у середньому ~${draw.lossW} W` : ''
   return `З батареї йде ~${d.fromBatteryW} W: ${d.outW} W приладам, ~${d.lossW} W — на саму станцію${tail}`
 })
-// The sockets give less than the station spends on itself: most of that is the sockets' inverter, so say what to do.
+// The station spends on itself half of what the sockets give or more: most of that is the sockets' inverter, so say
+// what to do. Not «more than they give»: at 42–65 W out and ~45–58 W own the two cross every few seconds (live
+// 2026-12-08), and the smoothed draw lags the output, so the hint blinked.
+// ponytail: one threshold, it can still blink at ~2× the own draw (~110 W); hysteresis if a load sits there.
 const idleHint = computed(() => {
   const ac = acOutEstimateW(props.status)
   const loss = props.instant?.lossW
-  if (props.stale || ac === null || !loss || loss <= ac) return ''
+  if (props.stale || ac === null || !loss || loss * 2 < ac) return ''
   const now = ac < 5 ? 'Розетки увімкнені, але нічого не беруть' : `Розетки віддають ~${ac} W`
   return `${now}, а станція сама бере ~${loss} W — здебільшого це інвертор розеток. Що можна, живіть від USB-C чи 12 V, а розетки вимкніть.`
 })
