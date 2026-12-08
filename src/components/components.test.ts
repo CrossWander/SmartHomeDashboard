@@ -295,11 +295,9 @@ describe('DetailPanel', () => {
 })
 
 describe('ScenarioList', () => {
-  test('switches only where the scenarios are set up, not on the overview', async () => {
+  test('a switch on each of the eight rows', async () => {
     vi.stubGlobal('location', { search: '', hash: '' }) // the station looks for ?demo
-    const count = (html: string) => (html.match(/role="switch"/g) ?? []).length
-    expect(count(await render(ScenarioList, { mode: 'simple' }))).toBe(0)
-    expect(count(await render(ScenarioList, { mode: 'simple', editable: true }))).toBe(8)
+    expect((await render(ScenarioList, { mode: 'simple' })).match(/role="switch"/g)).toHaveLength(8)
   })
 })
 

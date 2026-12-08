@@ -1,12 +1,12 @@
 <script setup lang="ts">
-// The eight notifications as rows: what, and the state now. editable ("Сценарії"): a switch and the threshold as
-// a field in the row. Otherwise (the home overview) read-only: nothing is switched off from there by a stray tap.
+// The eight notifications as rows on «Сценарії»: what, and the state now, a switch and the threshold as a field in
+// the row.
 import { computed } from 'vue'
 import { useScenarioCtx } from '../devices/core/overview'
 import { known, ruleState, useScenarios, type Rule } from '../devices/core/scenarios'
 import { useStation } from '../devices/core/stations'
 
-defineProps<{ mode: 'simple' | 'detail'; editable?: boolean }>()
+defineProps<{ mode: 'simple' | 'detail' }>()
 const { rules, firedAt, since } = useScenarios()
 const ctx = useScenarioCtx()
 const id = useStation().id // when the rules last fired and since when they hold: this station's
@@ -34,7 +34,7 @@ const rows = computed(() => rules.value.map((r) => ({ r, row: ROW[r.id], ok: kno
   <div class="list">
     <div v-for="{ r, row, ok, st } in rows" :key="r.id" class="scn">
       <div class="what">
-        <div v-if="editable && row.field" class="t">
+        <div v-if="row.field" class="t">
           <label :for="`scn-${r.id}`">{{ row.before }}</label>
           <span class="val"><input :id="`scn-${r.id}`" v-model.number="cond(r)[row.field]" type="number" min="0" :max="row.max" class="num" :aria-invalid="!ok" />{{ row.after }}</span>
         </div>
@@ -43,7 +43,7 @@ const rows = computed(() => rules.value.map((r) => ({ r, row: ROW[r.id], ok: kno
         <div v-else class="st" :class="st.tone">{{ st.text }}</div>
         <div v-if="mode === 'detail'" class="id">{{ r.id }} · {{ JSON.stringify(r.when[0]) }} · не частіше разу на {{ r.everyMin || 0 }} хв</div>
       </div>
-      <button v-if="editable" type="button" class="switch" role="switch" :aria-checked="r.on" :aria-label="label(r)" @click="r.on = !r.on"></button>
+      <button type="button" class="switch" role="switch" :aria-checked="r.on" :aria-label="label(r)" @click="r.on = !r.on"></button>
     </div>
     <slot />
   </div>

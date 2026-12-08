@@ -1,12 +1,11 @@
 <script setup lang="ts">
-// "Огляд дому" (mockup 1): is there power, what needs attention, the scenarios, the devices.
+// "Огляд дому" (mockup 1): is there power, what needs attention, the schedule, the devices. The scenarios have their
+// own page: they are settings, not something to look over.
 import { computed } from 'vue'
 import { homeOverview, useStationInputs } from '../devices/core/overview'
-import { useScenarios } from '../devices/core/scenarios'
 import { useStation, useStations } from '../devices/core/stations'
 import ConnectionBar from './ConnectionBar.vue'
 import DevicesSection from './DevicesSection.vue'
-import ScenarioList from './ScenarioList.vue'
 import ScheduleCard from './ScheduleCard.vue'
 
 defineProps<{ mode: 'simple' | 'detail' }>()
@@ -18,9 +17,6 @@ const home = computed(() => homeOverview(inputs.value.map((x) => x.input)))
 const banner = computed(() => home.value.banner)
 const attention = computed(() => home.value.attention)
 const stats = computed(() => home.value.stats)
-
-const { rules } = useScenarios()
-const onCount = computed(() => rules.value.filter((r) => r.on).length)
 
 const num = (v: number, digits?: number) => (digits === undefined ? String(v) : v.toFixed(digits)).replace('.', ',')
 </script>
@@ -79,16 +75,6 @@ const num = (v: number, digits?: number) => (digits === undefined ? String(v) : 
 
   <ScheduleCard :stations="inputs.map((x) => x.st)" ask-queue />
 
-  <!-- Folded by default: the overview says how many are on; the rows open with the chevron. -->
-  <details class="fold">
-    <summary>
-      <h2>Сценарії · {{ onCount }} з {{ rules.length }} увімкнено</h2>
-      <svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
-    </summary>
-    <ScenarioList :mode="mode" />
-    <a class="more" href="#scenarios">Налаштувати сценарії</a>
-  </details>
-
   <DevicesSection :mode="mode" />
 </template>
 
@@ -106,14 +92,7 @@ h1 { font-size: 26px; font-weight: 800; line-height: 1.25; letter-spacing: -0.01
 .n { font-size: 12px; color: var(--muted); }
 
 .block { display: flex; flex-direction: column; gap: 12px; }
-.fold summary { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; list-style: none; }
-.fold summary::-webkit-details-marker { display: none; }
-.fold .chev { color: var(--muted); transition: transform 0.15s; }
-.fold[open] .chev { transform: rotate(180deg); }
-.fold[open] summary { margin-bottom: 12px; }
-.fold .more { margin-top: 8px; }
 .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
-.more { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 600; color: var(--link); text-decoration: none; }
 .list { display: flex; flex-direction: column; border-radius: 16px; overflow: hidden; border: 1px solid var(--line); background: var(--surface); }
 .att { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 16px; padding: 16px 18px; border-bottom: 1px solid var(--line); }
 .att:last-child { border-bottom: 0; }

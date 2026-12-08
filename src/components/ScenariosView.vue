@@ -50,7 +50,7 @@ async function test() {
       </template>
     </div>
 
-    <ScenarioList :mode="mode" editable>
+    <ScenarioList :mode="mode">
       <div class="scn">
         <div class="every">
           <div class="t">
