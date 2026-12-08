@@ -12,6 +12,7 @@ export const fossibotF2400: Driver<Status, Settings> = {
   support: bluetoothSupport,
   transport: createWebBluetoothTransport,
   acOutW: acOutEstimateW,
+  acOn: (s) => s.outputs.ac,
   parser() {
     const asm = new FrameAssembler()
     return {

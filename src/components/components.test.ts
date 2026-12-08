@@ -4,6 +4,7 @@ import { renderToString } from 'vue/server-renderer'
 import { decodeSettings } from '../devices/fossibot/protocol'
 import { regsFrom, status } from '../devices/fossibot/fixtures'
 import { rememberReturn } from '../devices/core/runway'
+import { ownSamples } from '../devices/core/ownDraw'
 import { useSchedule } from '../devices/core/schedule'
 import { useStation } from '../devices/core/stations'
 import ChargeCard from './ChargeCard.vue'
@@ -457,6 +458,17 @@ describe('EnergyFlowCard', () => {
     vi.useRealTimers()
     expect(html).toMatch(/value="19:30"/)
     expect(text(html)).toMatch(/з графіка черги 14\.1/)
+  })
+
+  test('once the station’s own draw without sockets is learned, the hint says how long the charge would last without them', async () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 8, 18, 0).getTime() })
+    ownSamples('fossibot-f2400').value = Array(10).fill(8)
+    const s = status({ soc: 80.5, outTotal: 42, minutesLeft: 1016, outputs: { usb: false, dc: false, ac: true, light: false } })
+    const t = text(await render(EnergyFlowCard, { status: s, instant: { fromBatteryW: 97, outW: 42, lossW: 55 } }))
+    ownSamples('fossibot-f2400').value = []
+    vi.useRealTimers()
+    // 80.5 % of 2048 Wh at 42 W + 8 W: about 33 hours.
+    expect(t).toMatch(/Без розеток вистачило б приблизно до післязавтра 02:58 \(станція без них бере ~8 W\)\./)
   })
 
   test('the load advice leaves room for what the station spends itself', async () => {

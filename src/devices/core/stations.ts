@@ -4,6 +4,7 @@ import { computed, effectScope, ref, shallowRef, type EffectScope } from 'vue'
 import { DRIVERS } from '../drivers'
 import { dropStationData } from './history'
 import { lastStation, setStationName } from './name'
+import { watchOwnDraw } from './ownDraw'
 import { watchScenarios } from './scenarios'
 import { createStation, type Station } from './station'
 import { addWear, dropWear, type Wear } from './wear'
@@ -70,6 +71,7 @@ function create() {
         ? createStation(driver, driver.demo!.transport(i), { support: () => 'ok', persist: false, bind })
         : createStation(driver, driver.transport(), { id, adopt, bind })
       watchScenarios(s)
+      if (!demo) watchOwnDraw(s) // a fake station must not teach the real ones
       return s
     })!
     scopes.set(st, scope)

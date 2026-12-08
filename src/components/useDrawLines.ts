@@ -2,7 +2,10 @@
 // «Текст» say both alike, from one place.
 import { computed } from 'vue'
 import type { BatteryDraw } from '../devices/core/energy'
-import { acOutEstimateW } from '../devices/fossibot/energy'
+import { learned, ownSamples } from '../devices/core/ownDraw'
+import { dayClock } from '../devices/core/runway'
+import { fossibotF2400 } from '../devices/fossibot/driver'
+import { CAPACITY_WH, acOutEstimateW } from '../devices/fossibot/energy'
 import type { Status } from '../devices/fossibot/protocol'
 
 // stale: old numbers, nothing is said. draw: over the last 30 minutes; instant: now, from the station's forecast.
@@ -15,6 +18,15 @@ export function useDrawLines(p: { status: Status; stale?: boolean; draw?: Batter
     const tail = !instant ? ' (за 30 хв)' : draw ? `; за 30 хв у середньому ~${draw.lossW} W` : ''
     return `З батареї йде ~${d.fromBatteryW} W: ${d.outW} W приладам, ~${d.lossW} W — на саму станцію${tail}`
   })
+  // Once the site has seen the station run without sockets (ownDraw.ts): how long the charge would last then, with
+  // the same appliances. ponytail: their draw is taken as is; a laptop on USB-C may take a little less than its charger.
+  const own = computed(() => learned(ownSamples(fossibotF2400.id).value))
+  const without = computed(() => {
+    if (own.value === null) return ''
+    const minutes = ((p.status.soc / 100) * CAPACITY_WH * 60) / (p.status.outTotal + own.value)
+    const now = Date.now()
+    return ` Без розеток вистачило б приблизно до ${dayClock(new Date(now + minutes * 60_000), now)} (станція без них бере ~${own.value} W).`
+  })
   // The station spends on itself half of what the sockets give or more: most of that is the sockets' inverter, so say
   // what to do. Not «more than they give»: at 42–65 W out and ~45–58 W own the two cross every few seconds (live
   // 2026-12-08), and the smoothed draw lags the output, so the hint blinked.
@@ -24,7 +36,7 @@ export function useDrawLines(p: { status: Status; stale?: boolean; draw?: Batter
     const loss = p.instant?.lossW
     if (p.stale || ac === null || !loss || loss * 2 < ac) return ''
     const now = ac < 5 ? 'Розетки увімкнені, але нічого не беруть' : `Розетки віддають ~${ac} W`
-    return `${now}, а станція сама бере ~${loss} W — здебільшого це інвертор розеток. Що можна, живіть від USB-C чи 12 V, а розетки вимкніть.`
+    return `${now}, а станція сама бере ~${loss} W — здебільшого це інвертор розеток. Що можна, живіть від USB-C чи 12 V, а розетки вимкніть.${without.value}`
   })
   return { drawLine, idleHint }
 }
