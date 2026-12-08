@@ -306,14 +306,18 @@ describe('EnergyFlowCard', () => {
   const charging = status({ soc: 60, gridHz: 50, acIn: 1100, inTotal: 1100, outTotal: 150, usbA: [7.5, 0], usbC: [7.5, 0, 0, 0], outputs: on })
   afterEach(() => (flowView.value = 'ring'))
 
-  test('«Кільце»: sources, the charge in the ring, each output with its watts, what the battery loses', async () => {
+  test('«Кільце»: sources, the charge in the ring, each output with its watts, what the appliances take', async () => {
     const t = text(await render(EnergyFlowCard, { status: discharging }))
     expect(t).toMatch(/Від батареї/)
     expect(t).toMatch(/Мережа немає/)
     expect(t).toMatch(/41 %/)
     expect(t).toMatch(/Розетки 230 V ≈ 405 W/)
     expect(t).toMatch(/USB 15 W/)
-    expect(t).toMatch(/Батарея віддає 420 W/)
+    expect(t).toMatch(/Прилади беруть 420 W/)
+  })
+
+  test('with the sun covering part of it, the appliances take what goes out, not what the battery loses', async () => {
+    expect(text(await render(EnergyFlowCard, { status: { ...discharging, dcIn: 20, inTotal: 20 } }))).toMatch(/Прилади беруть 420 W/)
   })
 
   test('only live flows run: the grid line runs while charging, not while the grid is off', async () => {
@@ -343,14 +347,14 @@ describe('EnergyFlowCard', () => {
   test('the station page shows the drawing or, with «Текст», the runway card and the text tiles — never both', async () => {
     useStation().status.value = discharging
     const drawn = text(await render(StationView, { mode: 'simple' }))
-    expect(drawn).toMatch(/Батарея віддає 420 W/)
+    expect(drawn).toMatch(/Прилади беруть 420 W/)
     expect(drawn).not.toMatch(/Віддає зараз/)
     expect(drawn).not.toMatch(/Коли дадуть світло\?/) // the runway lives in the drawing's card now
     flowView.value = 'text'
     const plain = text(await render(StationView, { mode: 'simple' }))
     expect(plain).toMatch(/Віддає зараз 420 W/)
     expect(plain).toMatch(/Коли дадуть світло\?/)
-    expect(plain).not.toMatch(/Батарея віддає/)
+    expect(plain).not.toMatch(/Прилади беруть/)
   })
 
   test('what the battery really gives and what the station spends itself, once it is counted', async () => {

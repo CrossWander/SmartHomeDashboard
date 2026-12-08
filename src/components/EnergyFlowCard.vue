@@ -27,7 +27,8 @@ const state = computed(() => {
 })
 const battery = computed(() => {
   const n = flow.value.net
-  return n < -4 ? `Батарея віддає ${-n} W` : n > 4 ? `Батарея отримує ${n} W` : 'Батарея не заряджається й не розряджається'
+  // What the appliances take, not the battery's loss: next to «З батареї йде» the two would read as one number.
+  return n < -4 ? `Прилади беруть ${props.status.outTotal} W` : n > 4 ? `Батарея отримує ${n} W` : 'Батарея не заряджається й не розряджається'
 })
 </script>
 
