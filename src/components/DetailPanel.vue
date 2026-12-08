@@ -1,15 +1,16 @@
 <script setup lang="ts">
 // Props: status — the latest decoded status; settings — the settings block, null until the first one arrives;
-// stale — the link is down, so the schedule time is not compared with old numbers.
+// stale — the link is down, so the schedule time is not compared with old numbers;
+// draw — what the battery really gives over the last 30 minutes, when it is counted.
 import { computed } from 'vue'
-import { storedKWh } from '../devices/core/energy'
+import { storedKWh, type BatteryDraw } from '../devices/core/energy'
 import { CAPACITY_WH, acOutEstimateW } from '../devices/fossibot/energy'
 import { attentionOf } from '../devices/core/health'
 import { returnMoment } from '../devices/core/powerReturn'
 import type { Settings, Status } from '../devices/fossibot/protocol'
 import { formatDuration, headline, runwayOf } from '../devices/core/runway'
 
-const props = defineProps<{ status: Status; settings: Settings | null; stale?: boolean }>()
+const props = defineProps<{ status: Status; settings: Settings | null; stale?: boolean; draw?: BatteryDraw | null }>()
 
 type Tile = { label: string; value: string; sub: string; warn?: boolean }
 
@@ -53,8 +54,13 @@ const tiles = computed<Tile[]>(() => {
     s.outputs.ac
       ? { label: 'AC-вихід', value: `${dec(s.acOutV, 1)} V`, sub: `${dec(s.acOutHz, 1)} Hz` }
       : { label: 'AC-вихід', value: 'вимк.', sub: 'розетки вимкнено' },
-    // In place of the mockup's "Власне споживання": register 21 is the grid voltage, not watts.
-    s.gridHz > 0 ? { label: 'Мережа', value: `${dec(s.gridV, 1)} V`, sub: `${dec(s.gridHz, 1)} Hz` } : { label: 'Мережа', value: 'немає', sub: 'світла немає' },
+    // The mockup's "Власне споживання" has no register: it is counted from the charge, and only without the grid,
+    // so during an outage it takes the grid tile, which would only say «немає».
+    s.gridHz > 0
+      ? { label: 'Мережа', value: `${dec(s.gridV, 1)} V`, sub: `${dec(s.gridHz, 1)} Hz` }
+      : props.draw && !props.stale
+        ? { label: 'Власне споживання', value: `~${props.draw.lossW} W`, sub: `з батареї ~${props.draw.fromBatteryW} W` }
+        : { label: 'Мережа', value: 'немає', sub: 'світла немає' },
   ]
 })
 </script>

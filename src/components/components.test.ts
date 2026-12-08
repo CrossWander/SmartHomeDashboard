@@ -261,9 +261,13 @@ describe('DetailPanel', () => {
     expect(html).not.toMatch(/class="warn t-value"/)
   })
 
-  test('no "Власне споживання" tile (register 21 is the grid voltage, not watts)', async () => {
-    const on = text(await render(DetailPanel, { status: status({ soc: 60, gridHz: 50, acIn: 352, inTotal: 352 }), settings }))
+  test('"Власне споживання" takes the grid tile during an outage, once the battery draw is counted', async () => {
+    const draw = { fromBatteryW: 82, outW: 59, lossW: 23 }
+    expect(text(await render(DetailPanel, { status: status({ soc: 60, outTotal: 59 }), settings, draw }))).toMatch(/Власне споживання ~23 W з батареї ~82 W/)
+    const on = text(await render(DetailPanel, { status: status({ soc: 60, gridHz: 50, acIn: 352, inTotal: 352 }), settings, draw }))
     expect(on).not.toMatch(/Власне споживання/)
+    expect(on).toMatch(/Мережа/)
+    expect(text(await render(DetailPanel, { status: status({ soc: 60, outTotal: 59 }), settings, draw, stale: true }))).not.toMatch(/Власне споживання/)
   })
 
   test('charging to a limit below 100 %: the tile says "до межі", not "до повного заряду"', async () => {
@@ -347,6 +351,26 @@ describe('EnergyFlowCard', () => {
     expect(plain).toMatch(/Віддає зараз 420 W/)
     expect(plain).toMatch(/Коли дадуть світло\?/)
     expect(plain).not.toMatch(/Батарея віддає/)
+  })
+
+  test('what the battery really gives and what the station spends itself, once it is counted', async () => {
+    const draw = { fromBatteryW: 82, outW: 59, lossW: 23 }
+    expect(text(await render(EnergyFlowCard, { status: discharging, draw }))).toMatch(/З батареї йде ~82 W: 59 W приладам, ~23 W — на саму станцію \(за 30 хв\)/)
+    expect(text(await render(EnergyFlowCard, { status: discharging }))).not.toMatch(/З батареї йде/)
+    expect(text(await render(EnergyFlowCard, { status: discharging, draw, stale: true }))).not.toMatch(/З батареї йде/)
+  })
+
+  test('the station page counts the draw from the recorded minutes', async () => {
+    const t0 = new Date(2026, 11, 8, 12, 0).getTime()
+    const st = useStation()
+    st.status.value = discharging
+    st.history.value = Array.from({ length: 31 }, (_, i) => ({ t: t0 + i * 60_000, soc: Math.round((80 - (i * 2) / 30) * 10) / 10, inW: 0, outW: 59, grid: false }))
+    st.lastUpdate.value = t0 + 31 * 60_000
+    st.state.value = 'connected'
+    const t = text(await render(StationView, { mode: 'simple' }))
+    st.history.value = []
+    st.state.value = 'idle'
+    expect(t).toMatch(/З батареї йде ~82 W: 59 W приладам, ~23 W — на саму станцію/)
   })
 
   test('the card says how long the charge lasts, at the top', async () => {

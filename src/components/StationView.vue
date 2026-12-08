@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { batteryDraw } from '../devices/core/energy'
 import { useStation } from '../devices/core/stations'
 import ChargeCard from './ChargeCard.vue'
 import ConnectionInfo from './ConnectionInfo.vue'
@@ -17,18 +18,20 @@ import StationChart from './StationChart.vue'
 import StationSettingsList from './StationSettingsList.vue'
 
 defineProps<{ mode: 'simple' | 'detail' }>()
-const { state, status, settings, rejected, bytesIn, lastUpdate } = useStation()
+const { state, status, settings, rejected, bytesIn, lastUpdate, history, driver } = useStation()
 
 // Readings stay on screen after the link drops, but must not look current.
 const stale = computed(() => state.value !== 'connected')
 const waiting = computed(() => state.value === 'connected' || state.value === 'reconnecting')
+// What the battery really gives: the station reports only its outputs.
+const draw = computed(() => batteryDraw(history.value, driver.capacityWh, lastUpdate.value ?? 0))
 </script>
 
 <template>
   <!-- Layout of the mockups "2 · Пристрій — простий режим" and "3 · Пристрій — детальний режим". -->
   <div v-if="status && mode === 'simple'" class="stack">
     <!-- A drawing carries the runway in its own card; «Текст» keeps the runway card and the tiles. -->
-    <EnergyFlowCard v-if="flowView !== 'text'" :status="status" :stale="stale" :as-of="lastUpdate" :limit="settings?.chargeLimit" />
+    <EnergyFlowCard v-if="flowView !== 'text'" :status="status" :stale="stale" :as-of="lastUpdate" :limit="settings?.chargeLimit" :draw="draw" />
     <template v-else>
       <RunwayCard :status="status" :stale="stale" :as-of="lastUpdate" :limit="settings?.chargeLimit" />
       <div class="grid" :class="{ dim: stale }">
@@ -41,7 +44,7 @@ const waiting = computed(() => state.value === 'connected' || state.value === 'r
   </div>
 
   <div v-else-if="status" class="stack detail">
-    <DetailPanel :class="{ dim: stale }" :status="status" :settings="settings" :stale="stale" />
+    <DetailPanel :class="{ dim: stale }" :status="status" :settings="settings" :stale="stale" :draw="draw" />
     <StationChart />
     <div class="columns">
       <MetricsTable class="main" compact />

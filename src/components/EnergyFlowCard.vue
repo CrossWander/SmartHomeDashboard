@@ -2,6 +2,7 @@
 // "Потоки енергії": how long the charge lasts on top, where power comes from and where it goes in the drawing
 // chosen in the settings, and the scheduled power return at the bottom — the whole answer in one card.
 import { computed } from 'vue'
+import type { BatteryDraw } from '../devices/core/energy'
 import { formatDuration } from '../devices/core/runway'
 import { flowOf } from '../devices/fossibot/flow'
 import type { Status } from '../devices/fossibot/protocol'
@@ -12,7 +13,8 @@ import { flowView } from './flowView'
 import { useRunway } from './useRunway'
 
 // stale: the numbers are old (no link) — the card dims and nothing runs. asOf: when they were read. limit: the charge limit, %.
-const props = defineProps<{ status: Status; stale?: boolean; asOf?: number | null; limit?: number }>()
+// draw: what the battery really gives over the last 30 minutes, when it is counted.
+const props = defineProps<{ status: Status; stale?: boolean; asOf?: number | null; limit?: number; draw?: BatteryDraw | null }>()
 const flow = computed(() => flowOf(props.status))
 const { returnAt, runway, head, grid, vs, sub } = useRunway(props)
 
@@ -45,7 +47,10 @@ const battery = computed(() => {
     <FlowArcs v-else-if="flowView === 'arcs'" :flow="flow" />
     <FlowRing v-else :flow="flow" :still="stale" />
     <div class="foot">
-      <p>{{ battery }}</p>
+      <div>
+        <p>{{ battery }}</p>
+        <p v-if="draw && !stale" class="draw">З батареї йде ~{{ draw.fromBatteryW }} W: {{ draw.outW }} W приладам, ~{{ draw.lossW }} W — на саму станцію (за 30 хв)</p>
+      </div>
       <!-- With the grid on the light is already here: nothing to ask. -->
       <label v-if="!grid" class="field">
         <span>Світло за графіком о</span>
@@ -80,6 +85,7 @@ const battery = computed(() => {
 .state.muted { color: var(--muted); }
 .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
 .foot p { margin: 0; font-size: 15px; color: var(--text-2); }
+.foot .draw { margin-top: 2px; font-size: 13px; color: var(--muted); }
 .field { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--muted); }
 .field input { min-height: 40px; padding: 0 12px; font: inherit; font-size: 15px; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 9px; }
 .verdict { margin: 0; padding: 12px 14px; border-radius: 12px; font-size: 14px; line-height: 1.45; }
