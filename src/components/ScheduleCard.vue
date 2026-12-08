@@ -1,13 +1,15 @@
 <script setup lang="ts">
 // «Світло і заряд по годинах» (G2 of the design canvas): the DTEK schedule of the queue set in «Налаштування», a whole day
-// hour by hour with the past shaded and a tab at now, and the charge: recorded until now, a forecast after. On «Огляд» it counts every
-// station of the house, on a station's page that one. Without a queue nothing, or with askQueue (on «Огляд») a field for
-// it: the user did not find it in «Налаштування». «Змінити чергу» opens the same field with the queue in it.
+// hour by hour with the past shaded and a tab at now, and the charge: recorded until now, a forecast after. Only on «Огляд», for every
+// station of the house (on a station's page it was too much, the user said). Without a queue nothing, or with askQueue a
+// field for it: the user did not find it in «Налаштування». «Змінити чергу» opens the same field with the queue in it. The chevron
+// folds it to now and the next two things that happen, one setting for every page.
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { batteryOf, houseForecast, type Battery } from '../devices/core/hourly'
 import { clock } from '../devices/core/runway'
 import { lightAt, useSchedule, validQueue } from '../devices/core/schedule'
 import type { Station } from '../devices/core/station'
+import { scheduleFolded } from './scheduleFolded'
 
 const props = defineProps<{ stations: Station[]; askQueue?: boolean }>()
 const { queue, days, fetched, state } = useSchedule()
@@ -58,11 +60,6 @@ const view = computed(() => f.value.days[dayIdx.value] ?? f.value.days[0])
 const DAY = 86_400_000
 const at = (t: number) => `${((t - view.value.start) / DAY) * 100}%`
 const nowAt = computed(() => (view.value && now.value >= view.value.start && now.value < view.value.start + DAY ? at(now.value) : null))
-const socNow = computed(() => {
-  const b = batteries.value
-  const cap = b.reduce((a, x) => a + x.capacityWh, 0)
-  return cap ? Math.round(b.reduce((a, x) => a + x.soc * x.capacityWh, 0) / cap) : null
-})
 
 // On a phone the day scrolls sideways: it opens at now.
 const scroller = ref<HTMLElement | null>(null)
@@ -73,7 +70,7 @@ async function toNow() {
   el.scrollLeft = 90 + (parseFloat(nowAt.value) / 100) * (el.scrollWidth - 90) - el.clientWidth / 3
 }
 onMounted(toNow)
-watch(() => [dayIdx.value, f.value.days.length], toNow)
+watch(() => [dayIdx.value, f.value.days.length, scheduleFolded.value], toNow)
 
 // With no hours to show: loading, failed, or no such queue.
 const problem = computed(() => {
@@ -99,19 +96,26 @@ const footnote = computed(() => {
 // The aggregator gets tomorrow only once DTEK publishes it, and the card says why there is no «Завтра».
 const noTomorrow = computed(() => lightAt(days.value, new Date(now.value).setHours(24, 0, 0, 0)) === null)
 const pad = (h: number) => String(h).padStart(2, '0')
+const BULB = 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3z'
+const TONE = { on: 'var(--ok)', off: 'var(--warn)', empty: 'var(--warn)', later: 'var(--muted)' }
 </script>
 
 <template>
   <section v-if="queue || askQueue" class="card stack" aria-labelledby="sch-h">
     <div class="head">
       <h2 id="sch-h">{{ queue ? `Світло і заряд по годинах · черга ${queue}` : 'Графік відключень ДТЕК' }}</h2>
-      <div v-if="queue" class="tools">
+      <div v-if="queue && !scheduleFolded" class="tools">
         <span v-if="fetched" class="when">графік оновлено {{ clock(new Date(fetched)) }}</span>
         <button v-if="!editing" type="button" class="ghost" @click="edit">Змінити чергу</button>
       </div>
+      <button v-if="queue" type="button" class="ghost fold" :aria-expanded="!scheduleFolded" :aria-label="scheduleFolded ? 'Розгорнути' : 'Згорнути'" @click="scheduleFolded = !scheduleFolded">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path :d="scheduleFolded ? 'M6 9l6 6 6-6' : 'M6 15l6-6 6 6'" />
+        </svg>
+      </button>
     </div>
     <p v-if="!queue" class="ask">Вкажіть свою чергу — тут з’явиться світло по годинах на сьогодні й завтра, а сайт сам підставлятиме, коли повернеться світло і чи вистачить заряду станції.</p>
-    <form v-if="!queue || editing" class="row" @submit.prevent="setQueue">
+    <form v-if="!queue || (editing && !scheduleFolded)" class="row" @submit.prevent="setQueue">
       <label for="queue-here" class="muted">Черга</label>
       <input id="queue-here" v-model="typed" type="text" inputmode="decimal" maxlength="5" placeholder="напр. 14.1" :aria-invalid="typedWrong" />
       <button type="submit">{{ queue ? 'Зберегти' : 'Показати графік' }}</button>
@@ -121,6 +125,16 @@ const pad = (h: number) => String(h).padStart(2, '0')
     <p v-if="typedWrong" class="foot warn">Черга записується так: 14.1 — номер, крапка, підчерга.</p>
     <p v-if="!queue" class="foot">Дніпро, ДнЕМ. Графік береться з відкритого джерела, ваша черга лишається в цьому браузері.</p>
     <p v-else-if="problem" class="problem">{{ problem }}</p>
+    <ol v-else-if="scheduleFolded" class="chain">
+      <li v-for="(s, i) in f.chain" :key="i" :class="{ alert: s.warn }">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" :stroke="TONE[s.icon]" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <template v-if="s.icon === 'on' || s.icon === 'off'"><path :d="BULB" /><path v-if="s.icon === 'off'" d="M4 4l16 16" /></template>
+          <template v-else-if="s.icon === 'empty'"><rect x="2" y="7" width="17" height="10" rx="2" /><path d="M22 11v2M5 10v4" /></template>
+          <template v-else><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></template>
+        </svg>
+        <div><small>{{ s.when }}</small><b>{{ s.text }}</b></div>
+      </li>
+    </ol>
     <template v-else>
       <p class="lead">
         {{ f.lead }}
@@ -138,7 +152,7 @@ const pad = (h: number) => String(h).padStart(2, '0')
             </template>
             <div v-if="nowAt" class="shade" :style="{ width: nowAt }" />
             <div v-if="nowAt" class="now" :class="{ start: parseFloat(nowAt) < 7, end: parseFloat(nowAt) > 93 }" :style="{ left: nowAt }">
-              <span>зараз {{ clock(new Date(now)) }}<template v-if="socNow !== null"> · {{ socNow }} %</template></span>
+              <span>зараз {{ clock(new Date(now)) }}<template v-if="f.socNow !== null"> · {{ f.socNow }} %</template></span>
             </div>
           </div>
           <div class="cells">
@@ -148,7 +162,7 @@ const pad = (h: number) => String(h).padStart(2, '0')
             <div class="rl">Світло</div>
             <div v-for="(h, i) in view.hours" :key="`l${h.t}`" class="icon">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" :stroke="h.light ? 'var(--ok)' : 'var(--warn)'" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" role="img" :aria-label="`${pad(i)}:00 — ${h.light ? 'світло є' : 'без світла'}`">
-                <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3z" />
+                <path :d="BULB" />
                 <path v-if="!h.light" d="M4 4l16 16" />
               </svg>
             </div>
@@ -168,7 +182,9 @@ const pad = (h: number) => String(h).padStart(2, '0')
 </template>
 
 <style scoped>
-.head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; }
+.head { position: relative; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; }
+.head:has(.fold) { padding-right: 56px; }
+.fold { position: absolute; top: -10px; right: 0; display: inline-flex; align-items: center; justify-content: center; width: 44px; min-height: 44px; padding: 0; }
 .head h2 { font-size: 18px; font-weight: 700; }
 .when { font-size: 13px; color: var(--muted); }
 .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
@@ -201,6 +217,18 @@ const pad = (h: number) => String(h).padStart(2, '0')
 .hour { padding: 6px 0 12px; text-align: center; font-size: 13px; color: var(--muted); }
 .icon { display: flex; justify-content: center; padding: 12px 0; }
 .soc { padding: 12px 0; text-align: center; font-size: 13px; font-weight: 600; }
+/* Folded: now and what comes next, one after another; on a phone one under another. */
+.chain { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 34px; margin: 0; padding: 0; list-style: none; }
+.chain li { position: relative; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 14px; background: var(--raised); }
+.chain li + li::before { content: '→'; position: absolute; left: -24px; font-size: 18px; color: var(--muted); }
+.chain li.alert { box-shadow: inset 0 0 0 1px #6B5223; }
+.chain li.alert b { color: var(--warn); }
+.chain small { display: block; font-size: 12px; color: var(--muted); }
+.chain b { font-size: 15px; font-weight: 700; }
+@media (max-width: 600px) {
+  .chain { flex-direction: column; align-items: stretch; gap: 8px; }
+  .chain li + li::before { display: none; }
+}
 .why { margin: 0; padding: 12px 16px; border-radius: 12px; background: var(--raised); font-size: 14px; color: var(--text-2); }
 .foot { margin: 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
 .foot.warn { color: var(--warn); }

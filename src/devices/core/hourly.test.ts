@@ -94,6 +94,34 @@ describe('houseForecast', () => {
     const f = houseForecast({ '2026-12-08': cells(), '2026-12-09': cells() }, at(11, 50), true, [one])
     expect(f.lead).toBe('Відключень за графіком найближчим часом немає.')
     expect(f.verdict).toBeNull()
+    expect(f.chain.slice(1)).toEqual([{ icon: 'later', when: 'до кінця завтра', text: 'без відключень', warn: false }])
+  })
+
+  test('folded: now, then the next two things that happen, the charge at each', () => {
+    expect(houseForecast(days, at(11, 50), true, [one]).chain).toEqual([
+      { icon: 'on', when: 'зараз', text: 'світло є · 62 %', warn: false },
+      { icon: 'off', when: 'о 14:00', text: 'світло зникне на 4 год · ≈88 %', warn: false },
+      { icon: 'on', when: 'о 18:00', text: 'світло повернеться · ≈69 %', warn: false },
+    ])
+    // The station runs out before the power is back: that comes next.
+    expect(houseForecast(days, at(11, 50), true, [low]).chain.slice(1)).toEqual([
+      { icon: 'off', when: 'о 14:00', text: 'світло зникне на 4 год · ≈40 %', warn: false },
+      { icon: 'empty', when: 'близько 16:05', text: 'станція сяде до 10 %', warn: true },
+    ])
+    // An outage now says since when, by the schedule; another day is said before the «о».
+    expect(houseForecast(days, at(23, 0), false, [one]).chain).toEqual([
+      { icon: 'off', when: 'зараз · з 21:30', text: 'без світла · 62 %', warn: false },
+      { icon: 'on', when: 'завтра о 01:00', text: 'світло повернеться · ≈53 %', warn: false },
+      { icon: 'off', when: 'завтра о 08:00', text: 'світло зникне на 3 год 30 хв · ≈100 %', warn: false },
+    ])
+  })
+
+  test('folded, with less known: off the schedule, no station, tomorrow not published', () => {
+    expect(houseForecast(days, at(11, 50), false, [one]).chain[0].when).toBe('зараз') // when it went is not known
+    const none = houseForecast(days, at(11, 50), null, []).chain
+    expect(none.map((s) => s.text)).toEqual(['за графіком світло є', 'світло зникне на 4 год', 'світло повернеться'])
+    const alone = houseForecast({ '2026-12-08': days['2026-12-08'] }, at(19, 0), true, [one]).chain
+    expect(alone.slice(1).map((s) => [s.when, s.text.replace(/ · .*/, '')])).toEqual([['о 21:30', 'світло зникне'], ['завтра', 'графік ще не вийшов']])
   })
 })
 

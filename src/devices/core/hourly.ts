@@ -31,12 +31,18 @@ export type Battery = {
 export type Hour = { t: number; light: boolean; soc: number | null; empty: boolean }
 /** One day: its 24 hours and its outages, [from, to) cut at midnight; the titles say the real times. */
 export type DayView = { label: string; start: number; hours: Hour[]; outages: { from: number; to: number; title: string }[] }
+/** A step of the folded card: the light on or off, a station running out, or what the schedule does not say yet. */
+export type Step = { icon: 'on' | 'off' | 'empty' | 'later'; when: string; text: string; warn: boolean }
 export type Forecast = {
   days: DayView[]
   lead: string
   verdict: { ok: boolean; head: string; text: string } | null
   /** offline: no station on line; unknown: what one spends itself is not known yet. */
   charge: 'ok' | 'offline' | 'unknown'
+  /** The house's charge now; null with no station on line. */
+  socNow: number | null
+  /** Folded: now, then the next two things that happen. */
+  chain: Step[]
 }
 
 /** A station on line as a Battery; null when there is no current reading. */
@@ -90,6 +96,7 @@ export function houseForecast(
 
   const now = new Date(nowMs)
   const views: DayView[] = []
+  let viewsEnd = nowMs
   for (let d = 0; d < 2; d++) {
     const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d).getTime()
     const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d + 1).getTime()
@@ -112,6 +119,7 @@ export function houseForecast(
       return { t, light: light(t) !== false, soc: t <= nowMs ? recorded(t) : null, empty: false }
     })
     views.push({ label: d ? 'Завтра' : 'Сьогодні', start, hours, outages })
+    viewsEnd = end
   }
 
   // The outage the lead and the verdict are about: the one now, else the next.
@@ -131,11 +139,52 @@ export function houseForecast(
       ? target.end ? `Зараз світла немає — за графіком повернеться ${said('о', target.end, nowMs)}.` : 'Зараз світла немає.'
       : `${from[0].toUpperCase()}${from.slice(1)} світло зникне${target.end ? ` на ${formatDuration((target.end - target.start) / MIN)}` : ''}.`
 
+  const many = batteries.length > 1
+  const cap = batteries.reduce((a, b) => a + b.capacityWh, 0)
+  const socNow = cap ? Math.round(batteries.reduce((a, b) => a + b.soc * b.capacityWh, 0) / cap) : null
+  // Folded: now (since when, by the schedule), then the next changes of the light and stations running out, by time.
+  const chainOf = (houseAt: ((t: number) => number) | null, runOut: { b: Battery; empty: number[] }[]): Step[] => {
+    const pc = (s: number | null, approx = true) => (s === null ? '' : ` · ${approx ? '≈' : ''}${s} %`)
+    const sched = lightNow === null ? 'за графіком ' : ''
+    let since: number | null = null
+    if (l0 === false && !offSchedule) {
+      let b = half
+      while (light(b - HALF) === false) b -= HALF
+      if (light(b - HALF) !== null) since = b
+    }
+    const chain: Step[] = [
+      l0 === false
+        ? { icon: 'off', when: since === null ? 'зараз' : `зараз · з ${clock(new Date(since))}`, text: `${sched}без світла${pc(socNow, false)}`, warn: false }
+        : { icon: 'on', when: 'зараз', text: `${sched}світло є${pc(socNow, false)}`, warn: false },
+    ]
+    const events: { t: number; step: Step }[] = []
+    let last = l0
+    for (let t = next(nowMs), l = light(t); l !== null; t += HALF, l = light(t)) {
+      if (l === last) continue
+      last = l
+      const back = l ? null : backAt(t)
+      const text = l ? 'світло повернеться' : `світло зникне${back ? ` на ${formatDuration((back - t) / MIN)}` : ''}`
+      events.push({ t, step: { icon: l ? 'on' : 'off', when: said('о', t, nowMs), text: text + pc(houseAt ? houseAt(t) : null), warn: false } })
+    }
+    for (const x of runOut)
+      for (const e of x.empty)
+        events.push({ t: e, step: { icon: 'empty', when: said('близько', e, nowMs), text: `${many ? x.b.name : 'станція'} сяде до ${x.b.dischargeLimit} %`, warn: true } })
+    chain.push(...events.sort((a, b) => a.t - b.t).slice(0, 2).map((e) => e.step))
+    // Nothing more known: the schedule is not out yet, or it holds no more outages.
+    if (chain.length < 3)
+      chain.push(
+        views.length < 2 || !last
+          ? { icon: 'later', when: views.length < 2 ? 'завтра' : 'післязавтра', text: 'графік ще не вийшов', warn: false }
+          : { icon: 'later', when: 'до кінця завтра', text: events.length ? 'більше без відключень' : 'без відключень', warn: false },
+      )
+    return chain
+  }
+
   const charge: Forecast['charge'] = !batteries.length ? 'offline' : batteries.some((b) => b.ownW === null) ? 'unknown' : 'ok'
-  if (charge !== 'ok') return { days: views, lead, verdict: null, charge }
+  if (charge !== 'ok') return { days: views, lead, verdict: null, charge, socNow, chain: chainOf(null, []) }
 
   // Minute by minute, each station on its own (one may run out while another lasts).
-  const until = Math.max(views.at(-1)?.hours.at(-1)?.t ?? nowMs, target?.end ?? 0)
+  const until = Math.max(viewsEnd, target?.end ?? 0)
   const steps = Math.ceil((until - nowMs) / MIN)
   const sims = batteries.map((b) => {
     const drop = (((b.loadW + b.ownW!) / b.capacityWh) * 100) / 60
@@ -158,7 +207,6 @@ export function houseForecast(
     return { b, soc, empty }
   })
   const idx = (t: number) => Math.min(steps, Math.round((t - nowMs) / MIN))
-  const cap = batteries.reduce((a, b) => a + b.capacityWh, 0)
   const house = (t: number) => Math.round(sims.reduce((a, x) => a + x.soc[idx(t)] * x.b.capacityWh, 0) / cap)
   for (const h of views.flatMap((v) => v.hours))
     if (h.t > nowMs) {
@@ -169,7 +217,6 @@ export function houseForecast(
   let verdict: Forecast['verdict'] = null
   if (target?.end) {
     const { start, end } = target
-    const many = batteries.length > 1
     const bad = sims.map((x) => ({ ...x, e: x.empty.find((e) => e > start && e < end) })).find((x) => x.e !== undefined)
     if (!bad) {
       const where = many ? 'у станціях' : 'у станції'
@@ -193,5 +240,5 @@ export function houseForecast(
       }
     }
   }
-  return { days: views, lead, verdict, charge }
+  return { days: views, lead, verdict, charge, socNow, chain: chainOf(house, sims) }
 }

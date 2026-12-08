@@ -13,6 +13,7 @@ import DetailPanel from './DetailPanel.vue'
 import DevicesSection from './DevicesSection.vue'
 import EnergyFlowCard from './EnergyFlowCard.vue'
 import { flowView } from './flowView'
+import { scheduleFolded } from './scheduleFolded'
 import FlowCard from './FlowCard.vue'
 import HistoryView, { historyRange } from './HistoryView.vue'
 import LineChart from './LineChart.vue'
@@ -520,6 +521,7 @@ describe('ScheduleCard', () => {
       settings: ref(settings), state: ref(state), history: ref([]), deviceName: ref('POWER-0084'),
       driver: { id: 'card-test', model: 'FOSSiBOT F2400', capacityWh: 2048, acOn: () => true },
     }) as unknown as Station
+  beforeEach(() => (scheduleFolded.value = false)) // the hours: a test that wants it folded says so
   async function card(stations: Station[]) {
     vi.useFakeTimers({ now: new Date(2026, 11, 8, 11, 50).getTime() })
     const sch = useSchedule()
@@ -530,14 +532,14 @@ describe('ScheduleCard', () => {
     sch.queue.value = ''
     await nextTick()
     vi.useRealTimers()
-    return text(html)
+    return html
   }
 
   test('the whole day hour by hour with a line at now; the charge recorded before it, a forecast after', async () => {
     ownSamples('card-test', true).value = Array(10).fill(45)
     const st = station()
     st.history.value = [{ t: new Date(2026, 11, 8, 9, 0).getTime(), soc: 55, inW: 0, outW: 50, grid: true }]
-    const t = await card([st])
+    const t = text(await card([st]))
     ownSamples('card-test', true).value = []
     expect(t).toMatch(/Світло і заряд по годинах · черга 14\.1/)
     expect(t).toMatch(/О 13:00 світло зникне на 6 год 30 хв\. Заряду вистачить: о 13:00 у станції буде близько 76 %, а коли світло повернеться о 19:30 — близько 46 %\./)
@@ -549,8 +551,30 @@ describe('ScheduleCard', () => {
     // Only today is published: why there is no «Завтра».
     expect(t).toMatch(/Графік на завтра ДТЕК ще не опублікував — він з’явиться тут, щойно вийде\./)
   })
+  test('folded until the user unfolds it, and then kept unfolded', async () => {
+    const fresh = async (stored: string | null) => {
+      vi.resetModules()
+      vi.stubGlobal('localStorage', { getItem: () => stored, setItem: () => {} })
+      return (await import('./scheduleFolded')).scheduleFolded.value
+    }
+    expect(await fresh(null)).toBe(true)
+    expect(await fresh('0')).toBe(false)
+  })
+  test('folded by the chevron: now and the next two things that happen, instead of the hours', async () => {
+    ownSamples('card-test', true).value = Array(10).fill(45)
+    scheduleFolded.value = true
+    const folded = await card([station()])
+    scheduleFolded.value = false
+    const open = await card([station()])
+    ownSamples('card-test', true).value = []
+    expect(folded).toMatch(/aria-expanded="false" aria-label="Розгорнути"/)
+    expect(text(folded)).toMatch(/зараз світло є · 62 % о 13:00 світло зникне на 6 год 30 хв · ≈76 % о 19:30 світло повернеться · ≈46 %/)
+    expect(text(folded)).not.toMatch(/Заряд, %|Змінити чергу|О 13:00 світло зникне/)
+    expect(open).toMatch(/aria-expanded="true" aria-label="Згорнути"/)
+    expect(text(open)).not.toMatch(/світло зникне на 6 год 30 хв ·/)
+  })
   test('the station not on line: the schedule alone, and why there is no charge', async () => {
-    const t = await card([station('idle')])
+    const t = text(await card([station('idle')]))
     expect(t).toMatch(/О 13:00 світло зникне на 6 год 30 хв\./)
     expect(t).not.toMatch(/Заряду вистачить|≈/)
     expect(t).toMatch(/Станція не на зв’язку з сайтом — тому заряд далі не рахую/)
