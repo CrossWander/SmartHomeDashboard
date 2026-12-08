@@ -29,13 +29,13 @@ describe('stationEvents', () => {
     // Outage seen 22:00–22:59, then the site was closed; at 08:00 the grid is back.
     const a = [...flat(60, at(21, 0), true), ...flat(60, at(22, 0), false), ...flat(5, at(8, 0) + 24 * 3600_000, true)]
     expect(list(a, at(9, 0) + 24 * 3600_000).map(([, text]) => text)).toEqual([
-      'Немає даних 9 год — сайт був закритий або станція поза зв’язком',
+      'Немає даних 9 год: станція була вимкнена або без навантаження',
       'Зникла мережа, живлення від батареї',
     ])
     // Grid on until 21:30, site closed, reopened at 07:00 in an outage.
     const c = [...flat(30, at(21, 0), true), ...flat(30, at(7, 0) + 24 * 3600_000, false)]
     expect(list(c, at(7, 40) + 24 * 3600_000).map(([, text]) => text)).toEqual([
-      'Немає даних 9 год 30 хв — сайт був закритий або станція поза зв’язком',
+      'Немає даних 9 год 30 хв: станція була вимкнена або без навантаження',
     ])
   })
 
@@ -81,8 +81,13 @@ describe('stationEvents', () => {
     expect(list(pts([78, 79.5, 80]), at(13, 0), { chargeLimit: 80 })).toEqual([[at(12, 2), 'Заряджено до 80 %']])
   })
 
+  test('a gap says what the station did meanwhile, told by its charge, as the charts do', () => {
+    expect(list([...pts([80], at(9, 0)), ...pts([70], at(11, 0))], at(12, 0))).toEqual([[at(9, 1), 'Немає даних 1 год 59 хв: сайт не записував — станція живила дім']])
+    expect(list([...pts([40], at(9, 0)), ...pts([45], at(11, 0))], at(12, 0))).toEqual([[at(9, 1), 'Немає даних 1 год 59 хв: сайт не записував — станція заряджалась']])
+  })
+
   test('a long gap in the data is an event; a short one is not', () => {
     const p = [...pts([60, 60, 60], at(9, 0)), ...pts([60, 60], at(9, 5)), ...pts([60], at(10, 0))]
-    expect(list(p, at(11, 0))).toEqual([[at(9, 7), 'Немає даних 53 хв — сайт був закритий або станція поза зв’язком']])
+    expect(list(p, at(11, 0))).toEqual([[at(9, 7), 'Немає даних 53 хв: станція була вимкнена або без навантаження']])
   })
 })

@@ -1,4 +1,4 @@
-import { outages, type Point } from './history'
+import { gapKind, gapNote, outages, type Point } from './history'
 import { formatDuration } from './runway'
 
 export type StationEvent = { t: number; text: string }
@@ -45,7 +45,8 @@ export function stationEvents(
     const prev = points[i - 1]
     if (prev && p.t - prev.t > GAP) {
       const min = Math.round((p.t - prev.t - MINUTE) / MINUTE)
-      out.push({ t: prev.t + MINUTE, text: `Немає даних ${formatDuration(min)} — сайт був закритий або станція поза зв’язком` })
+      // What the station did meanwhile, told by its charge, in the words the charts use.
+      out.push({ t: prev.t + MINUTE, text: `Немає даних ${formatDuration(min)}: ${gapNote(gapKind(prev, p))}` })
     }
     for (const l of low) {
       if (l.armed && p.soc <= l.th) {
