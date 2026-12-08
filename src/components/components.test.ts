@@ -533,24 +533,27 @@ describe('ScheduleCard', () => {
     return text(html)
   }
 
-  test('hour by hour: the light by the schedule and the charge then, said in a sentence first', async () => {
+  test('the whole day hour by hour with a line at now; the charge recorded before it, a forecast after', async () => {
     ownSamples('card-test', true).value = Array(10).fill(45)
-    const t = await card([station()])
+    const st = station()
+    st.history.value = [{ t: new Date(2026, 11, 8, 9, 0).getTime(), soc: 55, inW: 0, outW: 50, grid: true }]
+    const t = await card([st])
     ownSamples('card-test', true).value = []
     expect(t).toMatch(/Світло і заряд по годинах · черга 14\.1/)
     expect(t).toMatch(/О 13:00 світло зникне на 6 год 30 хв\. Заряду вистачить: о 13:00 у станції буде близько 76 %, а коли світло повернеться о 19:30 — близько 46 %\./)
-    expect(t).toMatch(/Без світла 13:00–19:30 .*Без світла з 22:00/)
-    expect(t).toMatch(/Зараз 62 % 12:00 ≈64 % 13:00 ≈76 % 14:00 ≈71 %/)
-    expect(t).toMatch(/якщо прилади братимуть стільки ж, як зараз \(~50 W\), а станція сама ~45 W/)
+    expect(t).toMatch(/Без світла 04:00–10:30 Без світла 13:00–19:30 Без світла з 22:00 зараз 11:50 · 62 %/)
+    expect(t).toMatch(/00 01 02 .* 22 23 Світло Заряд, %/)
+    expect(t).toMatch(/— 55 — — ≈64 ≈76 ≈71/) // 8:00 not recorded, 9:00 recorded, 10:00 and 11:00 not
+    expect(t).toMatch(/Заряд до зараз — як його записав сайт .*якщо прилади братимуть стільки ж, як зараз \(~50 W\), а станція сама ~45 W/)
     expect(t).toMatch(/Змінити чергу/)
-    // Only today is published: why the hours stop at midnight.
-    expect(t).toMatch(/Графік на завтра ДТЕК ще не опублікував — години додадуться, щойно він з’явиться\./)
+    // Only today is published: why there is no «Завтра».
+    expect(t).toMatch(/Графік на завтра ДТЕК ще не опублікував — він з’явиться тут, щойно вийде\./)
   })
   test('the station not on line: the schedule alone, and why there is no charge', async () => {
     const t = await card([station('idle')])
     expect(t).toMatch(/О 13:00 світло зникне на 6 год 30 хв\./)
-    expect(t).not.toMatch(/Заряду вистачить/)
-    expect(t).toMatch(/Станція не на зв’язку з сайтом — тому заряд по годинах не рахую/)
+    expect(t).not.toMatch(/Заряду вистачить|≈/)
+    expect(t).toMatch(/Станція не на зв’язку з сайтом — тому заряд далі не рахую/)
   })
   test('nothing without a queue; on «Огляд» a field for it in its place', async () => {
     expect(await render(ScheduleCard, { stations: [] })).not.toMatch(/Світло і заряд|Графік відключень/)
