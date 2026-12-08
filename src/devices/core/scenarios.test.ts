@@ -4,7 +4,7 @@ import { decodeSettings } from '../fossibot/protocol'
 import { regsFrom, status } from '../fossibot/fixtures'
 import type { Point } from './history'
 import {
-  BUILTIN, checkCondition, sinceOf, describeCondition, gridSince, messageOf, ruleState, rulesFromPrefs, stepRules, trackGrid,
+  BUILTIN, checkCondition, sinceOf, describeCondition, gridSince, messageOf, ruleState, rulesFromPrefs, stepRules, trackGrid, trackIdle,
   type Condition, type Ctx, type Rule,
 } from './scenarios'
 
@@ -13,7 +13,7 @@ const now = new Date(2026, 10, 30, 12, 30).getTime()
 const settings = decodeSettings(regsFrom({ 66: 100, 67: 1000 })) // limits 10 % and 100 %
 const ctx = (over: Partial<Ctx> = {}): Ctx => ({
   now, status: status({ soc: 64, outTotal: 300, minutesLeft: 200, gridHz: 0 }), settings, state: 'connected',
-  lastUpdate: now, gridOffSince: now - 134 * MIN, gridOnSince: null, returnAt: null, queue: '', nextOutage: null, ...over,
+  lastUpdate: now, gridOffSince: now - 134 * MIN, gridOnSince: null, returnAt: null, queue: '', nextOutage: null, acOutW: null, socketsIdleSince: null, ...over,
 })
 const rule = (over: Partial<Rule> = {}): Rule => ({
   id: 'r1', on: true, when: [{ kind: 'socBelow', pct: 20 }], everyMin: 0, ...over,
@@ -63,6 +63,21 @@ describe('checkCondition', () => {
     expect(checkCondition(c, ctx({ queue: '14.1', nextOutage: new Date(now + 20 * MIN) }))).toEqual({ ok: true, why: 'за графіком світло зникне о 12:50' })
     expect(checkCondition(c, ctx({ queue: '14.1', nextOutage: new Date(now + 90 * MIN) }))).toEqual({ ok: false, why: 'наступне відключення за графіком о 14:00' })
     expect(checkCondition(c, ctx({ queue: '14.1' }))).toEqual({ ok: false, why: 'відключень за графіком попереду немає' })
+  })
+
+  test('sockets on with nothing taken for N minutes', () => {
+    const c = { kind: 'socketsIdle', min: 15 } as const
+    expect(checkCondition(c, ctx())).toEqual({ ok: false, why: 'розетки вимкнені або не видно, скільки вони беруть' })
+    expect(checkCondition(c, ctx({ acOutW: 42 }))).toEqual({ ok: false, why: 'розетки беруть 42 W' })
+    expect(checkCondition(c, ctx({ acOutW: 0, socketsIdleSince: now - 20 * MIN }))).toEqual({ ok: true, why: 'розетки нічого не беруть уже 20 хв' })
+    expect(checkCondition(c, ctx({ acOutW: 2, socketsIdleSince: now - 5 * MIN }))).toEqual({ ok: false, why: 'розетки нічого не беруть 5 хв, спрацює після 15 хв' })
+  })
+
+  test('since when the sockets take nothing: kept while under 5 W, dropped once something takes more or it cannot be told', () => {
+    expect(trackIdle(null, 0, now)).toBe(now)
+    expect(trackIdle(now - 5 * MIN, 3, now)).toBe(now - 5 * MIN)
+    expect(trackIdle(now - 5 * MIN, 42, now)).toBeNull()
+    expect(trackIdle(now - 5 * MIN, null, now)).toBeNull()
   })
 
   test('charged to the limit, and the link lost for N minutes', () => {
@@ -149,6 +164,8 @@ describe('texts', () => {
     expect(describeCondition({ kind: 'shortOfReturn' })).toBe('станція сяде раніше, ніж дадуть світло')
     expect(describeCondition({ kind: 'outageSoon', min: 30 })).toBe('за 30 хв до відключення за графіком')
     expect(messageOf({ kind: 'outageSoon', min: 30 })).toBe('За 30 хв за графіком зникне світло — перевірте заряд станції')
+    expect(describeCondition({ kind: 'socketsIdle', min: 15 })).toBe('розетки нічого не беруть 15 хв')
+    expect(messageOf({ kind: 'socketsIdle', min: 15 })).toBe('Розетки ввімкнені, але нічого не беруть — інвертор даремно витрачає заряд. Вимкніть розетки.')
   })
 
   test('state line: waiting, fired today, switched off', () => {

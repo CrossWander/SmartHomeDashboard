@@ -7,7 +7,7 @@ import type { Reading, StationSettings } from './types'
 import { clock, dayClock, formatDuration, runwayOf, vsPowerReturn } from './runway'
 import type { ConnState, Station } from './station'
 
-// Scenarios: notifications the site sends by itself when something changes — a fixed list of seven, each with
+// Scenarios: notifications the site sends by itself when something changes — a fixed list of eight, each with
 // its switch and threshold. The engine checks "when all conditions hold"; with Home Assistant the rules can
 // grow conditions and actions of their own.
 
@@ -20,6 +20,7 @@ export type Condition =
   | { kind: 'charged' }
   | { kind: 'linkLost'; min: number }
   | { kind: 'outageSoon'; min: number }
+  | { kind: 'socketsIdle'; min: number }
 export interface Rule {
   id: string
   on: boolean
@@ -43,6 +44,9 @@ export interface Ctx {
   /** The DTEK queue set in «Налаштування» ('' none), and the start of its next planned outage. */
   queue: string
   nextOutage: Date | null
+  /** What the AC sockets give, W (null: off or cannot be told), and since when they take next to nothing. */
+  acOutW: number | null
+  socketsIdleSince: number | null
 }
 
 const MIN = 60_000
@@ -57,7 +61,7 @@ export function known(c: Condition): boolean {
   const n = (v: unknown, max: number) => typeof v === 'number' && v >= 0 && v <= max
   switch (c?.kind) {
     case 'socBelow': case 'socAbove': return n(c.pct, 100)
-    case 'gridOff': case 'gridOn': case 'linkLost': case 'outageSoon': return n(c.min, 1440)
+    case 'gridOff': case 'gridOn': case 'linkLost': case 'outageSoon': case 'socketsIdle': return n(c.min, 1440)
     case 'shortOfReturn': case 'charged': return true
     default: return false
   }
@@ -120,6 +124,14 @@ export function checkCondition(c: Condition, x: Ctx): { ok: boolean | null; why:
         ? { ok: true, why: `за графіком світло зникне о ${clock(at)}` }
         : { ok: false, why: `наступне відключення за графіком о ${dayClock(at, x.now)}` }
     }
+    case 'socketsIdle': {
+      if (x.acOutW === null) return { ok: false, why: 'розетки вимкнені або не видно, скільки вони беруть' }
+      if (x.socketsIdleSince === null) return { ok: false, why: `розетки беруть ${x.acOutW} W` }
+      const idle = x.now - x.socketsIdleSince
+      return idle >= c.min * MIN
+        ? { ok: true, why: `розетки нічого не беруть уже ${mins(idle)}` }
+        : { ok: false, why: `розетки нічого не беруть ${mins(idle)}, спрацює після ${c.min} хв` }
+    }
     case 'charged': {
       const limit = x.settings?.chargeLimit ?? 100
       return s.soc >= limit ? { ok: true, why: `заряджено до ${pct(limit)} %` } : { ok: false, why: `заряд ${pct(s.soc)} %, межа ${pct(limit)} %` }
@@ -139,6 +151,7 @@ export function describeCondition(c: Condition): string {
     case 'charged': return 'станцію заряджено до межі'
     case 'linkLost': return `немає зв’язку зі станцією ${c.min} хв`
     case 'outageSoon': return `за ${c.min} хв до відключення за графіком`
+    case 'socketsIdle': return `розетки нічого не беруть ${c.min} хв`
   }
 }
 
@@ -153,6 +166,7 @@ export function messageOf(c: Condition): string {
     case 'charged': return 'Станцію заряджено до межі'
     case 'linkLost': return `Немає зв’язку зі станцією ${c.min} хв`
     case 'outageSoon': return `За ${c.min} хв за графіком зникне світло — перевірте заряд станції`
+    case 'socketsIdle': return 'Розетки ввімкнені, але нічого не беруть — інвертор даремно витрачає заряд. Вимкніть розетки.'
   }
 }
 
@@ -215,6 +229,12 @@ export function ruleState(r: Rule, firedAt: number | null, since: number | null,
   return { text: `Чекає: ${failing.why}${firedAt !== null ? ` · востаннє ${when(firedAt, x.now)}` : ''}`, tone: 'normal' }
 }
 
+// Under this the sockets count as taking nothing: a charger left plugged in without a laptop draws a watt or two.
+const IDLE_W = 5
+
+/** Since when the sockets take next to nothing: kept while they do, null once they take more or it cannot be told. */
+export const trackIdle = (prev: number | null, acOutW: number | null, now: number) => (acOutW !== null && acOutW < IDLE_W ? (prev ?? now) : null)
+
 /** The grid as the live samples saw it: on or off, and since when — null until a change was seen. */
 export type LiveGrid = { on: boolean; since: number | null; at: number }
 const GAP = 30_000 // samples come every 3 s: a longer pause is a lost link
@@ -250,7 +270,7 @@ export function rulesFromPrefs(p: OldPrefs): Rule[] {
   ]
 }
 
-/** The seven notifications, in the order of the page, with their defaults. */
+/** The eight notifications, in the order of the page, with their defaults. */
 export const BUILTIN: Rule[] = [
   { id: 'low', on: true, when: [{ kind: 'socBelow', pct: 20 }], everyMin: 30 },
   { id: 'grid-lost', on: true, when: [{ kind: 'gridOff', min: 0 }], everyMin: 30 },
@@ -258,6 +278,7 @@ export const BUILTIN: Rule[] = [
   { id: 'charged', on: false, when: [{ kind: 'charged' }], everyMin: 30 },
   { id: 'short', on: true, when: [{ kind: 'shortOfReturn' }], everyMin: 30 },
   { id: 'outage-soon', on: true, when: [{ kind: 'outageSoon', min: 30 }], everyMin: 30 },
+  { id: 'sockets-idle', on: true, when: [{ kind: 'socketsIdle', min: 15 }], everyMin: 30 },
   { id: 'link', on: false, when: [{ kind: 'linkLost', min: 10 }], everyMin: 30 },
 ]
 
@@ -275,7 +296,7 @@ const read = (key: string): unknown => {
 /** By station id, then by rule id. */
 type PerStation = Record<string, Record<string, number>>
 let store: { rules: Ref<Rule[]>; firedAt: Ref<PerStation>; since: Ref<PerStation> } | undefined
-// The seven notifications with what is stored for them: the switch, the threshold (as typed, even emptied —
+// The eight notifications with what is stored for them: the switch, the threshold (as typed, even emptied —
 // it never fires until fixed) and the minutes between repeats. Anything else stored is left out.
 function withSaved(saved: unknown): Rule[] {
   const list = Array.isArray(saved) ? saved : []
@@ -309,6 +330,7 @@ export function useScenarios() {
 }
 
 const live = new WeakMap<Station, LiveGrid>() // per station, fed by watchScenarios
+const idle = new WeakMap<Station, number | null>() // since when its sockets take next to nothing, likewise
 
 export function ctxOf(st: Station, nowMs: number): Ctx {
   const since = gridSince(st.history.value, nowMs, live.get(st) ?? null)
@@ -316,6 +338,7 @@ export function ctxOf(st: Station, nowMs: number): Ctx {
     now: nowMs, status: st.status.value, settings: st.settings.value, state: st.state.value, lastUpdate: st.lastUpdate.value,
     gridOffSince: since.off, gridOnSince: since.on, returnAt: returnMoment(nowMs),
     queue: useSchedule().queue.value, nextOutage: nextOutage(useSchedule().days.value, nowMs),
+    acOutW: st.status.value ? (st.driver.acOutW?.(st.status.value) ?? null) : null, socketsIdleSince: idle.get(st) ?? null,
   }
 }
 
@@ -363,7 +386,10 @@ export function watchScenarios(st: Station) {
     for (const f of r.fired) void runActions(f.rule, stationName(st.deviceName.value, st.driver.model), id)
   }
   watch(st.status, (s) => {
-    if (s) live.set(st, trackGrid(live.get(st) ?? null, s.gridHz > 0, Date.now()))
+    if (s) {
+      live.set(st, trackGrid(live.get(st) ?? null, s.gridHz > 0, Date.now()))
+      idle.set(st, trackIdle(idle.get(st) ?? null, st.driver.acOutW?.(s) ?? null, Date.now()))
+    }
     step()
   })
   const timer = setInterval(step, 30_000)

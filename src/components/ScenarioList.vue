@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The seven notifications as rows: what, and the state now. editable ("Сценарії"): a switch and the threshold as
+// The eight notifications as rows: what, and the state now. editable ("Сценарії"): a switch and the threshold as
 // a field in the row. Otherwise (the home overview) read-only: nothing is switched off from there by a stray tap.
 import { computed } from 'vue'
 import { useScenarioCtx } from '../devices/core/overview'
@@ -19,6 +19,7 @@ const ROW: Record<string, { before: string; after?: string; field?: 'pct' | 'min
   charged: { before: 'Станцію заряджено до межі' },
   short: { before: 'Станція не дотягне до світла за графіком' },
   'outage-soon': { before: 'За', after: 'хв за графіком зникне світло', field: 'min', max: 1440 },
+  'sockets-idle': { before: 'Розетки ввімкнені, але нічого не беруть', after: 'хв поспіль', field: 'min', max: 1440 },
   link: { before: 'Немає зв’язку зі станцією', after: 'хв', field: 'min', max: 1440 },
 }
 const cond = (r: Rule) => r.when[0] as unknown as Record<string, number | ''>

@@ -286,7 +286,7 @@ describe('ScenarioList', () => {
     vi.stubGlobal('location', { search: '', hash: '' }) // the station looks for ?demo
     const count = (html: string) => (html.match(/role="switch"/g) ?? []).length
     expect(count(await render(ScenarioList, { mode: 'simple' }))).toBe(0)
-    expect(count(await render(ScenarioList, { mode: 'simple', editable: true }))).toBe(7)
+    expect(count(await render(ScenarioList, { mode: 'simple', editable: true }))).toBe(8)
   })
 })
 
