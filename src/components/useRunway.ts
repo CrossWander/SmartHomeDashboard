@@ -3,12 +3,14 @@
 import { computed, watch } from 'vue'
 import { returnClock, returnMoment, setReturnClock } from '../devices/core/powerReturn'
 import { clock, dayClock, formatDuration, headline, runwayOf, vsPowerReturn } from '../devices/core/runway'
+import type { BatteryDraw } from '../devices/core/energy'
 import type { Status } from '../devices/fossibot/protocol'
 
 const LONG = 48 * 60
 
 // stale: the link is down, so `status` is what the station said at `asOf`, not now. limit: the charge limit, %.
-export function useRunway(p: { status: Status; stale?: boolean; asOf?: number | null; limit?: number }) {
+// instant: the battery draw now; what the station spends itself comes off the load advice.
+export function useRunway(p: { status: Status; stale?: boolean; asOf?: number | null; limit?: number; instant?: BatteryDraw | null }) {
   const returnAt = computed({ get: () => returnClock(Date.now()), set: (v: string) => setReturnClock(v, Date.now()) })
   // Power came back at the given time while the page was open: clear it for the next outage.
   watch(
@@ -33,7 +35,7 @@ export function useRunway(p: { status: Status; stale?: boolean; asOf?: number | 
     const now = Date.now()
     const moment = returnMoment(now)
     if (p.stale || r.kind !== 'discharging' || !moment) return null
-    return { ...vsPowerReturn(r.minutesLeft, p.status.outTotal, now, moment), when: dayClock(moment, now) }
+    return { ...vsPowerReturn(r.minutesLeft, p.status.outTotal, now, moment, p.instant?.lossW), when: dayClock(moment, now) }
   })
   // The line under the answer; lost: the numbers are old.
   const sub = computed(() => {

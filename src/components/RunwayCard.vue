@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import type { BatteryDraw } from '../devices/core/energy'
 import { formatDuration } from '../devices/core/runway'
 import type { Status } from '../devices/fossibot/protocol'
 import { useRunway } from './useRunway'
 
 // stale: the link is down, so `status` is what the station said at `asOf`, not now. limit: the charge limit, %.
-const props = defineProps<{ status: Status; stale: boolean; asOf: number | null; limit?: number }>()
+// instant: the battery draw now, for the load advice.
+const props = defineProps<{ status: Status; stale: boolean; asOf: number | null; limit?: number; instant?: BatteryDraw | null }>()
 const { returnAt, runway, head, big, grid, vs, sub } = useRunway(props)
 </script>
 

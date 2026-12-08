@@ -38,12 +38,15 @@ export function restoreReturn(stored: string | null, nowMs: number): string {
   }
 }
 
-/** Will the battery last until power returns, and what load would make it last. */
-export function vsPowerReturn(minutesLeft: number, outW: number, nowMs: number, returnAt: Date) {
+/**
+ * Will the battery last until power returns, and what load would make it last.
+ * lossW: what the station spends itself (`forecastDraw`); it stays when the load drops, so it comes off the answer.
+ */
+export function vsPowerReturn(minutesLeft: number, outW: number, nowMs: number, returnAt: Date, lossW = 0) {
   const minutesToReturn = (returnAt.getTime() - nowMs) / MIN
   const marginMin = Math.round(minutesLeft - minutesToReturn)
   // The energy left spread over the time to the return; minutes·W over minutes keeps it exact (no 239,999… → 230).
-  const maxLoadW = Math.floor((minutesLeft * outW) / minutesToReturn / 10) * 10
+  const maxLoadW = Math.floor(((minutesLeft * (outW + lossW)) / minutesToReturn - lossW) / 10) * 10
   return { reaches: marginMin >= 0, marginMin, maxLoadW }
 }
 

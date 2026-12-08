@@ -34,7 +34,7 @@ const instant = computed(() => (status.value ? forecastDraw(status.value, driver
     <!-- A drawing carries the runway in its own card; «Текст» keeps the runway card and the tiles. -->
     <EnergyFlowCard v-if="flowView !== 'text'" :status="status" :stale="stale" :as-of="lastUpdate" :limit="settings?.chargeLimit" :draw="draw" :instant="instant" />
     <template v-else>
-      <RunwayCard :status="status" :stale="stale" :as-of="lastUpdate" :limit="settings?.chargeLimit" />
+      <RunwayCard :status="status" :stale="stale" :as-of="lastUpdate" :limit="settings?.chargeLimit" :instant="instant" />
       <div class="grid" :class="{ dim: stale }">
         <ChargeCard :status="status" :settings="settings" :stale="stale" />
         <FlowCard :status="status" :settings="settings" />

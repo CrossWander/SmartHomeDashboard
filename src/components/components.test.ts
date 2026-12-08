@@ -416,6 +416,16 @@ describe('EnergyFlowCard', () => {
     vi.useRealTimers()
   })
 
+  test('the load advice leaves room for what the station spends itself', async () => {
+    const now = new Date(2026, 11, 8, 12, 30).getTime()
+    vi.useFakeTimers({ now })
+    vi.stubGlobal('localStorage', { getItem: () => rememberReturn('08:30', now), setItem: () => {} })
+    const s = { ...discharging, soc: 80.5, outTotal: 42, minutesLeft: 1016 }
+    const t = text(await render(EnergyFlowCard, { status: s, instant: { fromBatteryW: 97, outW: 42, lossW: 55 } }))
+    vi.useRealTimers()
+    expect(t).toMatch(/Тримайте навантаження до 20 W \(зараз 42 W\)/)
+  })
+
   test('a station’s card in «Пристрої» draws the arcs; with «Текст», the charge as a number', async () => {
     vi.stubGlobal('location', { search: '', hash: '' })
     useStation().status.value = discharging

@@ -66,6 +66,12 @@ describe('vsPowerReturn', () => {
   test('power back at 15:00 — reaches with 20 min to spare', () => {
     expect(vsPowerReturn(170, 420, now, new Date(at(15, 0)))).toMatchObject({ reaches: true, marginMin: 20 })
   })
+  test('what the station spends itself does not shrink with the load: 42 W out + 55 W own, 16 h 56 min left, power in 20 h', () => {
+    const in20h = new Date(now + 1200 * 60_000)
+    expect(vsPowerReturn(1016, 42, now, in20h).maxLoadW).toBe(30) // as if the whole draw were the appliances
+    expect(vsPowerReturn(1016, 42, now, in20h, 55).maxLoadW).toBe(20)
+    expect(vsPowerReturn(1016, 42, now, new Date(now + 1600 * 60_000), 55).maxLoadW).toBe(0) // the station alone eats it
+  })
 })
 
 describe('remembered power-return time', () => {

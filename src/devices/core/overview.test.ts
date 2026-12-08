@@ -67,13 +67,14 @@ describe('homeBanner', () => {
 })
 
 describe('attentionList', () => {
-  test('short of the scheduled power return: by how much and what load would make it', () => {
+  test('short of the scheduled power return: by how much and what load would make it, past what the station spends itself', () => {
+    // 64 % of 2048 Wh for 200 min is ~393 W from the battery: 300 W to the appliances, ~93 W the station's own.
     const s = onBattery({ outTotal: 300, minutesLeft: 200, soc: 64 })
     expect(attentionList(input({ status: s, returnAt: new Date(now + 250 * MIN) }))).toEqual([
       {
         tone: 'warn',
         title: 'Станція сяде раніше, ніж дадуть світло',
-        text: 'Вистачить до 15:50, світло ~16:40. Щоб дотягнути, навантаження має бути до 240 W (зараз 300 W).',
+        text: 'Вистачить до 15:50, світло ~16:40. Щоб дотягнути, навантаження має бути до 220 W (зараз 300 W).',
       },
     ])
   })
