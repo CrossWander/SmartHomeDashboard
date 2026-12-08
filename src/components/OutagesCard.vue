@@ -40,6 +40,7 @@ export function outageLine(o: Outage, nowMs: number): { when: string; used: stri
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { outages } from '../devices/core/history'
 import { useStation } from '../devices/core/stations'
+import { historyRange } from './HistoryView.vue'
 
 const { driver, history } = useStation()
 
@@ -59,7 +60,7 @@ const rows = computed(() =>
   <section class="card" aria-labelledby="outages-h">
     <div class="head">
       <h2 id="outages-h">Останні відключення</h2>
-      <a href="#history">Уся історія</a>
+      <a href="#history" @click="historyRange = 'week'">Уся історія</a>
     </div>
     <div v-for="r in rows" :key="r.key" class="row">
       <span>{{ r.when }}</span><span class="used">{{ r.used }}</span>

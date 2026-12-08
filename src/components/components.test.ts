@@ -12,6 +12,7 @@ import DevicesSection from './DevicesSection.vue'
 import EnergyFlowCard from './EnergyFlowCard.vue'
 import { flowView } from './flowView'
 import FlowCard from './FlowCard.vue'
+import HistoryView, { historyRange } from './HistoryView.vue'
 import LineChart from './LineChart.vue'
 import { outageLine } from './OutagesCard.vue'
 import RunwayCard from './RunwayCard.vue'
@@ -526,5 +527,28 @@ describe('ScheduleCard', () => {
     expect(loading).not.toMatch(/графіка ще немає/)
     expect(failed).toMatch(/Не вдалося завантажити графік\. Спробую знову за 15 хв\./)
     expect(unknown).toMatch(/У графіку ДнЕМ немає черги 14\.1\./)
+  })
+})
+
+describe('HistoryView', () => {
+  test('the last day or the whole stored week, with sums and a table to match', async () => {
+    const now = new Date(2026, 11, 8, 18, 0).getTime()
+    vi.useFakeTimers({ now })
+    const st = useStation()
+    // Three days of minutes at 60 W out: 1,44 kWh a day.
+    st.history.value = Array.from({ length: 3 * 1440 }, (_, i) => ({ t: now - (3 * 1440 - i) * 60_000, soc: 50, inW: 0, outW: 60, grid: true }))
+    historyRange.value = 'day'
+    const day = text(await render(HistoryView, {}))
+    historyRange.value = 'week'
+    const week = text(await render(HistoryView, {}))
+    st.history.value = []
+    historyRange.value = 'day'
+    vi.useRealTimers()
+    expect(day).toMatch(/Останні 24 години/)
+    expect(day).toMatch(/Віддала за добу 1,44 kWh/)
+    expect(day).toMatch(/Таблиця по годинах/)
+    expect(week).toMatch(/Останні 7 днів/)
+    expect(week).toMatch(/Віддала за тиждень 4,32 kWh/)
+    expect(week).toMatch(/Таблиця по днях/)
   })
 })
