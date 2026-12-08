@@ -17,7 +17,7 @@ import { useRunway } from './useRunway'
 // draw: what the battery really gives over the last 30 minutes, when it is counted; instant: the same now, from the station's forecast.
 const props = defineProps<{ status: Status; stale?: boolean; asOf?: number | null; limit?: number; draw?: BatteryDraw | null; instant?: BatteryDraw | null }>()
 const flow = computed(() => flowOf(props.status))
-const { returnAt, runway, head, grid, vs, sub } = useRunway(props)
+const { returnAt, runway, head, grid, vs, sub, scheduled } = useRunway(props)
 
 const state = computed(() => {
   const f = flow.value
@@ -76,6 +76,7 @@ const idleHint = computed(() => {
       <label v-if="!grid" class="field">
         <span>Світло за графіком о</span>
         <input v-model="returnAt" type="time" />
+        <span v-if="scheduled" class="src">з графіка черги {{ scheduled }}</span>
       </label>
     </div>
     <p v-if="idleHint" class="hint">{{ idleHint }}</p>
@@ -108,7 +109,8 @@ const idleHint = computed(() => {
 .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
 .foot p { margin: 0; font-size: 15px; color: var(--text-2); }
 .foot .draw { margin-top: 2px; font-size: 13px; color: var(--muted); }
-.field { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--muted); }
+.field { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 14px; color: var(--muted); }
+.src { font-size: 12px; }
 .field input { min-height: 40px; padding: 0 12px; font: inherit; font-size: 15px; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 9px; }
 .verdict, .hint { margin: 0; padding: 12px 14px; border-radius: 12px; font-size: 14px; line-height: 1.45; }
 .hint { background: var(--raised); border: 1px solid var(--line); color: var(--text-2); }

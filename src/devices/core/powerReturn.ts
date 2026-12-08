@@ -1,22 +1,35 @@
 import { ref } from 'vue'
-import { parseClock, rememberReturn, restoreReturn } from './runway'
+import { clock, parseClock, rememberReturn, restoreReturn } from './runway'
+import { scheduledReturn, useSchedule } from './schedule'
 
-// The user's "power by schedule at HH:MM", typed in on the runway card and read by the header badge,
-// the charge bar and the charge tile. Kept in localStorage, so it survives a reload until it passes.
+// "Power by schedule at HH:MM": typed in on the runway card, or, while nothing is typed, taken from the DTEK
+// schedule of the queue set in «Налаштування» (schedule.ts). Read by the header badge, the charge bar and the
+// charge tile. The typed time is kept in localStorage, so it survives a reload until it passes.
 const KEY = 'smd-return'
 const version = ref(0) // localStorage is not reactive: bumped on every write
 
-/** "HH:MM", or '' when unset or already passed. */
-export function returnClock(nowMs: number): string {
+const typed = (nowMs: number) => {
   void version.value
   return restoreReturn(localStorage.getItem(KEY), nowMs)
+}
+const fromSchedule = (nowMs: number) => scheduledReturn(useSchedule().days.value, nowMs)
+
+/** "HH:MM", or '' when nothing is typed and the schedule does not say. */
+export function returnClock(nowMs: number): string {
+  const t = typed(nowMs)
+  if (t) return t
+  const s = fromSchedule(nowMs)
+  return s ? clock(s) : ''
 }
 
 /** The moment the power is due back, or null. */
 export function returnMoment(nowMs: number): Date | null {
-  const hhmm = returnClock(nowMs)
-  return hhmm ? parseClock(hhmm, nowMs) : null
+  const hhmm = typed(nowMs)
+  return hhmm ? parseClock(hhmm, nowMs) : fromSchedule(nowMs)
 }
+
+/** The time shown comes from the schedule, not typed in. */
+export const returnIsScheduled = (nowMs: number) => !typed(nowMs) && fromSchedule(nowMs) !== null
 
 export function setReturnClock(hhmm: string, nowMs: number) {
   localStorage.setItem(KEY, rememberReturn(hhmm, nowMs))

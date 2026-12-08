@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { version } from '../../package.json'
 import { useStationName } from '../devices/core/name'
+import { clock } from '../devices/core/runway'
+import { useSchedule, validQueue } from '../devices/core/schedule'
 import { askPermission, permission } from '../devices/core/scenarios'
 import { useStation, useStations } from '../devices/core/stations'
 import StationSettingsList from './StationSettingsList.vue'
@@ -14,6 +17,18 @@ const name = useStationName(deviceName, driver.model)
 
 // The same permission as on the scenario pages: allowed here, they see it at once.
 const supported = permission.value !== 'unsupported'
+
+// The DTEK queue: «Світло за графіком о» fills itself from its schedule while nothing is typed there.
+const schedule = useSchedule()
+const queue = computed({ get: () => schedule.queue.value, set: (v: string) => (schedule.queue.value = validQueue(v) ?? '') })
+const scheduleNote = computed(() => {
+  const { queue: q, state: s, fetched: f } = schedule
+  if (!q.value) return ''
+  if (s.value === 'no-queue') return `У графіку ДнЕМ немає черги ${q.value}.`
+  if (s.value === 'error')
+    return f.value ? `Не вдалося оновити графік — беру збережений від ${clock(new Date(f.value))}. Спробую знову за 15 хв.` : 'Не вдалося завантажити графік. Спробую знову за 15 хв.'
+  return f.value ? `Графік оновлено о ${clock(new Date(f.value))}.` : 'Завантажую графік…'
+})
 
 // Forgets the station and all it has stored here; the station itself is not touched.
 const { remove } = useStations()
@@ -67,6 +82,17 @@ function forget() {
     </section>
 
     <section class="card stack">
+      <h2><label for="queue">Черга відключень ДТЕК</label></h2>
+      <input id="queue" v-model.lazy="queue" class="name queue" type="text" inputmode="decimal" maxlength="5" placeholder="напр. 14.1" />
+      <p class="note">
+        Дніпро, ДнЕМ. Поки час «Світло за графіком о» не введено вручну, сайт бере його з графіка цієї черги; введений вручну
+        головніший. Графік — з відкритого агрегатора на GitHub (chaichuk/UA-power-outages-monitor): це той самий файл для всіх,
+        тож ваша черга нікуди не передається. Порожнє поле — без графіка.
+      </p>
+      <p v-if="scheduleNote" class="note" :class="{ error: schedule.state.value === 'error' || schedule.state.value === 'no-queue' }">{{ scheduleNote }}</p>
+    </section>
+
+    <section class="card stack">
       <h2>Схема потоків енергії</h2>
       <p class="muted">Як показати в огляді станції, звідки приходить і куди йде енергія: схемою або просто текстом. Для всіх станцій.</p>
       <div class="seg" role="group" aria-label="Схема потоків енергії">
@@ -114,4 +140,5 @@ p { margin: 0; }
 .share-t { font-weight: 600; }
 .share .note { margin-top: 4px; font-size: 13px; line-height: 1.45; }
 .name { width: 100%; max-width: 420px; min-height: 48px; padding: 0 14px; border-radius: 10px; border: 1px solid #333842; background: var(--bg); color: var(--text); font: 600 17px var(--display); }
+.queue { max-width: 160px; }
 </style>

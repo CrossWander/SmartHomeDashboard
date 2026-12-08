@@ -1,0 +1,127 @@
+import { effectScope, ref, watch, type Ref } from 'vue'
+
+// The DTEK outage schedule of one queue, so «Світло за графіком о» fills itself; a time typed in still wins
+// (powerReturn.ts). Source: the public aggregator chaichuk/UA-power-outages-monitor on GitHub, which browsers may
+// read. YASNO, DTEK's own, does not let other sites read it (no CORS header). The file is the same for everyone and
+// the queue is picked here, so nothing about the user leaves the browser.
+export const SCHEDULE_URL = 'https://raw.githubusercontent.com/chaichuk/UA-power-outages-monitor/main/artifacts/last-message.json'
+// ponytail: Dnipro (ДнЕМ) only; a region picker if another city is ever needed.
+export const REGION = 'dnipro-dnem'
+const EVERY = 15 * 60_000
+
+/** By local date "YYYY-MM-DD": the 48 half hours from midnight, true = power by the schedule. */
+export type ScheduleDays = Record<string, boolean[]>
+
+const pad = (n: number) => String(n).padStart(2, '0')
+const hhmm = (m: number) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`
+const dayKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+
+/** «14.1»; a comma or spaces are forgiven; null for anything else. */
+export function validQueue(q: string): string | null {
+  const v = q.trim().replace(',', '.')
+  return /^\d{1,2}\.\d$/.test(v) ? v : null
+}
+
+/** The queue's days from the aggregator's file: schedule[queue][date]["HH:MM"] = 1 power, 2 none. */
+export function parseSchedule(json: unknown, queue: string): ScheduleDays {
+  const regions = (json as { regions?: unknown } | null)?.regions
+  const region = Array.isArray(regions) ? regions.find((r) => r?.cpu === REGION) : undefined
+  const sch: unknown = region?.schedule?.[queue]
+  const out: ScheduleDays = {}
+  if (!sch || typeof sch !== 'object') return out
+  for (const [day, cells] of Object.entries(sch)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !cells || typeof cells !== 'object') continue
+    const v = Array.from({ length: 48 }, (_, i) => (cells as Record<string, unknown>)[hhmm(i * 30)])
+    // Anything but 1 and 2 (a «possible» mark the aggregator might add) leaves the day out rather than guess.
+    if (v.every((x) => x === 1 || x === 2)) out[day] = v.map((x) => x === 1)
+  }
+  return out
+}
+
+/**
+ * When the power comes back by the schedule: the first half hour with power after the one now. null when the
+ * schedule says there is power now (the outage is off schedule) or the day it comes back is not published yet.
+ * ponytail: the browser's local time is taken as Kyiv's; the site is used in Ukraine.
+ */
+export function scheduledReturn(days: ScheduleDays, nowMs: number): Date | null {
+  const now = new Date(nowMs)
+  let day = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  let i = Math.floor((now.getHours() * 60 + now.getMinutes()) / 30)
+  if (days[dayKey(day)]?.[i] !== false) return null
+  for (;;) {
+    if (++i === 48) {
+      day = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1)
+      i = 0
+    }
+    const cells = days[dayKey(day)]
+    if (!cells) return null
+    if (cells[i]) return new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, i * 30)
+  }
+}
+
+/** The cached days with the fresh ones over them; days before yesterday are dropped. */
+export function mergeDays(cached: ScheduleDays, fresh: ScheduleDays, nowMs: number): ScheduleDays {
+  const now = new Date(nowMs)
+  const from = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1))
+  return Object.fromEntries(Object.entries({ ...cached, ...fresh }).filter(([d]) => d >= from))
+}
+
+// Stored in the browser: the queue, and the last file's days for it (used offline).
+const QUEUE = 'smd-queue'
+const CACHE = 'smd-schedule'
+
+export type ScheduleState = 'off' | 'ok' | 'no-queue' | 'error'
+let store:
+  | { queue: Ref<string>; days: Ref<ScheduleDays>; fetched: Ref<number | null>; state: Ref<ScheduleState>; refresh: () => Promise<void> }
+  | undefined
+
+export function useSchedule() {
+  if (!store) {
+    const queue = ref(validQueue(localStorage.getItem(QUEUE) ?? '') ?? '')
+    let cached: { queue?: string; fetched?: number; days?: ScheduleDays } | null = null
+    try {
+      cached = JSON.parse(localStorage.getItem(CACHE) ?? 'null')
+    } catch {
+      /* none */
+    }
+    const ok = cached?.queue === queue.value && cached.days && typeof cached.days === 'object'
+    const days = ref<ScheduleDays>(ok ? cached!.days! : {})
+    const fetched = ref<number | null>(ok ? (cached!.fetched ?? null) : null)
+    const state = ref<ScheduleState>(queue.value ? 'ok' : 'off')
+
+    async function refresh() {
+      const q = queue.value
+      if (!q) return
+      try {
+        const res = await fetch(SCHEDULE_URL)
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        const fresh = parseSchedule(await res.json(), q)
+        if (q !== queue.value) return // changed while loading
+        days.value = mergeDays(days.value, fresh, Date.now())
+        fetched.value = Date.now()
+        state.value = Object.keys(fresh).length ? 'ok' : 'no-queue'
+        localStorage.setItem(CACHE, JSON.stringify({ queue: q, fetched: fetched.value, days: days.value }))
+      } catch {
+        state.value = 'error' // the cached days stay
+      }
+    }
+
+    // Only in a browser: tests run without one and must not reach the network.
+    const browser = typeof window !== 'undefined'
+    effectScope(true).run(() => {
+      watch(queue, (q) => {
+        localStorage.setItem(QUEUE, q)
+        days.value = {}
+        fetched.value = null
+        state.value = q ? 'ok' : 'off'
+        if (browser) void refresh()
+      })
+    })
+    if (browser) {
+      void refresh()
+      setInterval(() => void refresh(), EVERY)
+    }
+    store = { queue, days, fetched, state, refresh }
+  }
+  return store
+}

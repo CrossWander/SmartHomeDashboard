@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { createSSRApp, h, type Component } from 'vue'
+import { createSSRApp, h, nextTick, type Component } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { decodeSettings } from '../devices/fossibot/protocol'
 import { regsFrom, status } from '../devices/fossibot/fixtures'
 import { rememberReturn } from '../devices/core/runway'
+import { useSchedule } from '../devices/core/schedule'
 import { useStation } from '../devices/core/stations'
 import ChargeCard from './ChargeCard.vue'
 import DetailPanel from './DetailPanel.vue'
@@ -428,6 +429,23 @@ describe('EnergyFlowCard', () => {
     expect(text(await render(EnergyFlowCard, { status: discharging, instant: { fromBatteryW: 480, outW: 420, lossW: 60 } }))).not.toMatch(/Розетки віддають/)
     expect(text(await render(EnergyFlowCard, { status: small, instant, stale: true }))).not.toMatch(/Розетки віддають/)
     expect(text(await render(EnergyFlowCard, { status: { ...small, outputs: { ...small.outputs, dc: true } }, instant }))).not.toMatch(/Розетки віддають/) // 12 V shares the total
+  })
+
+  test('with nothing typed, the power-return time comes from the DTEK schedule and says so', async () => {
+    const now = new Date(2026, 11, 8, 14, 10).getTime()
+    vi.useFakeTimers({ now })
+    const mem = new Map<string, string>()
+    vi.stubGlobal('localStorage', { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => mem.set(k, v) })
+    const sch = useSchedule()
+    sch.queue.value = '14.1'
+    await nextTick() // the queue's watcher empties the days first
+    sch.days.value = { '2026-12-08': [...'111111112222222222222111112222222222222111112222'].map((c) => c === '1') }
+    const html = await render(EnergyFlowCard, { status: { ...discharging, minutesLeft: 170 } })
+    sch.queue.value = ''
+    await nextTick()
+    vi.useRealTimers()
+    expect(html).toMatch(/value="19:30"/)
+    expect(text(html)).toMatch(/з графіка черги 14\.1/)
   })
 
   test('the load advice leaves room for what the station spends itself', async () => {

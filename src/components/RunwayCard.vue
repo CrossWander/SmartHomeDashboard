@@ -7,7 +7,7 @@ import { useRunway } from './useRunway'
 // stale: the link is down, so `status` is what the station said at `asOf`, not now. limit: the charge limit, %.
 // instant: the battery draw now, for the load advice.
 const props = defineProps<{ status: Status; stale: boolean; asOf: number | null; limit?: number; instant?: BatteryDraw | null }>()
-const { returnAt, runway, head, big, grid, vs, sub } = useRunway(props)
+const { returnAt, runway, head, big, grid, vs, sub, scheduled } = useRunway(props)
 </script>
 
 <template>
@@ -40,6 +40,7 @@ const { returnAt, runway, head, big, grid, vs, sub } = useRunway(props)
       <label class="field">
         <span>Світло за графіком о</span>
         <input v-model="returnAt" type="time" />
+        <span v-if="scheduled" class="src">з графіка черги {{ scheduled }}</span>
       </label>
     </div>
   </section>
@@ -65,6 +66,7 @@ const { returnAt, runway, head, big, grid, vs, sub } = useRunway(props)
 .text { font-size: 14px; color: var(--text-2); margin-top: 10px; }
 .text b { color: var(--text); }
 .field { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; font-size: 14px; color: var(--muted); }
+.src { font-size: 12px; }
 .field input { min-height: 40px; padding: 0 12px; font: inherit; font-size: 15px; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 9px; }
 @media (max-width: 600px) { .panel { flex-basis: 100%; } }
 </style>

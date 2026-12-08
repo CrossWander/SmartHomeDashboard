@@ -1,7 +1,8 @@
 // What the runway card and the «Потоки енергії» card both say: how long the charge lasts, and whether it
 // reaches the power return the user typed in. One place, so the two never count differently.
 import { computed, watch } from 'vue'
-import { returnClock, returnMoment, setReturnClock } from '../devices/core/powerReturn'
+import { returnClock, returnIsScheduled, returnMoment, setReturnClock } from '../devices/core/powerReturn'
+import { useSchedule } from '../devices/core/schedule'
 import { clock, dayClock, formatDuration, headline, runwayOf, vsPowerReturn } from '../devices/core/runway'
 import type { BatteryDraw } from '../devices/core/energy'
 import type { Status } from '../devices/fossibot/protocol'
@@ -48,5 +49,7 @@ export function useRunway(p: { status: Status; stale?: boolean; asOf?: number | 
     if (s.outTotal) return { lost: false, text: 'Вхід покриває споживання — батарея не розряджається.' }
     return { lost: false, text: 'Станція нічого не віддає й не заряджається.' }
   })
-  return { returnAt, runway, head, big, grid, vs, sub }
+  // The queue whose schedule gave the time, while nothing is typed: the field says where it came from.
+  const scheduled = computed(() => (returnIsScheduled(Date.now()) ? useSchedule().queue.value : ''))
+  return { returnAt, runway, head, big, grid, vs, sub, scheduled }
 }
