@@ -4,6 +4,7 @@
 import { computed } from 'vue'
 import type { BatteryDraw } from '../devices/core/energy'
 import { formatDuration } from '../devices/core/runway'
+import { acOutEstimateW } from '../devices/fossibot/energy'
 import { flowOf } from '../devices/fossibot/flow'
 import type { Status } from '../devices/fossibot/protocol'
 import FlowArcs from './FlowArcs.vue'
@@ -38,6 +39,14 @@ const drawLine = computed(() => {
   const tail = !instant ? ' (за 30 хв)' : draw ? `; за 30 хв у середньому ~${draw.lossW} W` : ''
   return `З батареї йде ~${d.fromBatteryW} W: ${d.outW} W приладам, ~${d.lossW} W — на саму станцію${tail}`
 })
+// The sockets give less than the station spends on itself: most of that is the sockets' inverter, so say what to do.
+const idleHint = computed(() => {
+  const ac = acOutEstimateW(props.status)
+  const loss = props.instant?.lossW
+  if (props.stale || ac === null || !loss || loss <= ac) return ''
+  const now = ac < 5 ? 'Розетки увімкнені, але нічого не беруть' : `Розетки віддають ~${ac} W`
+  return `${now}, а станція сама бере ~${loss} W — здебільшого це інвертор розеток. Що можна, живіть від USB-C чи 12 V, а розетки вимкніть.`
+})
 </script>
 
 <template>
@@ -66,6 +75,7 @@ const drawLine = computed(() => {
         <input v-model="returnAt" type="time" />
       </label>
     </div>
+    <p v-if="idleHint" class="hint">{{ idleHint }}</p>
     <p v-if="vs" class="verdict" :class="vs.reaches ? 'ok' : 'warn'">
       <template v-if="vs.reaches">Світло ~{{ vs.when }}: дотягне із запасом {{ formatDuration(vs.marginMin) }}.</template>
       <template v-else>
@@ -97,7 +107,8 @@ const drawLine = computed(() => {
 .foot .draw { margin-top: 2px; font-size: 13px; color: var(--muted); }
 .field { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--muted); }
 .field input { min-height: 40px; padding: 0 12px; font: inherit; font-size: 15px; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 9px; }
-.verdict { margin: 0; padding: 12px 14px; border-radius: 12px; font-size: 14px; line-height: 1.45; }
+.verdict, .hint { margin: 0; padding: 12px 14px; border-radius: 12px; font-size: 14px; line-height: 1.45; }
+.hint { background: var(--raised); border: 1px solid var(--line); color: var(--text-2); }
 .verdict.ok { background: #12201A; border: 1px solid #1E4A33; color: var(--text); }
 .verdict.warn { background: #211B11; border: 1px solid #4A3B1C; color: var(--text); }
 .faded > :not(.head) { opacity: 0.55; }

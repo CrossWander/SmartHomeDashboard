@@ -416,6 +416,17 @@ describe('EnergyFlowCard', () => {
     vi.useRealTimers()
   })
 
+  test('sockets giving less than the station spends itself: the card says so and what to do', async () => {
+    const small = { ...discharging, outTotal: 42, usbA: [0, 0] as [number, number], usbC: [0, 0, 0, 0] as [number, number, number, number] }
+    const instant = { fromBatteryW: 97, outW: 42, lossW: 55 }
+    expect(text(await render(EnergyFlowCard, { status: small, instant }))).toMatch(/Розетки віддають ~42 W, а станція сама бере ~55 W/)
+    const empty = text(await render(EnergyFlowCard, { status: { ...small, outTotal: 0 }, instant: { fromBatteryW: 55, outW: 0, lossW: 55 } }))
+    expect(empty).toMatch(/Розетки увімкнені, але нічого не беруть, а станція сама бере ~55 W/)
+    expect(text(await render(EnergyFlowCard, { status: discharging, instant: { fromBatteryW: 480, outW: 420, lossW: 60 } }))).not.toMatch(/Розетки віддають/)
+    expect(text(await render(EnergyFlowCard, { status: small, instant, stale: true }))).not.toMatch(/Розетки віддають/)
+    expect(text(await render(EnergyFlowCard, { status: { ...small, outputs: { ...small.outputs, dc: true } }, instant }))).not.toMatch(/Розетки віддають/) // 12 V shares the total
+  })
+
   test('the load advice leaves room for what the station spends itself', async () => {
     const now = new Date(2026, 11, 8, 12, 30).getTime()
     vi.useFakeTimers({ now })
