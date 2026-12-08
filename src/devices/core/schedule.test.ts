@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { returnClock, returnIsScheduled, returnMoment, setReturnClock } from './powerReturn'
-import { dayRuns, mergeDays, nextChanges, onHours, parseSchedule, scheduledReturn, useSchedule, validQueue } from './schedule'
+import { dayRuns, mergeDays, nextChanges, nextOutage, onHours, parseSchedule, scheduledReturn, useSchedule, validQueue } from './schedule'
 
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
 /** The aggregator's cells for a day: "1" power, "2" none, one char per half hour. */
@@ -80,6 +80,11 @@ describe('nextChanges', () => {
   })
   test('nothing without today', () => {
     expect(nextChanges({}, at(17, 51))).toEqual([])
+  })
+  test('the start of the next planned outage; in one, the one after it', () => {
+    expect(nextOutage(days, at(12, 0))).toEqual(new Date(at(13, 0)))
+    expect(nextOutage(days, at(14, 10))).toEqual(new Date(at(22, 0)))
+    expect(nextOutage(days, at(22, 30))).toBeNull()
   })
 })
 

@@ -2,11 +2,12 @@ import { effectScope, onScopeDispose, ref, watch, type Ref } from 'vue'
 import { outages, type Point } from './history'
 import { stationName } from './name'
 import { returnMoment } from './powerReturn'
+import { nextOutage, useSchedule } from './schedule'
 import type { Reading, StationSettings } from './types'
 import { clock, dayClock, formatDuration, runwayOf, vsPowerReturn } from './runway'
 import type { ConnState, Station } from './station'
 
-// Scenarios: notifications the site sends by itself when something changes — a fixed list of six, each with
+// Scenarios: notifications the site sends by itself when something changes — a fixed list of seven, each with
 // its switch and threshold. The engine checks "when all conditions hold"; with Home Assistant the rules can
 // grow conditions and actions of their own.
 
@@ -18,6 +19,7 @@ export type Condition =
   | { kind: 'shortOfReturn' }
   | { kind: 'charged' }
   | { kind: 'linkLost'; min: number }
+  | { kind: 'outageSoon'; min: number }
 export interface Rule {
   id: string
   on: boolean
@@ -38,6 +40,9 @@ export interface Ctx {
   /** End of the last outage; null when unknown or the grid is off. */
   gridOnSince: number | null
   returnAt: Date | null
+  /** The DTEK queue set in «Налаштування» ('' none), and the start of its next planned outage. */
+  queue: string
+  nextOutage: Date | null
 }
 
 const MIN = 60_000
@@ -52,7 +57,7 @@ export function known(c: Condition): boolean {
   const n = (v: unknown, max: number) => typeof v === 'number' && v >= 0 && v <= max
   switch (c?.kind) {
     case 'socBelow': case 'socAbove': return n(c.pct, 100)
-    case 'gridOff': case 'gridOn': case 'linkLost': return n(c.min, 1440)
+    case 'gridOff': case 'gridOn': case 'linkLost': case 'outageSoon': return n(c.min, 1440)
     case 'shortOfReturn': case 'charged': return true
     default: return false
   }
@@ -106,6 +111,15 @@ export function checkCondition(c: Condition, x: Ctx): { ok: boolean | null; why:
         ? { ok: false, why: `станція дотягне до світла ~${light} із запасом ${formatDuration(vs.marginMin)}` }
         : { ok: true, why: `станції вистачить до ${dayClock(r.until, x.now)}, світло ~${light}` }
     }
+    case 'outageSoon': {
+      if (!x.queue) return { ok: false, why: 'не вказано черги відключень' }
+      const at = x.nextOutage
+      if (!at) return { ok: false, why: 'відключень за графіком попереду немає' }
+      // Fires once per outage: when it starts, the next one is further than N minutes and the condition drops.
+      return at.getTime() - x.now <= c.min * MIN
+        ? { ok: true, why: `за графіком світло зникне о ${clock(at)}` }
+        : { ok: false, why: `наступне відключення за графіком о ${dayClock(at, x.now)}` }
+    }
     case 'charged': {
       const limit = x.settings?.chargeLimit ?? 100
       return s.soc >= limit ? { ok: true, why: `заряджено до ${pct(limit)} %` } : { ok: false, why: `заряд ${pct(s.soc)} %, межа ${pct(limit)} %` }
@@ -124,6 +138,7 @@ export function describeCondition(c: Condition): string {
     case 'shortOfReturn': return 'станція сяде раніше, ніж дадуть світло'
     case 'charged': return 'станцію заряджено до межі'
     case 'linkLost': return `немає зв’язку зі станцією ${c.min} хв`
+    case 'outageSoon': return `за ${c.min} хв до відключення за графіком`
   }
 }
 
@@ -137,6 +152,7 @@ export function messageOf(c: Condition): string {
     case 'shortOfReturn': return 'Станція сяде раніше, ніж дадуть світло — зменште навантаження'
     case 'charged': return 'Станцію заряджено до межі'
     case 'linkLost': return `Немає зв’язку зі станцією ${c.min} хв`
+    case 'outageSoon': return `За ${c.min} хв за графіком зникне світло — перевірте заряд станції`
   }
 }
 
@@ -234,13 +250,14 @@ export function rulesFromPrefs(p: OldPrefs): Rule[] {
   ]
 }
 
-/** The six notifications, in the order of the page, with their defaults. */
+/** The seven notifications, in the order of the page, with their defaults. */
 export const BUILTIN: Rule[] = [
   { id: 'low', on: true, when: [{ kind: 'socBelow', pct: 20 }], everyMin: 30 },
   { id: 'grid-lost', on: true, when: [{ kind: 'gridOff', min: 0 }], everyMin: 30 },
   { id: 'grid-back', on: true, when: [{ kind: 'gridOn', min: 2 }], everyMin: 30 },
   { id: 'charged', on: false, when: [{ kind: 'charged' }], everyMin: 30 },
   { id: 'short', on: true, when: [{ kind: 'shortOfReturn' }], everyMin: 30 },
+  { id: 'outage-soon', on: true, when: [{ kind: 'outageSoon', min: 30 }], everyMin: 30 },
   { id: 'link', on: false, when: [{ kind: 'linkLost', min: 10 }], everyMin: 30 },
 ]
 
@@ -258,7 +275,7 @@ const read = (key: string): unknown => {
 /** By station id, then by rule id. */
 type PerStation = Record<string, Record<string, number>>
 let store: { rules: Ref<Rule[]>; firedAt: Ref<PerStation>; since: Ref<PerStation> } | undefined
-// The six notifications with what is stored for them: the switch, the threshold (as typed, even emptied —
+// The seven notifications with what is stored for them: the switch, the threshold (as typed, even emptied —
 // it never fires until fixed) and the minutes between repeats. Anything else stored is left out.
 function withSaved(saved: unknown): Rule[] {
   const list = Array.isArray(saved) ? saved : []
@@ -298,6 +315,7 @@ export function ctxOf(st: Station, nowMs: number): Ctx {
   return {
     now: nowMs, status: st.status.value, settings: st.settings.value, state: st.state.value, lastUpdate: st.lastUpdate.value,
     gridOffSince: since.off, gridOnSince: since.on, returnAt: returnMoment(nowMs),
+    queue: useSchedule().queue.value, nextOutage: nextOutage(useSchedule().days.value, nowMs),
   }
 }
 

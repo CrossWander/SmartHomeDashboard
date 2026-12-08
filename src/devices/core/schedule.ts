@@ -104,6 +104,9 @@ export function nextChanges(days: ScheduleDays, nowMs: number, max = 3): Change[
   return out
 }
 
+/** The start of the next planned outage (in one now: the one after it), or null. */
+export const nextOutage = (days: ScheduleDays, nowMs: number) => nextChanges(days, nowMs, 2).find((c) => !c.on)?.at ?? null
+
 // Stored in the browser: the queue, and the last file's days for it (used offline).
 const QUEUE = 'smd-queue'
 const CACHE = 'smd-schedule'

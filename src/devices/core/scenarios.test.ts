@@ -13,7 +13,7 @@ const now = new Date(2026, 10, 30, 12, 30).getTime()
 const settings = decodeSettings(regsFrom({ 66: 100, 67: 1000 })) // limits 10 % and 100 %
 const ctx = (over: Partial<Ctx> = {}): Ctx => ({
   now, status: status({ soc: 64, outTotal: 300, minutesLeft: 200, gridHz: 0 }), settings, state: 'connected',
-  lastUpdate: now, gridOffSince: now - 134 * MIN, gridOnSince: null, returnAt: null, ...over,
+  lastUpdate: now, gridOffSince: now - 134 * MIN, gridOnSince: null, returnAt: null, queue: '', nextOutage: null, ...over,
 })
 const rule = (over: Partial<Rule> = {}): Rule => ({
   id: 'r1', on: true, when: [{ kind: 'socBelow', pct: 20 }], everyMin: 0, ...over,
@@ -55,6 +55,14 @@ describe('checkCondition', () => {
     expect(checkCondition(c, ctx({ returnAt: new Date(now + 100 * MIN) })).ok).toBe(false)
     // Grid on: the light is already here, whatever the station draws.
     expect(checkCondition(c, ctx({ returnAt: new Date(now + 250 * MIN), status: status({ soc: 64, outTotal: 300, minutesLeft: 200, gridHz: 50 }) }))).toEqual({ ok: false, why: 'світло є' })
+  })
+
+  test('a planned outage within N minutes, by the queue’s schedule', () => {
+    const c = { kind: 'outageSoon', min: 30 } as const
+    expect(checkCondition(c, ctx())).toEqual({ ok: false, why: 'не вказано черги відключень' })
+    expect(checkCondition(c, ctx({ queue: '14.1', nextOutage: new Date(now + 20 * MIN) }))).toEqual({ ok: true, why: 'за графіком світло зникне о 12:50' })
+    expect(checkCondition(c, ctx({ queue: '14.1', nextOutage: new Date(now + 90 * MIN) }))).toEqual({ ok: false, why: 'наступне відключення за графіком о 14:00' })
+    expect(checkCondition(c, ctx({ queue: '14.1' }))).toEqual({ ok: false, why: 'відключень за графіком попереду немає' })
   })
 
   test('charged to the limit, and the link lost for N minutes', () => {
@@ -139,6 +147,8 @@ describe('texts', () => {
     expect(describeCondition({ kind: 'gridOff', min: 0 })).toBe('зникло світло')
     expect(describeCondition({ kind: 'socBelow', pct: 20 })).toBe('заряд станції нижче 20 %')
     expect(describeCondition({ kind: 'shortOfReturn' })).toBe('станція сяде раніше, ніж дадуть світло')
+    expect(describeCondition({ kind: 'outageSoon', min: 30 })).toBe('за 30 хв до відключення за графіком')
+    expect(messageOf({ kind: 'outageSoon', min: 30 })).toBe('За 30 хв за графіком зникне світло — перевірте заряд станції')
   })
 
   test('state line: waiting, fired today, switched off', () => {
