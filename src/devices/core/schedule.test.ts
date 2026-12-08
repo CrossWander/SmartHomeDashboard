@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { returnClock, returnIsScheduled, returnMoment, setReturnClock } from './powerReturn'
-import { mergeDays, parseSchedule, scheduledReturn, useSchedule, validQueue } from './schedule'
+import { dayRuns, mergeDays, nextChanges, onHours, parseSchedule, scheduledReturn, useSchedule, validQueue } from './schedule'
 
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
 /** The aggregator's cells for a day: "1" power, "2" none, one char per half hour. */
@@ -46,6 +46,40 @@ describe('scheduledReturn', () => {
   })
   test('none without today’s schedule', () => {
     expect(scheduledReturn({}, at(14, 10))).toBeNull()
+  })
+})
+
+describe('the day as runs, for the strip', () => {
+  test('equal half hours merge; the run with now is cut in two, what is before it is past', () => {
+    const cells = bools(TODAY)
+    expect(dayRuns(cells).map((r) => [r.from, r.to, r.on])).toEqual([
+      [0, 240, true], [240, 630, false], [630, 780, true], [780, 1170, false], [1170, 1320, true], [1320, 1440, false],
+    ])
+    expect(dayRuns(cells, 35).map((r) => [r.from, r.to, r.on, r.past])).toEqual([
+      [0, 240, true, true], [240, 630, false, true], [630, 780, true, true], [780, 1050, false, true],
+      [1050, 1170, false, false], [1170, 1320, true, false], [1320, 1440, false, false],
+    ])
+  })
+  test('hours with power', () => {
+    expect(onHours(bools(TODAY))).toBe(9)
+  })
+})
+
+describe('nextChanges', () => {
+  const days = { '2026-12-08': bools(TODAY) }
+  test('from now: when it changes, to what, and until when', () => {
+    expect(nextChanges(days, at(17, 51))).toEqual([
+      { at: new Date(at(19, 30)), on: true, until: new Date(at(22, 0)) },
+      { at: new Date(at(22, 0)), on: false, until: null }, // tomorrow not published: the end is not known
+    ])
+  })
+  test('across midnight once tomorrow is published; no more than asked', () => {
+    const two = { ...days, '2026-12-09': bools(ALL_ON) }
+    expect(nextChanges(two, at(17, 51))[1]).toEqual({ at: new Date(at(22, 0)), on: false, until: new Date(at(0, 0, 9)) })
+    expect(nextChanges(days, at(1, 0), 1)).toEqual([{ at: new Date(at(4, 0)), on: false, until: new Date(at(10, 30)) }])
+  })
+  test('nothing without today', () => {
+    expect(nextChanges({}, at(17, 51))).toEqual([])
   })
 })
 

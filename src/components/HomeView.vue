@@ -7,6 +7,7 @@ import { useStation, useStations } from '../devices/core/stations'
 import ConnectionBar from './ConnectionBar.vue'
 import DevicesSection from './DevicesSection.vue'
 import ScenarioList from './ScenarioList.vue'
+import ScheduleCard from './ScheduleCard.vue'
 
 defineProps<{ mode: 'simple' | 'detail' }>()
 const { state } = useStation()
@@ -75,6 +76,8 @@ const num = (v: number, digits?: number) => (digits === undefined ? String(v) : 
       </div>
     </div>
   </section>
+
+  <ScheduleCard />
 
   <!-- Folded by default: the overview says how many are on; the rows open with the chevron. -->
   <details class="fold">

@@ -15,6 +15,7 @@ import FlowCard from './FlowCard.vue'
 import LineChart from './LineChart.vue'
 import { outageLine } from './OutagesCard.vue'
 import RunwayCard from './RunwayCard.vue'
+import ScheduleCard from './ScheduleCard.vue'
 import ScenarioList from './ScenarioList.vue'
 import StationView from './StationView.vue'
 
@@ -484,5 +485,46 @@ describe('OutagesCard', () => {
   test('a row says what the battery gave: to the appliances and to the station itself, once counted', () => {
     expect(outageLine(o, now).used).toBe('з батареї 0,39 kWh: 0,20 приладам, ~0,19 — на саму станцію · 90 → 71 %')
     expect(outageLine({ ...o, ownKWh: null }, now).used).toBe('витрачено 0,20 kWh · 90 → 71 %')
+  })
+})
+
+describe('ScheduleCard', () => {
+  const TODAY = '111111112222222222222111112222222222222111112222' // 14.1 of ДнЕМ on 2026-12-08
+  test('the queue’s schedule as strips for today and tomorrow, and what comes next', async () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 8, 17, 51).getTime() })
+    const sch = useSchedule()
+    sch.queue.value = '14.1'
+    await nextTick() // the queue's watcher empties the days first
+    sch.days.value = { '2026-12-08': [...TODAY].map((c) => c === '1') }
+    const html = await render(ScheduleCard, {})
+    sch.queue.value = ''
+    await nextTick()
+    vi.useRealTimers()
+    const t = text(html)
+    expect(t).toMatch(/Графік відключень · черга 14\.1/)
+    expect(t).toMatch(/Сьогодні · світло 9 год/)
+    expect(t).toMatch(/Завтра · графіка ще немає/)
+    expect(t).toMatch(/19:30 — світло до 22:00/)
+    expect(t).toMatch(/22:00 — без світла, далі графіка ще немає/)
+    expect(html).toMatch(/aria-label="Сьогодні без світла 04:00–10:30, 13:00–19:30, 22:00–24:00"/)
+  })
+  test('nothing without a queue', async () => {
+    expect(await render(ScheduleCard, {})).not.toMatch(/Графік відключень/)
+  })
+  test('with nothing loaded yet it says whether it is loading or failed, not that there is no schedule', async () => {
+    const sch = useSchedule()
+    sch.queue.value = '14.1'
+    await nextTick()
+    const loading = text(await render(ScheduleCard, {}))
+    sch.state.value = 'error'
+    const failed = text(await render(ScheduleCard, {}))
+    sch.state.value = 'no-queue'
+    const unknown = text(await render(ScheduleCard, {}))
+    sch.queue.value = ''
+    await nextTick()
+    expect(loading).toMatch(/Завантажую графік…/)
+    expect(loading).not.toMatch(/графіка ще немає/)
+    expect(failed).toMatch(/Не вдалося завантажити графік\. Спробую знову за 15 хв\./)
+    expect(unknown).toMatch(/У графіку ДнЕМ немає черги 14\.1\./)
   })
 })

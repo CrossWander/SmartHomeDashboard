@@ -66,6 +66,44 @@ export function mergeDays(cached: ScheduleDays, fresh: ScheduleDays, nowMs: numb
   return Object.fromEntries(Object.entries({ ...cached, ...fresh }).filter(([d]) => d >= from))
 }
 
+export type Run = { from: number; to: number; on: boolean; past: boolean }
+
+/** A day as runs of equal half hours, minutes from midnight; the run with the half hour `now` is cut there. */
+export function dayRuns(cells: boolean[], now = -1): Run[] {
+  const out: Run[] = []
+  cells.forEach((on, i) => {
+    const past = i < now
+    const last = out.at(-1)
+    if (last && last.on === on && last.past === past) last.to += 30
+    else out.push({ from: i * 30, to: i * 30 + 30, on, past })
+  })
+  return out
+}
+
+export const onHours = (cells: boolean[]) => cells.filter(Boolean).length / 2
+
+export type Change = { at: Date; on: boolean; until: Date | null }
+
+/** The next changes from now over the published days; until null: the schedule after it is not out yet. */
+export function nextChanges(days: ScheduleDays, nowMs: number, max = 3): Change[] {
+  const now = new Date(nowMs)
+  const seq: { t: Date; on: boolean }[] = []
+  for (let d = 0; ; d++) {
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d)
+    const cells = days[dayKey(day)]
+    if (!cells) break
+    cells.forEach((on, i) => seq.push({ t: new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, i * 30), on }))
+  }
+  const out: Change[] = []
+  for (let j = Math.floor((now.getHours() * 60 + now.getMinutes()) / 30) + 1; j < seq.length; j++) {
+    if (seq[j].on === seq[j - 1].on) continue
+    if (out.length) out[out.length - 1].until = seq[j].t
+    if (out.length === max) break
+    out.push({ at: seq[j].t, on: seq[j].on, until: null })
+  }
+  return out
+}
+
 // Stored in the browser: the queue, and the last file's days for it (used offline).
 const QUEUE = 'smd-queue'
 const CACHE = 'smd-schedule'
@@ -93,7 +131,8 @@ export function useSchedule() {
       const q = queue.value
       if (!q) return
       try {
-        const res = await fetch(SCHEDULE_URL)
+        // GitHub sometimes holds the file for 15–30 s (seen live): give up and keep the last one rather than wait.
+        const res = await fetch(SCHEDULE_URL, { signal: AbortSignal.timeout(20_000) })
         if (!res.ok) throw new Error(`HTTP ${res.status}`)
         const fresh = parseSchedule(await res.json(), q)
         if (q !== queue.value) return // changed while loading

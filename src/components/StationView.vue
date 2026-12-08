@@ -14,6 +14,7 @@ import Glossary from './Glossary.vue'
 import MetricsTable from './MetricsTable.vue'
 import OutagesCard from './OutagesCard.vue'
 import RunwayCard from './RunwayCard.vue'
+import ScheduleCard from './ScheduleCard.vue'
 import StationChart from './StationChart.vue'
 import StationSettingsList from './StationSettingsList.vue'
 
@@ -40,6 +41,7 @@ const instant = computed(() => (status.value ? forecastDraw(status.value, driver
         <FlowCard :status="status" :settings="settings" />
       </div>
     </template>
+    <ScheduleCard />
     <OutagesCard />
     <Glossary />
   </div>
