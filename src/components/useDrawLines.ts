@@ -1,0 +1,30 @@
+// What the battery really gives, and the hint about sockets that cost more than they give: «Потоки енергії» and
+// «Текст» say both alike, from one place.
+import { computed } from 'vue'
+import type { BatteryDraw } from '../devices/core/energy'
+import { acOutEstimateW } from '../devices/fossibot/energy'
+import type { Status } from '../devices/fossibot/protocol'
+
+// stale: old numbers, nothing is said. draw: over the last 30 minutes; instant: now, from the station's forecast.
+export function useDrawLines(p: { status: Status; stale?: boolean; draw?: BatteryDraw | null; instant?: BatteryDraw | null }) {
+  // Now, from the forecast, so switching something off shows in a minute; the 30-minute average after it as the check.
+  const drawLine = computed(() => {
+    const { instant, draw } = p
+    const d = instant ?? draw
+    if (!d || p.stale) return ''
+    const tail = !instant ? ' (за 30 хв)' : draw ? `; за 30 хв у середньому ~${draw.lossW} W` : ''
+    return `З батареї йде ~${d.fromBatteryW} W: ${d.outW} W приладам, ~${d.lossW} W — на саму станцію${tail}`
+  })
+  // The station spends on itself half of what the sockets give or more: most of that is the sockets' inverter, so say
+  // what to do. Not «more than they give»: at 42–65 W out and ~45–58 W own the two cross every few seconds (live
+  // 2026-12-08), and the smoothed draw lags the output, so the hint blinked.
+  // ponytail: one threshold, it can still blink at ~2× the own draw (~110 W); hysteresis if a load sits there.
+  const idleHint = computed(() => {
+    const ac = acOutEstimateW(p.status)
+    const loss = p.instant?.lossW
+    if (p.stale || ac === null || !loss || loss * 2 < ac) return ''
+    const now = ac < 5 ? 'Розетки увімкнені, але нічого не беруть' : `Розетки віддають ~${ac} W`
+    return `${now}, а станція сама бере ~${loss} W — здебільшого це інвертор розеток. Що можна, живіть від USB-C чи 12 V, а розетки вимкніть.`
+  })
+  return { drawLine, idleHint }
+}

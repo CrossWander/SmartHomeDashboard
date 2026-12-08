@@ -4,9 +4,13 @@ import { chargeEtaMin } from '../devices/core/energy'
 import { CAPACITY_WH, acOutEstimateW } from '../devices/fossibot/energy'
 import type { Settings, Status } from '../devices/fossibot/protocol'
 import { formatDuration } from '../devices/core/runway'
+import type { BatteryDraw } from '../devices/core/energy'
+import { useDrawLines } from './useDrawLines'
 
 // settings: optional; without them the charging card does not say how long charging takes.
-const props = defineProps<{ status: Status; settings?: Settings | null }>()
+// stale, draw, instant: for what the battery really gives, said as in «Потоки енергії».
+const props = defineProps<{ status: Status; settings?: Settings | null; stale?: boolean; draw?: BatteryDraw | null; instant?: BatteryDraw | null }>()
+const { drawLine, idleHint } = useDrawLines(props)
 const usbW = computed(() => Math.round([...props.status.usbA, ...props.status.usbC].reduce((a, b) => a + b, 0)))
 const acW = computed(() => acOutEstimateW(props.status))
 const limit = computed(() => props.settings?.chargeLimit ?? 100)
@@ -33,6 +37,8 @@ const eta = computed(() => {
       <div class="row" :class="{ off: !status.outputs.usb }"><span>USB</span><b v-if="status.outputs.usb">{{ usbW }} W</b><span v-else>вимкнено</span></div>
       <div class="row" :class="{ off: !status.outputs.dc }"><span>Вихід 12 V</span><span>{{ status.outputs.dc ? 'увімкнено' : 'вимкнено' }}</span></div>
     </div>
+    <p v-if="drawLine" class="draw">{{ drawLine }}</p>
+    <p v-if="idleHint" class="hint">{{ idleHint }}</p>
   </section>
 
   <section class="card stack" aria-label="Заряджання">
@@ -53,6 +59,8 @@ const eta = computed(() => {
 .stack { gap: 12px; }
 .text { margin: 0; font-size: 14px; color: var(--text-2); line-height: 1.5; }
 .rows { display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.draw { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
+.hint { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--raised); border: 1px solid var(--line); font-size: 14px; line-height: 1.45; color: var(--text-2); }
 .row { display: flex; justify-content: space-between; color: var(--text-2); }
 .row b { color: var(--text); }
 .row.off { color: var(--muted); }

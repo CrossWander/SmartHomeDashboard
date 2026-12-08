@@ -38,7 +38,7 @@ const instant = computed(() => (status.value ? forecastDraw(status.value, driver
       <RunwayCard :status="status" :stale="stale" :as-of="lastUpdate" :limit="settings?.chargeLimit" :instant="instant" />
       <div class="grid" :class="{ dim: stale }">
         <ChargeCard :status="status" :settings="settings" :stale="stale" />
-        <FlowCard :status="status" :settings="settings" />
+        <FlowCard :status="status" :settings="settings" :stale="stale" :draw="draw" :instant="instant" />
       </div>
     </template>
     <ScheduleCard />

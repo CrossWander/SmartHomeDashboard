@@ -29,6 +29,15 @@ beforeEach(() => vi.stubGlobal('localStorage', { getItem: () => null, setItem: (
 afterEach(() => vi.unstubAllGlobals())
 
 describe('FlowCard', () => {
+  test('«Текст» says what the battery really gives, and that the sockets cost more than they give, as the drawing does', async () => {
+    const s = status({ soc: 80.5, outTotal: 42, minutesLeft: 1016, outputs: { usb: false, dc: false, ac: true, light: false } })
+    const instant = { fromBatteryW: 97, outW: 42, lossW: 55 }
+    const t = text(await render(FlowCard, { status: s, instant, draw: { fromBatteryW: 98, outW: 50, lossW: 48 } }))
+    expect(t).toMatch(/З батареї йде ~97 W: 42 W приладам, ~55 W — на саму станцію; за 30 хв у середньому ~48 W/)
+    expect(t).toMatch(/Розетки віддають ~42 W, а станція сама бере ~55 W/)
+    expect(text(await render(FlowCard, { status: s, instant, stale: true }))).not.toMatch(/З батареї йде|Розетки віддають/)
+  })
+
   test('grid on and battery full: the appliances run from the grid, nothing is charging', async () => {
     const s = status({ soc: 100, gridHz: 50, acIn: 160, inTotal: 160, outTotal: 150 })
     const t = text(await render(FlowCard, { status: s, settings }))
