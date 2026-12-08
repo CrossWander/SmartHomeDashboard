@@ -12,6 +12,7 @@ import EnergyFlowCard from './EnergyFlowCard.vue'
 import { flowView } from './flowView'
 import FlowCard from './FlowCard.vue'
 import LineChart from './LineChart.vue'
+import { outageLine } from './OutagesCard.vue'
 import RunwayCard from './RunwayCard.vue'
 import ScenarioList from './ScenarioList.vue'
 import StationView from './StationView.vue'
@@ -455,5 +456,15 @@ describe('EnergyFlowCard', () => {
     const plain = await render(DevicesSection, { mode: 'simple' })
     expect(plain).not.toMatch(/aria-label="Заряд/)
     expect(plain).toMatch(/class="value"[^>]*>41 %/)
+  })
+})
+
+describe('OutagesCard', () => {
+  const o = { start: new Date(2026, 11, 8, 8, 0).getTime(), end: new Date(2026, 11, 8, 12, 0).getTime(), minutes: 240, usedKWh: 0.2, ownKWh: 0.19, socFrom: 90, socTo: 70.9 }
+  const now = new Date(2026, 11, 8, 13, 0).getTime()
+
+  test('a row says what the battery gave: to the appliances and to the station itself, once counted', () => {
+    expect(outageLine(o, now).used).toBe('з батареї 0,39 kWh: 0,20 приладам, ~0,19 — на саму станцію · 90 → 71 %')
+    expect(outageLine({ ...o, ownKWh: null }, now).used).toBe('витрачено 0,20 kWh · 90 → 71 %')
   })
 })

@@ -23,9 +23,14 @@ export function outageLine(o: Outage, nowMs: number): { when: string; used: stri
     const to = day(o.end, nowMs)
     when = `${from} ${start}–${to === from ? '' : `${to} `}${clock(new Date(o.end))} · ${formatDuration(o.minutes)}`
   }
+  // As the draw line of «Потоки енергії»: what the battery gave, to the appliances and to the station itself.
+  const energy =
+    o.ownKWh === null
+      ? `витрачено ${kwh(o.usedKWh)} kWh`
+      : `з батареї ${kwh(o.usedKWh + o.ownKWh)} kWh: ${kwh(o.usedKWh)} приладам, ~${kwh(o.ownKWh)} — на саму станцію`
   return {
     when: when[0].toUpperCase() + when.slice(1),
-    used: `витрачено ${kwh(o.usedKWh)} kWh · ${Math.round(o.socFrom)} → ${Math.round(o.socTo)} %`,
+    used: `${energy} · ${Math.round(o.socFrom)} → ${Math.round(o.socTo)} %`,
   }
 }
 </script>

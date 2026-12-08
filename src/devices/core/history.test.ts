@@ -37,14 +37,14 @@ describe('outages', () => {
   test('a finished outage between grid minutes, with energy used and charge drop', () => {
     const p = [...run(at(12, 0), 5, true), ...run(at(12, 5), 5, false), ...run(at(12, 10), 2, true)]
     expect(outages(p, at(13, 0))).toEqual([
-      { start: at(12, 5), end: at(12, 10), minutes: 5, usedKWh: 0.05, socFrom: 80, socTo: 76 },
+      { start: at(12, 5), end: at(12, 10), minutes: 5, usedKWh: 0.05, ownKWh: null, socFrom: 80, socTo: 76 },
     ])
   })
 
   test('an outage still going on has no end and lasts until now', () => {
     const p = [...run(at(12, 0), 3, true), ...run(at(12, 3), 10, false)]
     expect(outages(p, at(12, 14, 30))).toEqual([
-      { start: at(12, 3), end: null, minutes: 12, usedKWh: 0.1, socFrom: 80, socTo: 71 },
+      { start: at(12, 3), end: null, minutes: 12, usedKWh: 0.1, ownKWh: null, socFrom: 80, socTo: 71 },
     ])
   })
 
@@ -81,6 +81,18 @@ describe('outages', () => {
   test('energy used across a gap counts the charge the battery lost during it', () => {
     const p = [...run(at(9, 0), 3, false, 80), ...run(at(10, 0), 2, false, 70), ...run(at(10, 2), 1, true)]
     expect(outages(p, at(12, 0), 2048)[0].usedKWh).toBe(0.21) // 50 Wh recorded + 8 % of 2048 Wh
+  })
+
+  test('what the station spent itself: the charge the battery lost past what went out', () => {
+    // 4 hours at 50 W out, 90 → 70.9 % (391 Wh of 2048): 200 Wh to the appliances, the rest the station's own.
+    const four = (over: Partial<Point> = {}): Point[] => [
+      ...Array.from({ length: 240 }, (_, i) => ({ t: at(8, 0) + i * 60_000, soc: Math.round((90 - i * 0.08) * 10) / 10, inW: 0, outW: 50, grid: false, ...(i === 100 ? over : {}) })),
+      { t: at(12, 0), soc: 71, inW: 0, outW: 50, grid: true },
+    ]
+    expect(outages(four(), at(13, 0), 2048)[0]).toMatchObject({ usedKWh: 0.2, ownKWh: 0.19 })
+    expect(outages(four({ inW: 300 }), at(13, 0), 2048)[0].ownKWh).toBeNull() // the sun charged it meanwhile
+    expect(outages(four(), at(13, 0))[0].ownKWh).toBeNull() // no battery size
+    expect(outages(four().slice(-13), at(13, 0), 2048)[0].ownKWh).toBeNull() // under 1 %: mostly rounding
   })
 
   /** n one-minute points without the grid at a steady charge, 50 W out. */

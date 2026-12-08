@@ -43,7 +43,8 @@ export class MinuteAggregator {
 /** Stored history covers a week, for the 7-day chart. */
 export const trimHistory = (points: Point[], nowMs: number) => points.filter((p) => p.t >= nowMs - 7 * DAY)
 
-export type Outage = { start: number; end: number | null; minutes: number; usedKWh: number; socFrom: number; socTo: number }
+/** usedKWh: what went out (plus the charge lost in gaps); ownKWh: what the station spent itself, null when not counted. */
+export type Outage = { start: number; end: number | null; minutes: number; usedKWh: number; ownKWh: number | null; socFrom: number; socTo: number }
 
 const GAP = 2 * MINUTE
 
@@ -94,12 +95,18 @@ export function outages(points: Point[], nowMs: number, capacityWh = 0): Outage[
       const prev = run[i - 1]
       if (prev && p.t - prev.t > GAP) wh += (Math.max(0, prev.soc - p.soc) / 100) * capacityWh
     })
+    // The station's own: what the charge lost past what went out. Not with the sun charging it meanwhile, nor on a
+    // drop under 1 % (a 0.1 % step is 2 Wh, so it would be mostly rounding).
+    const drop = run[0].soc - last.soc
+    const own = (drop / 100) * capacityWh - wh
+    const counted = capacityWh > 0 && drop >= 1 && own >= 0 && !run.some((p) => p.inW > 4)
     if (ms >= 2 * MINUTE)
       out.push({
         start: run[0].t,
         end,
         minutes: Math.round(ms / MINUTE),
         usedKWh: Math.round(wh / 10) / 100,
+        ownKWh: counted ? Math.round(own / 10) / 100 : null,
         socFrom: run[0].soc,
         socTo: last.soc,
       })
