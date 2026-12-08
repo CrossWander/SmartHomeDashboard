@@ -549,6 +549,22 @@ describe('ScheduleCard', () => {
     // Only today is published: why there is no «Завтра».
     expect(t).toMatch(/Графік на завтра ДТЕК ще не опублікував — він з’явиться тут, щойно вийде\./)
   })
+  test('what the stations saw today against the schedule: a row under the light, said under the hours; folded, since when', async () => {
+    ownSamples('card-test', true).value = Array(10).fill(45)
+    const st = station()
+    const t0 = new Date(2026, 11, 8).getTime()
+    // Off 04:05–10:40 and again from 11:20, every minute recorded until now.
+    st.history.value = Array.from({ length: 11 * 60 + 50 }, (_, i) => ({ t: t0 + i * 60_000, soc: 60, inW: 0, outW: 50, grid: !((i >= 245 && i < 640) || i >= 680) }))
+    st.status.value = status({ soc: 62, outTotal: 50 })
+    const open = text(await card([st]))
+    scheduleFolded.value = true
+    const folded = text(await card([st]))
+    ownSamples('card-test', true).value = []
+    expect(open).toMatch(/Світло Фактично Заряд, %/)
+    expect(open).toMatch(/Фактично світла не було: 04:05–10:40, з 11:20 — 7 год 5 хв\. Поза графіком — 40 хв, а під час графіка світло ще було 5 хв\./)
+    expect(folded).toMatch(/зараз · з 11:20 без світла · 62 %/) // the schedule had power then: since when, the station says
+    expect(folded).toMatch(/Сьогодні без світла 7 год 5 хв — на 35 хв більше, ніж за графіком\./)
+  })
   test('folded until the user unfolds it, and then kept unfolded', async () => {
     const fresh = async (stored: string | null) => {
       vi.resetModules()

@@ -3,8 +3,10 @@
 // hour by hour with the past shaded and a tab at now, and the charge: recorded until now, a forecast after. Only on «Огляд», for every
 // station of the house (on a station's page it was too much, the user said). Without a queue nothing, or with askQueue a
 // field for it: the user did not find it in «Налаштування». «Змінити чергу» opens the same field with the queue in it. The chevron
-// folds it to now and the next two things that happen, one setting for every page.
+// folds it to now and the next two things that happen, one setting for every page. «Фактично»: today as the stations saw
+// it, against the schedule.
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { actualDay } from '../devices/core/actual'
 import { batteryOf, houseForecast, type Battery } from '../devices/core/hourly'
 import { clock } from '../devices/core/runway'
 import { lightAt, useSchedule, validQueue } from '../devices/core/schedule'
@@ -57,6 +59,18 @@ const f = computed(() => {
 })
 const dayIdx = ref(0)
 const view = computed(() => f.value.days[dayIdx.value] ?? f.value.days[0])
+const fact = computed(() => {
+  const today = f.value.days[0]
+  return today ? actualDay(props.stations.map((st) => st.history.value), today.start, now.value, (t) => lightAt(days.value, t)) : null
+})
+const factToday = computed(() => (view.value === f.value.days[0] ? fact.value : null))
+const keys = computed(() => KEYS.filter((k) => factToday.value?.segments.some((g) => g.kind === k.kind)))
+// The outage going on now: since when the stations saw it, over the schedule's guess.
+const chain = computed(() => {
+  const c = f.value.chain
+  const since = fact.value?.since
+  return since != null && c[0]?.icon === 'off' ? [{ ...c[0], when: `зараз · з ${clock(new Date(since))}` }, ...c.slice(1)] : c
+})
 const DAY = 86_400_000
 const at = (t: number) => `${((t - view.value.start) / DAY) * 100}%`
 const nowAt = computed(() => (view.value && now.value >= view.value.start && now.value < view.value.start + DAY ? at(now.value) : null))
@@ -98,6 +112,11 @@ const noTomorrow = computed(() => lightAt(days.value, new Date(now.value).setHou
 const pad = (h: number) => String(h).padStart(2, '0')
 const BULB = 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3z'
 const TONE = { on: 'var(--ok)', off: 'var(--warn)', empty: 'var(--warn)', later: 'var(--muted)' }
+const KEYS = [
+  { kind: 'off', text: 'станції бачили: світла немає' },
+  { kind: 'on', text: 'світло було' },
+  { kind: 'unseen', text: 'сайт був закритий' },
+]
 </script>
 
 <template>
@@ -125,16 +144,19 @@ const TONE = { on: 'var(--ok)', off: 'var(--warn)', empty: 'var(--warn)', later:
     <p v-if="typedWrong" class="foot warn">Черга записується так: 14.1 — номер, крапка, підчерга.</p>
     <p v-if="!queue" class="foot">Дніпро, ДнЕМ. Графік береться з відкритого джерела, ваша черга лишається в цьому браузері.</p>
     <p v-else-if="problem" class="problem">{{ problem }}</p>
-    <ol v-else-if="scheduleFolded" class="chain">
-      <li v-for="(s, i) in f.chain" :key="i" :class="{ alert: s.warn }">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" :stroke="TONE[s.icon]" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <template v-if="s.icon === 'on' || s.icon === 'off'"><path :d="BULB" /><path v-if="s.icon === 'off'" d="M4 4l16 16" /></template>
-          <template v-else-if="s.icon === 'empty'"><rect x="2" y="7" width="17" height="10" rx="2" /><path d="M22 11v2M5 10v4" /></template>
-          <template v-else><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></template>
-        </svg>
-        <div><small>{{ s.when }}</small><b>{{ s.text }}</b></div>
-      </li>
-    </ol>
+    <template v-else-if="scheduleFolded">
+      <ol class="chain">
+        <li v-for="(s, i) in chain" :key="i" :class="{ alert: s.warn }">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" :stroke="TONE[s.icon]" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <template v-if="s.icon === 'on' || s.icon === 'off'"><path :d="BULB" /><path v-if="s.icon === 'off'" d="M4 4l16 16" /></template>
+            <template v-else-if="s.icon === 'empty'"><rect x="2" y="7" width="17" height="10" rx="2" /><path d="M22 11v2M5 10v4" /></template>
+            <template v-else><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></template>
+          </svg>
+          <div><small>{{ s.when }}</small><b>{{ s.text }}</b></div>
+        </li>
+      </ol>
+      <p v-if="fact" class="foot">{{ fact.short }}</p>
+    </template>
     <template v-else>
       <p class="lead">
         {{ f.lead }}
@@ -166,12 +188,24 @@ const TONE = { on: 'var(--ok)', off: 'var(--warn)', empty: 'var(--warn)', later:
                 <path v-if="!h.light" d="M4 4l16 16" />
               </svg>
             </div>
+            <template v-if="factToday">
+              <div class="rl">Фактично</div>
+              <div class="fact" aria-hidden="true">
+                <div v-for="g in factToday.segments" :key="g.from" :class="`k-${g.kind}`" :style="{ left: at(g.from), width: at(view.start + g.to - g.from) }" />
+              </div>
+            </template>
             <div class="rl">Заряд, %</div>
             <div v-for="h in view.hours" :key="`c${h.t}`" class="soc" :class="{ warn: h.empty }">
               {{ h.soc === null ? '—' : h.t > now ? `≈${h.soc}` : h.soc }}
             </div>
             <div class="rl" /><div class="tab" />
           </div>
+        </div>
+      </div>
+      <div v-if="factToday" class="factsum">
+        <p>{{ factToday.text }}</p>
+        <div class="keys">
+          <span v-for="k in keys" :key="k.kind"><i :class="`k-${k.kind}`" />{{ k.text }}</span>
         </div>
       </div>
       <p v-if="f.charge !== 'ok'" class="why">{{ why }}</p>
@@ -214,10 +248,23 @@ const TONE = { on: 'var(--ok)', off: 'var(--warn)', empty: 'var(--warn)', later:
 .titles { grid-column: span 24; height: 30px; }
 .tab { grid-column: span 24; height: 30px; }
 /* The row names stay put while the hours scroll under them on a phone, over the shade and the outages. */
-.rl { position: sticky; left: 0; z-index: 2; align-self: stretch; display: flex; align-items: center; background: var(--surface); font-size: 14px; color: var(--text-2); }
+.rl { position: sticky; left: 0; z-index: 3; align-self: stretch; display: flex; align-items: center; background: var(--surface); font-size: 14px; color: var(--text-2); }
 .hour { padding: 6px 0 12px; text-align: center; font-size: 13px; color: var(--muted); }
 .icon { display: flex; justify-content: center; padding: 12px 0; }
 .soc { padding: 12px 0; text-align: center; font-size: 13px; font-weight: 600; }
+/* «Фактично»: over the shade, so the day gone shows what the stations saw against the schedule above it. */
+.fact { grid-column: span 24; position: relative; z-index: 2; height: 30px; }
+.fact div { position: absolute; top: 11px; height: 8px; }
+.fact div:first-child { border-radius: 4px 0 0 4px; }
+.fact div:last-child { border-radius: 0 4px 4px 0; }
+.k-off { background: #E8743B; }
+.k-on { background: #2C4A3A; }
+.k-unseen { background: repeating-linear-gradient(135deg, #6B717C 0 3px, var(--surface) 3px 7px); }
+.factsum { display: flex; flex-direction: column; gap: 6px; }
+.factsum p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--text-2); }
+.keys { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--muted); }
+.keys span { display: inline-flex; align-items: center; gap: 6px; }
+.keys i { width: 18px; height: 8px; border-radius: 4px; }
 /* Folded: now and what comes next, one after another; on a phone one under another. */
 .chain { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 34px; margin: 0; padding: 0; list-style: none; }
 .chain li { position: relative; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 14px; background: var(--raised); }
