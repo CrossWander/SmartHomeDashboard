@@ -182,9 +182,10 @@ const TONE = { on: 'var(--ok)', off: 'var(--warn)', empty: 'var(--warn)', later:
 </template>
 
 <style scoped>
-.head { position: relative; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; }
+/* As tall folded as unfolded (the button sets it): folding moves nothing but what is below. */
+.head { position: relative; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px; min-height: 44px; }
 .head:has(.fold) { padding-right: 56px; }
-.fold { position: absolute; top: -10px; right: 0; display: inline-flex; align-items: center; justify-content: center; width: 44px; min-height: 44px; padding: 0; }
+.fold { position: absolute; top: 0; right: 0; display: inline-flex; align-items: center; justify-content: center; width: 44px; min-height: 44px; padding: 0; }
 .head h2 { font-size: 18px; font-weight: 700; }
 .when { font-size: 13px; color: var(--muted); }
 .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
