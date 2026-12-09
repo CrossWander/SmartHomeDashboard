@@ -28,6 +28,9 @@ const label = (r: Rule) => {
   const row = ROW[r.id]
   return [row.before, row.field ? cond(r)[row.field] : '', row.after].filter((x) => x !== '' && x !== undefined).join(' ')
 }
+// The field keeps only its unit on its line («30 хв»); the rest of the words wrap on a phone.
+const unit = (after?: string) => after?.split(' ')[0]
+const tail = (after?: string) => after?.split(' ').slice(1).join(' ')
 const rows = computed(() => rules.value.map((r) => ({ r, row: ROW[r.id], ok: known(r.when[0]), st: ruleState(r, firedAt.value[id.value ?? '']?.[r.id] ?? null, since.value[id.value ?? '']?.[r.id] ?? null, ctx.value) })))
 </script>
 
@@ -37,7 +40,8 @@ const rows = computed(() => rules.value.map((r) => ({ r, row: ROW[r.id], ok: kno
       <div class="what">
         <div v-if="row.field" class="t">
           <label :for="`scn-${r.id}`">{{ row.before }}</label>
-          <span class="val"><input :id="`scn-${r.id}`" v-model.number="cond(r)[row.field]" type="number" min="0" :max="row.max" class="num" :aria-invalid="!ok" />{{ row.after }}</span>
+          <span class="val"><input :id="`scn-${r.id}`" v-model.number="cond(r)[row.field]" type="number" min="0" :max="row.max" class="num" :aria-invalid="!ok" />{{ unit(row.after) }}</span>
+          <span v-if="tail(row.after)">{{ tail(row.after) }}</span>
         </div>
         <div v-else class="t">{{ label(r) }}</div>
         <div v-if="!ok" class="st bad" role="status">Вкажіть число від 0 до {{ row.max }} — інакше не спрацює.</div>
@@ -56,7 +60,7 @@ const rows = computed(() => rules.value.map((r) => ({ r, row: ROW[r.id], ok: kno
 .list > :last-child, .list > :slotted(:last-child) { border-bottom: 0; }
 .what { flex: 1; min-width: 0; }
 .t { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-weight: 600; font-size: 15px; }
-/* The field and its unit stay on one line. */
+/* The field and its unit stay on one line; the words after the unit wrap. */
 .val { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
 .num { width: 76px; min-height: 40px; padding: 0 10px; border-radius: 10px; border: 1px solid #333842; background: var(--bg); color: var(--text); font: 600 15px 'Inter Variable', sans-serif; }
 .num[aria-invalid='true'] { border-color: var(--err); }
