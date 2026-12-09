@@ -306,7 +306,7 @@ describe('IndexedDB storage', () => {
     const db = (closed: boolean) => ({
       transaction: () => {
         if (closed) throw new DOMException('The database connection is closing.', 'InvalidStateError')
-        return {
+        const tx: { oncomplete?: () => void; objectStore: () => unknown } = {
           objectStore: () => ({
             get: (k: string) => {
               const r: Req = {}
@@ -320,6 +320,8 @@ describe('IndexedDB storage', () => {
             delete: (k: string) => data.delete(k),
           }),
         }
+        setTimeout(() => tx.oncomplete?.()) // after every request: they settle in microtasks
+        return tx
       },
     })
     const idb = {
@@ -419,6 +421,31 @@ describe('IndexedDB storage', () => {
   })
 
   const raw = (t: number, v: number): RawMinute => ({ t, s: Array(80).fill(v) })
+
+  test('a backup takes every station’s history and raw days, and gives them back in place of all that is stored', async () => {
+    const { dumpDays, replaceDays, saveHistory, saveRaw } = await storage()
+    const idb = fakeIndexedDB(false)
+    vi.stubGlobal('indexedDB', idb)
+    await saveHistory('A', [pt(at(10, 0))])
+    await saveRaw('A', raw(at(10, 0), 1))
+    await saveHistory('B', [pt(at(10, 1))])
+    idb.data.set('fossibot-history', [pt(1)]) // not yet taken by a station: not a day of one
+    const days = await dumpDays()
+    expect(days).toEqual({
+      'history:A:2026-11-30': [pt(at(10, 0))],
+      'raw:A:2026-11-30': [raw(at(10, 0), 1)],
+      'history:B:2026-11-30': [pt(at(10, 1))],
+    })
+    await saveHistory('C', [pt(at(11, 0))])
+    await replaceDays({ 'history:A:2026-11-29': [pt(at(9, 0))] })
+    expect(Object.fromEntries(idb.data)).toEqual({ 'history:A:2026-11-29': [pt(at(9, 0))] })
+  })
+
+  test('a failed restore says so instead of passing quietly', async () => {
+    const { replaceDays } = await storage()
+    vi.stubGlobal('indexedDB', fakeIndexedDB()) // the connection is already closed
+    await expect(replaceDays({})).rejects.toThrow()
+  })
 
   test('raw registers: each minute goes into its day and comes back in time order', async () => {
     const { saveRaw, loadRaw } = await storage()

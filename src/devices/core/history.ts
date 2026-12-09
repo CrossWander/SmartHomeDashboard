@@ -379,6 +379,35 @@ export async function dropStationData(id: string): Promise<void> {
   }
 }
 
+/** Every station's stored days, history and raw, by key: for a backup. */
+export async function dumpDays(): Promise<Record<string, unknown>> {
+  try {
+    const store = (await db()).transaction('kv', 'readonly').objectStore('kv')
+    const keys = ((await req(store.getAllKeys())) as string[]).filter((k) => k.startsWith('history:') || k.startsWith('raw:'))
+    return Object.fromEntries(await Promise.all(keys.map(async (k) => [k, await req(store.get(k))])))
+  } catch (e) {
+    dbp = undefined // a closed connection: the next try opens a fresh one
+    throw e
+  }
+}
+
+/** Puts the days of a backup in place of everything stored; resolves once they are written, throws if they are not. */
+export async function replaceDays(days: Record<string, unknown>): Promise<void> {
+  try {
+    const tx = (await db()).transaction('kv', 'readwrite')
+    const store = tx.objectStore('kv')
+    for (const k of (await req(store.getAllKeys())) as string[]) store.delete(k)
+    for (const [k, v] of Object.entries(days)) store.put(v, k)
+    await new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve()
+      tx.onerror = tx.onabort = () => reject(tx.error)
+    })
+  } catch (e) {
+    dbp = undefined
+    throw e
+  }
+}
+
 /** A row per minute: st0..st79, then set0..set79 carried on from the last settings read. Same Excel format as historyCsv. */
 export function rawCsv(minutes: RawMinute[]): string {
   const names = (p: string) => Array.from({ length: 80 }, (_, i) => `${p}${i}`)

@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { version } from '../../package.json'
+import { makeBackup, parseBackup, restoreBackup } from '../devices/core/backup'
+import { stamp } from '../devices/core/history'
 import { useStationName } from '../devices/core/name'
 import { clock } from '../devices/core/runway'
 import { useSchedule, validQueue } from '../devices/core/schedule'
@@ -36,6 +38,36 @@ function forget() {
   if (!confirm(`Прибрати «${name.value}» з сайту разом з її історією?`)) return
   remove(st)
   location.hash = ''
+}
+
+// A backup of all the site keeps in this browser. Restoring replaces it and reloads, so every page reads it afresh.
+const backupNote = ref('')
+const fileInput = ref<HTMLInputElement>()
+const WHEN = new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
+async function saveBackup() {
+  try {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(await makeBackup(Date.now()))], { type: 'application/json' }))
+    Object.assign(document.createElement('a'), { href: url, download: `smd-backup-${stamp(Date.now()).slice(0, 10)}.json` }).click()
+    setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    backupNote.value = ''
+  } catch {
+    backupNote.value = 'Не вдалося зібрати копію: браузер не дав прочитати збережене.'
+  }
+}
+async function restore(e: Event) {
+  const input = e.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = '' // the same file can be picked again
+  if (!file) return
+  const b = parseBackup(await file.text())
+  if (!b) return void (backupNote.value = 'Це не резервна копія сайту — нічого не змінено.')
+  if (!confirm(`Замінити всі дані сайту даними з копії від ${WHEN.format(b.saved)}? Поточні буде втрачено.`)) return
+  try {
+    await restoreBackup(b)
+    location.reload()
+  } catch {
+    backupNote.value = 'Не вдалося відновити: браузер не дав записати дані.'
+  }
 }
 </script>
 
@@ -122,6 +154,20 @@ function forget() {
     </section>
 
     <section class="card stack">
+      <h2>Резервна копія</h2>
+      <p class="muted">
+        Усе, що сайт зберігає в цьому браузері, одним файлом: історія за тиждень, запис регістрів, цикли батареї, назви станцій,
+        черга, сценарії — для всіх станцій. Щоб перенести на інший пристрій або повернути, якщо дані браузера очистять.
+      </p>
+      <div class="buttons">
+        <button type="button" @click="saveBackup">Зберегти копію</button>
+        <button type="button" class="ghost" @click="fileInput?.click()">Відновити з файлу</button>
+      </div>
+      <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="restore" />
+      <p v-if="backupNote" class="note error">{{ backupNote }}</p>
+    </section>
+
+    <section class="card stack">
       <h2>Про застосунок</h2>
       <p class="muted">
         SmartHomeDashboard {{ version }} ·
@@ -141,4 +187,5 @@ p { margin: 0; }
 .share .note { margin-top: 4px; font-size: 13px; line-height: 1.45; }
 .name { width: 100%; max-width: 420px; min-height: 48px; padding: 0 14px; border-radius: 10px; border: 1px solid #333842; background: var(--bg); color: var(--text); font: 600 17px var(--display); }
 .queue { max-width: 160px; }
+.buttons { display: flex; flex-wrap: wrap; gap: 10px; }
 </style>
