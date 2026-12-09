@@ -1,5 +1,5 @@
 import { effectScope, onScopeDispose, ref, watch, type Ref } from 'vue'
-import { outages, type Point } from './history'
+import { outages, type Outage, type Point } from './history'
 import { stationName } from './name'
 import { returnMoment } from './powerReturn'
 import { nextOutage, useSchedule } from './schedule'
@@ -161,13 +161,19 @@ export function describeCondition(c: Condition): string {
   }
 }
 
-/** The notification's text when the condition comes true; s: the reading that made it true, for what the station says. */
-export function messageOf(c: Condition, s: Reading | null = null): string {
+/**
+ * The notification's text when the condition comes true; s: the reading that made it true, for what the station says;
+ * last: the outage the grid came back from (lastOutage), for what it took.
+ */
+export function messageOf(c: Condition, s: Reading | null = null, last: Outage | null = null): string {
   switch (c.kind) {
     case 'socBelow': return `Заряд станції нижче ${c.pct} %`
     case 'socAbove': return `Заряд станції вище ${c.pct} %`
     case 'gridOff': return 'Зникло світло — станція працює від батареї'
-    case 'gridOn': return 'Світло повернулося'
+    case 'gridOn':
+      if (!last) return 'Світло повернулося'
+      return `Світло повернулося. Його не було ${formatDuration(last.minutes)}: витрачено ${last.usedKWh.toFixed(2).replace('.', ',')} kWh, ` +
+        `заряд ${Math.round(last.socFrom)} → ${Math.round(last.socTo)} %`
     case 'shortOfReturn': return 'Станція сяде раніше, ніж дадуть світло — зменште навантаження'
     case 'charged': return 'Станцію заряджено до межі'
     case 'linkLost': return `Немає зв’язку зі станцією ${c.min} хв`
@@ -261,6 +267,15 @@ export function gridSince(history: Point[], nowMs: number, live: LiveGrid | null
   const last = outages(history, nowMs)[0]
   if (!last) return { off: null, on: null }
   return last.end === null ? { off: last.start, on: null } : { off: null, on: last.end }
+}
+
+/**
+ * The outage the grid came back from at gridOnSince, as the minute history saw it; null when it missed it — a blink
+ * shorter than a minute, the site closed meanwhile — or the grid is still off.
+ */
+export function lastOutage(history: Point[], x: Ctx, capacityWh: number): Outage | null {
+  const o = outages(history, x.now, capacityWh)[0]
+  return o?.end != null && x.gridOnSince !== null && Math.abs(o.end - x.gridOnSince) <= 3 * MIN ? o : null
 }
 
 // The notification settings before scenarios existed; turned into rules once.
@@ -366,8 +381,8 @@ export async function notify(title: string, body: string, tag: string) {
 }
 
 /** Sends the rule's notification, titled with the station's name; one per station and rule, the newest replacing the last. */
-export const runActions = (r: Rule, title: string, station: string, s: Reading | null = null) =>
-  notify(title, messageOf(r.when[0], s), `${station}:${r.id}`).catch(() => {})
+export const runActions = (r: Rule, title: string, station: string, s: Reading | null = null, last: Outage | null = null) =>
+  notify(title, messageOf(r.when[0], s, last), `${station}:${r.id}`).catch(() => {})
 
 /** Checks the rules on every station update and every half minute (time-based conditions). */
 export function watchScenarios(st: Station) {
@@ -389,11 +404,14 @@ export function watchScenarios(st: Station) {
     const id = st.id.value // a new station has none until it is connected
     if (!st.status.value || !id) return
     const now = Date.now() // one moment for firing and "since": a later look would make a fresh firing seem older
-    const r = stepRules(rules.value, was, firedAt.value[id] ?? {}, ctxOf(st, now))
+    const x = ctxOf(st, now)
+    const r = stepRules(rules.value, was, firedAt.value[id] ?? {}, x)
     was = r.was
     since.value = { ...since.value, [id]: sinceOf(since.value[id] ?? {}, was, now) }
-    if (r.fired.length) firedAt.value = { ...firedAt.value, [id]: r.firedAt }
-    for (const f of r.fired) void runActions(f.rule, stationName(st.deviceName.value, st.driver.model), id, st.status.value)
+    if (!r.fired.length) return
+    firedAt.value = { ...firedAt.value, [id]: r.firedAt }
+    const last = lastOutage(st.history.value, x, st.driver.capacityWh) // only when something fired: a week of minutes to walk
+    for (const f of r.fired) void runActions(f.rule, stationName(st.deviceName.value, st.driver.model), id, st.status.value, last)
   }
   watch(st.status, (s) => {
     if (s) {

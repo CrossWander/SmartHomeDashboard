@@ -4,7 +4,7 @@ import { decodeSettings } from '../fossibot/protocol'
 import { regsFrom, status } from '../fossibot/fixtures'
 import type { Point } from './history'
 import {
-  BUILTIN, checkCondition, sinceOf, describeCondition, gridSince, messageOf, ruleState, rulesFromPrefs, stepRules, trackGrid, trackIdle,
+  BUILTIN, checkCondition, sinceOf, describeCondition, gridSince, lastOutage, messageOf, ruleState, rulesFromPrefs, stepRules, trackGrid, trackIdle,
   type Condition, type Ctx, type Rule,
 } from './scenarios'
 
@@ -198,6 +198,51 @@ describe('texts', () => {
     expect(messageOf({ kind: 'socBelow', pct: 25 })).toBe('Заряд станції нижче 25 %')
     expect(messageOf({ kind: 'gridOff', min: 0 })).toBe('Зникло світло — станція працює від батареї')
     expect(messageOf({ kind: 'linkLost', min: 15 })).toBe('Немає зв’язку зі станцією 15 хв')
+  })
+})
+
+describe('the outage the grid came back from', () => {
+  // 3 h 40 min without the grid, 175 W out, the charge 73 → 42 %; the grid back 5 min ago.
+  const minute = (t: number, grid: boolean, soc: number): Point => ({ t, soc, inW: 0, outW: grid ? 0 : 175, grid })
+  const off = Array.from({ length: 220 }, (_, i) => minute(now - 225 * MIN + i * MIN, false, 73 - (31 * i) / 219))
+  const on = Array.from({ length: 5 }, (_, i) => minute(now - 5 * MIN + i * MIN, true, 42))
+  const back = ctx({ status: status({ gridHz: 50 }), gridOffSince: null, gridOnSince: now - 5 * MIN })
+
+  test('«Світло повернулося» says how long it was off and what it took', () => {
+    const o = lastOutage([...off, ...on], back, 0)
+    expect(messageOf({ kind: 'gridOn', min: 2 }, null, o)).toBe('Світло повернулося. Його не було 3 год 40 хв: витрачено 0,64 kWh, заряд 73 → 42 %')
+    expect(messageOf({ kind: 'gridOn', min: 2 })).toBe('Світло повернулося')
+  })
+
+  test('none when the minute history missed it: a blink after it, the site closed meanwhile, or still off', () => {
+    expect(lastOutage([...off, ...on], { ...back, gridOnSince: now - MIN }, 0)).toBeNull() // came back from a blink, not from this
+    expect(lastOutage(on, back, 0)).toBeNull()
+    expect(lastOutage(off, ctx(), 0)).toBeNull()
+  })
+
+  test('the notification sent when the grid comes back carries it', async () => {
+    vi.resetModules()
+    const sent: string[] = []
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
+    vi.stubGlobal('navigator', {})
+    vi.stubGlobal('Notification', class { static permission = 'granted'; constructor(_: string, o: { body: string }) { sent.push(o.body) } })
+    let t = now - 6 * MIN
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => t)
+    const { watchScenarios } = await import('./scenarios')
+    const st = fakeStation('A', 42)
+    st.history.value = [...off, ...on] as never
+    watchScenarios(st as never)
+    st.status.value = status({ soc: 42, gridHz: 0 })
+    await nextTick()
+    t = now - 5 * MIN // the grid is back
+    for (; t <= now; t += 20_000) {
+      st.status.value = status({ soc: 42, gridHz: 50 })
+      await nextTick()
+    }
+    for (let i = 0; i < 5; i++) await Promise.resolve()
+    clock.mockRestore()
+    vi.unstubAllGlobals()
+    expect(sent).toEqual(['Світло повернулося. Його не було 3 год 40 хв: витрачено 0,64 kWh, заряд 73 → 42 %'])
   })
 })
 
