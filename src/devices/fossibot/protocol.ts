@@ -213,6 +213,12 @@ export interface Settings {
   silentCharge: boolean
   dischargeLimit: number
   chargeLimit: number
+  /** Outputs switch off by themselves after so many minutes without a load (holding 59–61); 0: never. */
+  offAfterMin: { ac: number; dc: number; usb: number }
+  /** The whole station switches off after so many minutes unused (holding 68); 0: never. */
+  sleepAfterMin: number
+  /** The sockets come on by themselves when the grid is back (holding 70). */
+  acOnWithGrid: boolean
   raw: number[]
 }
 
@@ -228,6 +234,10 @@ export function decodeSettings(r: number[]): Settings {
     silentCharge: r[57] !== 0,
     dischargeLimit: tenth(r[66]),
     chargeLimit: tenth(r[67]),
+    // As ha-fossibot reads them (sydpower/modbus.py): minutes; the live F2400 was set to 480, 480, 3 and 5.
+    offAfterMin: { ac: r[60], dc: r[61], usb: r[59] },
+    sleepAfterMin: r[68],
+    acOnWithGrid: r[70] !== 0,
     raw: r,
   }
 }

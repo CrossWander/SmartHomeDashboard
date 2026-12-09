@@ -23,6 +23,7 @@ import { outageLine } from './OutagesCard.vue'
 import RunwayCard from './RunwayCard.vue'
 import ScheduleCard from './ScheduleCard.vue'
 import ScenarioList from './ScenarioList.vue'
+import StationSettingsList from './StationSettingsList.vue'
 import StationView from './StationView.vue'
 
 const render = (c: Component, props: Record<string, unknown>) => renderToString(createSSRApp({ render: () => h(c, props) }))
@@ -643,6 +644,17 @@ describe('DevicePage', () => {
     expect(html).toMatch(/<a class="back" href="#" aria-label="Назад — Огляд"[^>]*>.*Огляд<\/a>/s)
     expect(html).not.toMatch(/aria-label="Шлях"/) // no crumbs: the top menu says where you are
     expect(html).not.toMatch(/Рівень деталізації/)
+  })
+})
+
+describe('StationSettingsList', () => {
+  test('the station’s own timers: what switches off by itself and when, and whether the sockets come on with the light', async () => {
+    const t = text(await render(StationSettingsList, { settings: decodeSettings(regsFrom({ 13: 1, 59: 3, 60: 480, 61: 480, 68: 5, 70: 0 })) }))
+    expect(t).toMatch(/Вимикаються без навантаження: розетки · 12 V · USB 8 год · 8 год · 3 хв/)
+    expect(t).toMatch(/Станція вимикається сама без використання через 5 хв/)
+    expect(t).toMatch(/Розетки вмикаються самі, коли є світло ні/)
+    const never = text(await render(StationSettingsList, { settings: decodeSettings(regsFrom({ 13: 1, 70: 1 })) }))
+    expect(never).toMatch(/розетки · 12 V · USB ніколи · ніколи · ніколи Станція вимикається сама без використання ніколи Розетки вмикаються самі, коли є світло так/)
   })
 })
 

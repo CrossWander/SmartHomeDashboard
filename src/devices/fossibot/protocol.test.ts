@@ -172,4 +172,12 @@ describe('decodeSettings', () => {
     expect(s.dischargeLimit).toBe(10)
     expect(s.chargeLimit).toBe(100)
   })
+
+  test('the station’s own timers, as the live F2400 is set: minutes, 0 = never', () => {
+    const s = decodeSettings(regsFrom({ 59: 3, 60: 480, 61: 480, 68: 5, 70: 0 }))
+    expect(s.offAfterMin).toEqual({ ac: 480, dc: 480, usb: 3 })
+    expect(s.sleepAfterMin).toBe(5)
+    expect(s.acOnWithGrid).toBe(false)
+    expect(decodeSettings(regsFrom({ 70: 1 })).acOnWithGrid).toBe(true)
+  })
 })
