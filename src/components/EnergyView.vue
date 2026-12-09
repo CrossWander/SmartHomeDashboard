@@ -2,6 +2,7 @@
 // "Енергія": what the station gave and took by day, how long the grid was off, the latest outages.
 // Counted from the minutes the site recorded: while it is closed nothing is recorded, and that is said.
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { capacityLog, capacityTile } from '../devices/core/capacity'
 import { costCard, gridKWh, parseTariff, tariff } from '../devices/core/cost'
 import { dailyEnergy } from '../devices/core/history'
 import { lossCard, losses, overall } from '../devices/core/losses'
@@ -9,7 +10,7 @@ import { formatDuration } from '../devices/core/runway'
 import { useStation } from '../devices/core/stations'
 import OutagesCard, { day } from './OutagesCard.vue'
 
-const { driver, history, wear } = useStation()
+const { driver, history, wear, id } = useStation()
 const now = ref(Date.now())
 let tick = 0
 onMounted(() => (tick = window.setInterval(() => (now.value = Date.now()), 60_000)))
@@ -19,6 +20,8 @@ const days = computed(() => dailyEnergy(history.value, now.value))
 const weekLosses = computed(() => losses(history.value, driver.capacityWh))
 const loss = computed(() => lossCard(weekLosses.value))
 const cost = computed(() => costCard(gridKWh(history.value, now.value), parseTariff(tariff.value), overall(weekLosses.value)))
+// Read again every minute: the station records it while connected, a page open meanwhile sees the day's value.
+const capacity = computed(() => (now.value && id.value ? capacityTile(capacityLog(id.value)) : null))
 const today = computed(() => days.value[0])
 const num = (v: number) => v.toFixed(2).replace('.', ',')
 const kwh = (v: number) => `${num(v)} kWh`
@@ -81,7 +84,8 @@ const name = (t: number) => {
 
   <section v-if="wear" class="card" aria-labelledby="bat-h">
     <h2 id="bat-h">Батарея</h2>
-    <div class="stats">
+    <div class="stats" :class="{ four: capacity }">
+      <div v-if="capacity"><div class="k">Ємність</div><div class="v">{{ capacity.v }}</div><div class="n">{{ capacity.n }}</div></div>
       <div><div class="k">Повних циклів</div><div class="v">{{ cycles }}</div><div class="n">≈ {{ kwh(((wear.pct / 100) * driver.capacityWh) / 1000) }} віддала батарея</div></div>
       <div><div class="k">Рахується з</div><div class="v">{{ name(wear.since) }}</div><div class="n">перший запис станції на цьому пристрої</div></div>
       <div><div class="k">Ресурс LiFePO4</div><div class="v">2500–3500</div><div class="n">циклів до 80 % ємності, за даними FOSSiBOT</div></div>
@@ -89,6 +93,7 @@ const name = (t: number) => {
     <p class="note">
       Станція сама циклів не рахує. Сайт складає, скільки заряду віддала батарея; поки сайт закритий, видно лише різницю до
       і після, тож насправді циклів може бути трохи більше.
+      <template v-if="capacity">Ємність рахує сама станція; сайт записує її раз на день і порівнює з першим записом.</template>
     </p>
   </section>
 
@@ -103,6 +108,7 @@ h2 { margin-bottom: 14px; }
 .k { font-size: 13px; color: var(--muted); }
 .v { font-family: var(--display); font-size: 26px; font-weight: 700; }
 .n { font-size: 12px; color: var(--muted); }
+.stats.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .tariff { display: flex; align-items: center; gap: 12px; margin-top: 14px; font-size: 14px; color: var(--muted); }
 .tariff input { width: 100px; min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid #333842; background: var(--bg); color: var(--text); font: 600 17px var(--display); }
 .note { margin: 14px 0 0; }
@@ -117,7 +123,7 @@ tbody th { font-weight: 600; }
 tbody th span { display: block; font-size: 12px; font-weight: 400; color: var(--muted); }
 .sub { margin: 0; font-size: 14px; color: var(--muted); }
 @media (max-width: 600px) {
-  .stats { grid-template-columns: 1fr 1fr; }
+  .stats, .stats.four { grid-template-columns: 1fr 1fr; }
   .v { font-size: 22px; }
   th, td { padding: 10px 4px; font-size: 13px; }
 }

@@ -2,6 +2,7 @@
 // ("POWER-0084"): it gets it from the first device it connects to, and keeps its own history under it.
 import { computed, effectScope, ref, shallowRef, type EffectScope } from 'vue'
 import { DRIVERS } from '../drivers'
+import { dropCapacity, watchCapacity } from './capacity'
 import { dropStationData } from './history'
 import { lastStation, setStationName } from './name'
 import { watchOwnDraw } from './ownDraw'
@@ -71,7 +72,10 @@ function create() {
         ? createStation(driver, driver.demo!.transport(i), { support: () => 'ok', persist: false, bind })
         : createStation(driver, driver.transport(), { id, adopt, bind })
       watchScenarios(s)
-      if (!demo) watchOwnDraw(s) // a fake station must not teach the real ones
+      if (!demo) {
+        watchOwnDraw(s) // a fake station must not teach the real ones
+        watchCapacity(s)
+      }
       return s
     })!
     scopes.set(st, scope)
@@ -136,6 +140,7 @@ function create() {
       if (id && !demo) {
         void dropStationData(id)
         dropWear(id)
+        dropCapacity(id)
         setStationName(id, '')
       }
       if (currentId.value === id) currentId.value = list.value[0]?.id.value ?? null
