@@ -143,8 +143,12 @@ export function createWebBluetoothTransport(): Transport {
     async resume(name): Promise<Resumed> {
       const bt = globalThis.navigator?.bluetooth
       if (!bt?.getDevices) return 'unsupported'
-      const d = (await bt.getDevices()).find((x) => x.name === name)
-      if (!d) return 'unknown'
+      const kept = await bt.getDevices()
+      const d = kept.find((x) => x.name === name)
+      if (!d) {
+        logCb(`Браузер не пам’ятає станцію ${name}${kept.length ? ` (пам’ятає: ${kept.map((x) => x.name ?? '?').join(', ')})` : ''}`)
+        return 'unknown'
+      }
       cancelWait()
       const stop = (waiting = new AbortController())
       device = d
@@ -155,16 +159,21 @@ export function createWebBluetoothTransport(): Transport {
         if (stop.signal.aborted) return 'cancelled'
         waiting = null
         return 'connected'
-      } catch {
+      } catch (e) {
         if (stop.signal.aborted) return 'cancelled'
+        logCb(`Одразу не вдалося: ${errText(e)}`)
       }
       // Otherwise when it turns up: switched on, or brought near.
       logCb(`Чекаю станцію ${name}: підключусь, щойно вона з’явиться`)
       const heard = await new Promise<'yes' | 'cancelled' | 'failed'>((resolve) => {
         stop.signal.addEventListener('abort', () => resolve('cancelled'), { once: true })
         d.addEventListener('advertisementreceived', () => resolve('yes'), { once: true })
-        if (!d.watchAdvertisements) return resolve('failed')
-        d.watchAdvertisements({ signal: stop.signal }).catch(() => resolve('failed'))
+        const failed = (why: string) => {
+          logCb(`Браузер не чекає станцію: ${why}`)
+          resolve('failed')
+        }
+        if (!d.watchAdvertisements) return failed('немає watchAdvertisements')
+        d.watchAdvertisements({ signal: stop.signal }).catch((e) => failed(errText(e)))
       })
       if (heard === 'cancelled') return 'cancelled'
       waiting = null

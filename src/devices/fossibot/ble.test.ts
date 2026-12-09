@@ -85,6 +85,27 @@ test('resume: a browser that keeps no allowed devices, or never allowed this one
   expect(s.gatt.connect).toHaveBeenCalledTimes(2)
 })
 
+test('resume says in the log why it did not connect: what the browser remembers, the first try, the wait', async () => {
+  const lines: string[] = []
+  const logged = () => lines.join('\n')
+  fakeStation({ allowed: ['POWER-0001'] })
+  let t = createWebBluetoothTransport()
+  t.onLog?.((l) => lines.push(l))
+  await t.resume!('POWER-0084')
+  expect(logged()).toMatch(/не пам’ятає станцію POWER-0084.*POWER-0001/)
+
+  const s = fakeStation({ allowed: ['POWER-0084'], connectFails: 1 })
+  s.device.watchAdvertisements.mockRejectedValueOnce(new DOMException('Not supported on this platform.', 'NotSupportedError'))
+  t = createWebBluetoothTransport()
+  t.onLog?.((l) => lines.push(l))
+  const done = t.resume!('POWER-0084')
+  const check = expect(done).rejects.toThrow()
+  await vi.advanceTimersByTimeAsync(20_000)
+  await check
+  expect(logged()).toMatch(/Connection attempt failed/)
+  expect(logged()).toMatch(/Not supported on this platform/)
+})
+
 test('a GATT connect that fails at first is retried (Android often refuses the first one)', async () => {
   const s = fakeStation({ connectFails: 2 })
   const done = createWebBluetoothTransport().connect()

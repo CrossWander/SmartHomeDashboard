@@ -297,8 +297,11 @@ export function createStation<S extends Reading, C extends StationSettings>(
       const r = await t.resume(id.value)
       remembers.value = r !== 'unsupported'
       if (r === 'connected' && state.value === 'idle') begin(id.value)
+      if (r === 'unknown') lastError.value = 'Браузер не пам’ятає цю станцію — натисніть «Підключити станцію» і виберіть її ще раз.'
     } catch (e) {
-      note(`Автопідключення не вдалося: ${(e as Error)?.message || e}`)
+      const why = `Автопідключення не вдалося: ${(e as Error)?.message || e}`
+      note(why)
+      lastError.value = `${why}. Натисніть «Підключити станцію».`
     } finally {
       waiting.value = false
     }

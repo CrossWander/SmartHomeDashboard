@@ -95,6 +95,17 @@ describe('resume', () => {
     await createStation(fossibotF2400, t, { support: ok, persist: false }).resume()
     expect(t.resume).toHaveBeenCalledTimes(1)
   })
+
+  test('a station the browser does not remember, or one it fails to reach, is said in the bar, not left as «не підключено»', async () => {
+    const t = Object.assign(fakeTransport(), { resume: vi.fn(async () => 'unknown' as const) })
+    const st = createStation(fossibotF2400, t, { support: ok, id: ID, persist: false })
+    await st.resume()
+    expect(st.state.value).toBe('idle')
+    expect(st.lastError.value).toMatch(/не пам’ятає.*Підключити станцію/)
+    t.resume.mockRejectedValueOnce(new Error('браузер не стежить за станцією'))
+    await st.resume()
+    expect(st.lastError.value).toMatch(/браузер не стежить за станцією.*Підключити станцію/)
+  })
 })
 
 describe('createStation', () => {
