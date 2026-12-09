@@ -40,6 +40,13 @@ onUnmounted(() => clearInterval(tick))
 
 const batteries = computed(() => props.stations.map((st) => batteryOf(st, now.value, days.value)).filter((b): b is Battery => b !== null))
 const many = computed(() => props.stations.length > 1)
+// The marker at now: with every station switched off its charge is the one last seen, so it says when — another day in full.
+const nowLabel = computed(() => {
+  const b = batteries.value
+  if (!b.length || b.some((x) => x.seenAt === undefined)) return `зараз ${clock(new Date(now.value))}`
+  const seen = Math.min(...b.map((x) => x.seenAt!))
+  return `востаннє ${new Date(seen).toDateString() === new Date(now.value).toDateString() ? clock(new Date(seen)) : when(seen, now.value)}`
+})
 // The house's charge at a past minute, from the stations' recorded minutes; null when none of them was recorded then.
 const recorded = computed(() => {
   const maps = props.stations.map((st) => ({ cap: st.driver.capacityWh, soc: new Map(st.history.value.map((p) => [p.t, p.soc])) }))
@@ -202,7 +209,7 @@ const KEYS = [
             </template>
             <div v-if="nowAt" class="shade" :style="{ width: nowAt }" />
             <div v-if="nowAt" class="now" :class="{ start: parseFloat(nowAt) < 7, end: parseFloat(nowAt) > 93 }" :style="{ left: nowAt }">
-              <span>зараз {{ clock(new Date(now)) }}<template v-if="f.socNow !== null"> · {{ f.socNow }} %</template></span>
+              <span>{{ nowLabel }}<template v-if="f.socNow !== null"> · {{ f.socNow }} %</template></span>
             </div>
           </div>
           <div class="cells">

@@ -622,6 +622,9 @@ describe('ScheduleCard', () => {
     expect(t).toMatch(/О 13:00 світло зникне на 6 год 30 хв\. Заряду вистачить: о 13:00 у станції буде близько 60 %, а коли світло повернеться о 19:30 — близько 28 %\./)
     expect(t).toMatch(/далі — прогноз: від 60 %, як сайт бачив станцію сьогодні о 09:12, і як у минулі відключення: прилади ~80 W, станція сама ~22 W\. Зарядку від мережі не рахую: сайт ще не бачив станцію в розетці\./)
     expect(t).not.toMatch(/Станція не на зв’язку/)
+    // The marker at now says the charge is the one last seen, with its time, not «зараз».
+    expect(t).toMatch(/востаннє 09:12 · 60 %/)
+    expect(t).not.toMatch(/зараз \d\d:\d\d/)
   })
   test('the station not on line: the schedule alone, and why there is no charge', async () => {
     const t = text(await card([station('idle')]))
