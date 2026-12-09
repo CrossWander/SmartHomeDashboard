@@ -301,6 +301,24 @@ describe('useScenarios', () => {
     expect(firedAt.value.B.low).toBe(now)
   })
 
+  test('a fired rule says «Спрацював» even when the check takes longer than a millisecond', async () => {
+    vi.resetModules()
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
+    let t = now
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => t++) // every look at the clock a millisecond later
+    const { useScenarios: fresh, watchScenarios } = await import('./scenarios')
+    const st = fakeStation('A', 21)
+    watchScenarios(st as never)
+    st.status.value = status({ soc: 21, gridHz: 0 })
+    await nextTick()
+    st.status.value = status({ soc: 20, gridHz: 0 })
+    await nextTick()
+    const { firedAt, since } = fresh()
+    clock.mockRestore()
+    vi.unstubAllGlobals()
+    expect(since.value.A.low).toBe(firedAt.value.A.low) // the same moment: ruleState shows it fired this time
+  })
+
   test('a notification is titled with the station’s name', async () => {
     vi.resetModules()
     const saved: Record<string, string> = { 'smd-station-names': JSON.stringify({ names: { 'POWER-0084': 'Вітальня' } }) }

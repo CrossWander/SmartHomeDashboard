@@ -388,9 +388,10 @@ export function watchScenarios(st: Station) {
   const step = () => {
     const id = st.id.value // a new station has none until it is connected
     if (!st.status.value || !id) return
-    const r = stepRules(rules.value, was, firedAt.value[id] ?? {}, ctxOf(st, Date.now()))
+    const now = Date.now() // one moment for firing and "since": a later look would make a fresh firing seem older
+    const r = stepRules(rules.value, was, firedAt.value[id] ?? {}, ctxOf(st, now))
     was = r.was
-    since.value = { ...since.value, [id]: sinceOf(since.value[id] ?? {}, was, Date.now()) }
+    since.value = { ...since.value, [id]: sinceOf(since.value[id] ?? {}, was, now) }
     if (r.fired.length) firedAt.value = { ...firedAt.value, [id]: r.firedAt }
     for (const f of r.fired) void runActions(f.rule, stationName(st.deviceName.value, st.driver.model), id, st.status.value)
   }
