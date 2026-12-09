@@ -134,6 +134,8 @@ export interface Status {
   minutesLeft: number
   /** What the station reports wrong, said for the user, most urgent first. */
   faults: string[]
+  /** The battery's full capacity as the station counts it, Ah (input 54); the live F2400 kept 38.8 while its charge moved. */
+  fullAh: number
   raw: number[]
 }
 
@@ -204,6 +206,7 @@ export function decodeStatus(r: number[]): Status {
     minutesToFull: r[58],
     minutesLeft: r[59],
     faults: faultsOf(r),
+    fullAh: tenth(r[54]),
     raw: r,
   }
 }
@@ -222,11 +225,18 @@ export interface Settings {
   sleepAfterMin: number
   /** The sockets come on by themselves when the grid is back (holding 70). */
   acOnWithGrid: boolean
+  /** The battery as built: chemistry and Ah (holding 40); null when not reported. */
+  battery: { type: string; ah: number } | null
+  /** The boards' firmware (holding 47–51): board number in the high byte, software in the low; unreported ones left out. */
+  firmware: { part: string; hw: number; sw: number }[]
   raw: number[]
 }
 
 export const AC_CHARGE_W = [300, 500, 700, 900, 1100]
 const LIGHT_MODES = ['off', 'on', 'sos', 'flash'] as const
+// As ha-fossibot names them (sydpower/const.py); the live F2400: 0x0228 = LiFePO4, 40 Ah.
+const BATTERY_TYPES: Record<number, string> = { 1: 'Li-ion', 2: 'LiFePO4', 3: 'свинцево-кислотна' }
+const BOARDS = ['інвертор', 'BMS', 'сонячний вхід', 'панель', 'зв’язок']
 
 export function decodeSettings(r: number[]): Settings {
   return {
@@ -241,6 +251,8 @@ export function decodeSettings(r: number[]): Settings {
     offAfterMin: { ac: r[60], dc: r[61], usb: r[59] },
     sleepAfterMin: r[68],
     acOnWithGrid: r[70] !== 0,
+    battery: r[40] ? { type: BATTERY_TYPES[r[40] >> 8] ?? `тип ${r[40] >> 8}`, ah: r[40] & 0xff } : null,
+    firmware: BOARDS.flatMap((part, i) => (r[47 + i] ? [{ part, hw: r[47 + i] >> 8, sw: r[47 + i] & 0xff }] : [])),
     raw: r,
   }
 }

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { createSSRApp, h, nextTick, ref, type Component } from 'vue'
 import { renderToString } from 'vue/server-renderer'
-import { decodeSettings } from '../devices/fossibot/protocol'
+import { decodeSettings, decodeStatus } from '../devices/fossibot/protocol'
 import { regsFrom, status } from '../devices/fossibot/fixtures'
 import { rememberReturn } from '../devices/core/runway'
 import { ownSamples } from '../devices/core/ownDraw'
@@ -23,6 +23,7 @@ import { outageLine } from './OutagesCard.vue'
 import RunwayCard from './RunwayCard.vue'
 import ScheduleCard from './ScheduleCard.vue'
 import ScenarioList from './ScenarioList.vue'
+import StationAbout from './StationAbout.vue'
 import StationSettingsList from './StationSettingsList.vue'
 import StationView from './StationView.vue'
 
@@ -670,6 +671,22 @@ describe('StationSettingsList', () => {
     expect(t).toMatch(/Розетки вмикаються самі, коли є світло ні/)
     const never = text(await render(StationSettingsList, { settings: decodeSettings(regsFrom({ 13: 1, 70: 1 })) }))
     expect(never).toMatch(/розетки · 12 V · USB ніколи · ніколи · ніколи Станція вимикається сама без використання ніколи Розетки вмикаються самі, коли є світло так/)
+  })
+})
+
+describe('StationAbout', () => {
+  test('the battery and the firmware, as the live F2400 reports them', async () => {
+    const t = text(await render(StationAbout, { status: decodeStatus(regsFrom({ 54: 388 })), settings: decodeSettings(regsFrom({ 40: 552, 47: 78, 48: 73, 49: 90, 50: 42 })) }))
+    expect(t).toContain('Батарея LiFePO4 · 40 А·год за паспортом')
+    expect(t).toContain('Повна ємність, як її рахує станція 38,8 А·год · 97 % паспортної')
+    expect(t).toContain('Прошивка: інвертор · BMS · сонячний вхід · панель 78 · 73 · 90 · 42')
+  })
+
+  test('a board number when the station gives one; before it is connected, a line instead', async () => {
+    const t = text(await render(StationAbout, { status: null, settings: decodeSettings(regsFrom({ 51: 0x0105 })) }))
+    expect(t).toContain('Прошивка: зв’язок 5 (плата 1)')
+    expect(t).not.toContain('Батарея')
+    expect(text(await render(StationAbout, { status: null, settings: null }))).toContain('з’являться після підключення')
   })
 })
 

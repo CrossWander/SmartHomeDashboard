@@ -106,6 +106,10 @@ describe('FrameAssembler', () => {
 })
 
 describe('decodeStatus', () => {
+  test('the full capacity of the battery, as the station counts it: input 54, 0.1 Ah', () => {
+    expect(decodeStatus(regsFrom({ 54: 388 })).fullAh).toBe(38.8)
+  })
+
   const s = decodeStatus(
     regsFrom({
       3: 0, 4: 120, 6: 120, 18: 2301, 19: 500, 21: 9, 22: 0, 30: 75, 34: 75,
@@ -181,5 +185,15 @@ describe('decodeSettings', () => {
     expect(s.sleepAfterMin).toBe(5)
     expect(s.acOnWithGrid).toBe(false)
     expect(decodeSettings(regsFrom({ 70: 1 })).acOnWithGrid).toBe(true)
+  })
+
+  test('the battery and the firmware, as the live F2400 reports them: a board number in the high byte, 0 = not reported', () => {
+    const s = decodeSettings(regsFrom({ 40: 552, 47: 78, 48: 73, 49: 90, 50: 42, 51: 0 }))
+    expect(s.battery).toEqual({ type: 'LiFePO4', ah: 40 })
+    expect(s.firmware).toEqual([
+      { part: 'інвертор', hw: 0, sw: 78 }, { part: 'BMS', hw: 0, sw: 73 }, { part: 'сонячний вхід', hw: 0, sw: 90 }, { part: 'панель', hw: 0, sw: 42 },
+    ])
+    expect(decodeSettings(regsFrom({ 51: 0x0105 })).firmware).toEqual([{ part: 'зв’язок', hw: 1, sw: 5 }])
+    expect(decodeSettings(regsFrom({})).battery).toBeNull()
   })
 })

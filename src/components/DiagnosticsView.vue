@@ -1,10 +1,12 @@
 <script setup lang="ts">
-// No props: the "Діагностика" tab — raw registers, their recording and the connection log, for when numbers look wrong.
+// No props: the "Діагностика" tab — what the station says about itself, raw registers, their recording and the
+// connection log, for when numbers look wrong.
 import { onMounted, onUnmounted, ref } from 'vue'
 import { loadRaw, rawCsv, stamp } from '../devices/core/history'
 import { formatDuration } from '../devices/core/runway'
 import { useStation } from '../devices/core/stations'
 import RawRegisters from './RawRegisters.vue'
+import StationAbout from './StationAbout.vue'
 
 const { id, status, settings, rejected, log } = useStation()
 
@@ -31,6 +33,10 @@ async function download() {
 
 <template>
   <div class="stack">
+    <section class="card" aria-labelledby="about-h">
+      <h2 id="about-h">Про станцію</h2>
+      <StationAbout :status="status" :settings="settings" />
+    </section>
     <RawRegisters :status="status?.raw ?? null" :settings="settings?.raw ?? null" :rejected="rejected" />
     <section class="card rec" aria-labelledby="rec-h">
       <div>
