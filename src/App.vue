@@ -5,7 +5,7 @@ import DevicesSection from './components/DevicesSection.vue'
 import EnergyView from './components/EnergyView.vue'
 import HomeBar, { NAV } from './components/HomeBar.vue'
 import HomeView from './components/HomeView.vue'
-import ScenariosView from './components/ScenariosView.vue'
+import SiteSettingsView from './components/SiteSettingsView.vue'
 import WallView from './components/WallView.vue'
 import { useStations } from './devices/core/stations'
 import { watchTitle } from './devices/core/tabTitle'
@@ -14,10 +14,10 @@ type Mode = 'simple' | 'detail'
 const mode = ref<Mode>(localStorage.getItem('smd-mode') === 'detail' ? 'detail' : 'simple')
 watch(mode, (m) => localStorage.setItem('smd-mode', m))
 
-// Pages, as in the mockups: the home overview with its sections, the scenarios, the station's page.
-type HomePage = 'home' | 'energy' | 'devices' | 'rooms' | 'scenarios'
+// Pages, as in the mockups: the home overview with its sections, the site's settings with the scenarios, the station's page.
+type HomePage = 'home' | 'energy' | 'devices' | 'rooms' | 'site'
 type Route = { page: HomePage } | { page: 'device'; tab: Tab } | { page: 'wall' }
-const SECTIONS = ['energy', 'devices', 'rooms', 'scenarios'] as const
+const SECTIONS = ['energy', 'devices', 'rooms', 'site'] as const
 
 // The page lives in the URL hash: a reload or a bookmark opens it again, and the back button
 // steps between pages. The old station hashes (#history and the like) still open the station.
@@ -29,6 +29,7 @@ function parse(hash: string): Route {
     return { page: 'device', tab: mode.value === 'simple' && DETAIL_ONLY.includes(tab) ? 'station' : tab }
   }
   if ((SECTIONS as readonly string[]).includes(h)) return { page: h as (typeof SECTIONS)[number] }
+  if (h === 'scenarios') return { page: 'site' } // the scenarios are on the site's «Налаштування» now
   if (h === 'wall') return { page: 'wall' }
   return { page: 'home' }
 }
@@ -84,7 +85,7 @@ const deviceTab = computed({
       <HomeBar v-model:mode="mode" :page="route.page === 'device' ? 'devices' : route.page" />
       <DevicePage v-if="route.page === 'device'" v-model:mode="mode" v-model:tab="deviceTab" :back="back" />
       <HomeView v-else-if="route.page === 'home'" :mode="mode" />
-      <ScenariosView v-else-if="route.page === 'scenarios'" :mode="mode" />
+      <SiteSettingsView v-else-if="route.page === 'site'" :mode="mode" />
       <DevicesSection v-else-if="route.page === 'devices'" :mode="mode" />
       <EnergyView v-else-if="route.page === 'energy'" />
       <!-- No mockup content yet without Home Assistant: the section says what will be here. -->

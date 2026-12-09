@@ -24,6 +24,8 @@ import { outageLine } from './OutagesCard.vue'
 import RunwayCard from './RunwayCard.vue'
 import ScheduleCard from './ScheduleCard.vue'
 import ScenarioList from './ScenarioList.vue'
+import SettingsView from './SettingsView.vue'
+import SiteSettingsView from './SiteSettingsView.vue'
 import StationAbout from './StationAbout.vue'
 import StationSettingsList from './StationSettingsList.vue'
 import StationView from './StationView.vue'
@@ -660,6 +662,23 @@ describe('DevicePage', () => {
     expect(html).toMatch(/<a class="back" href="#" aria-label="Назад — Огляд"[^>]*>.*Огляд<\/a>/s)
     expect(html).not.toMatch(/aria-label="Шлях"/) // no crumbs: the top menu says where you are
     expect(html).not.toMatch(/Рівень деталізації/)
+  })
+})
+
+describe('settings: the site’s apart from the station’s', () => {
+  test('«Налаштування» of the site: the scenarios first, then what is the same for every station', async () => {
+    vi.stubGlobal('location', { search: '', hash: '' }) // the station looks for ?demo
+    const t = text(await render(SiteSettingsView, { mode: 'simple' }))
+    const order = ['Сценарії', 'Черга відключень ДТЕК', 'Схема потоків енергії', 'Настінний екран', 'Резервна копія', 'Про застосунок']
+    expect(order.map((h) => t.indexOf(h))).toEqual([...order.map((h) => t.indexOf(h))].sort((a, b) => a - b))
+    expect(order.every((h) => t.includes(h))).toBe(true)
+    expect(t).not.toMatch(/Назва станції|Прибрати станцію/)
+  })
+  test('a station’s «Налаштування»: only what is its own', async () => {
+    vi.stubGlobal('location', { search: '', hash: '' })
+    const t = text(await render(SettingsView, {}))
+    expect(t).toMatch(/Назва станції.*Підключення.*Налаштування станції · лише перегляд/)
+    expect(t).not.toMatch(/Сповіщення|Черга відключень|Схема потоків|Настінний екран|Резервна копія|Про застосунок/)
   })
 })
 

@@ -4,7 +4,7 @@ export const NAV = [
   { id: 'energy', label: 'Енергія', href: '#energy' },
   { id: 'devices', label: 'Пристрої', href: '#devices' },
   { id: 'rooms', label: 'Кімнати', href: '#rooms' },
-  { id: 'scenarios', label: 'Сценарії', href: '#scenarios' },
+  { id: 'site', label: 'Налаштування', href: '#site' }, // the scenarios and what is the same for every station
 ] as const
 </script>
 

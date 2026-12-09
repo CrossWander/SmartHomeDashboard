@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// "Огляд дому" (mockup 1): is there power, what needs attention, the schedule, the devices. The scenarios have their
-// own page: they are settings, not something to look over.
+// "Огляд дому" (mockup 1): is there power, what needs attention, the schedule, the devices. The scenarios are on the
+// site's «Налаштування»: they are settings, not something to look over.
 import { computed } from 'vue'
 import { homeOverview, useStationInputs } from '../devices/core/overview'
 import { useStation, useStations } from '../devices/core/stations'

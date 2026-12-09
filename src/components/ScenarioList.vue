@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The nine notifications as rows on «Сценарії»: what, and the state now, a switch and the threshold as a field in
+// The nine notifications as rows on the site's «Налаштування»: what, and the state now, a switch and the threshold as a field in
 // the row.
 import { computed } from 'vue'
 import { useScenarioCtx } from '../devices/core/overview'
