@@ -117,6 +117,15 @@ describe('houseForecast', () => {
     ])
   })
 
+  test('folded, every station switched off: the charge now is the one last seen, and says when', () => {
+    const seen = { ...one, seenAt: at(11, 40) }
+    const f = houseForecast(days, at(11, 50), null, [seen])
+    expect(f.seenAt).toBe(at(11, 40))
+    expect(f.chain[0]).toEqual({ icon: 'on', when: 'зараз', text: 'за графіком світло є · 62 % о 11:40', warn: false })
+    expect(houseForecast(days, at(11, 50), null, [{ ...one, seenAt: at(11, 40, 7) }]).chain[0].text).toBe('за графіком світло є · 62 % вчора о 11:40')
+    expect(houseForecast(days, at(11, 50), true, [one, seen]).seenAt).toBeNull() // one on line: its charge is now
+  })
+
   test('folded, with less known: off the schedule, no station, tomorrow not published', () => {
     expect(houseForecast(days, at(11, 50), false, [one]).chain[0].when).toBe('зараз') // when it went is not known
     const none = houseForecast(days, at(11, 50), null, []).chain

@@ -42,9 +42,8 @@ const batteries = computed(() => props.stations.map((st) => batteryOf(st, now.va
 const many = computed(() => props.stations.length > 1)
 // The marker at now: with every station switched off its charge is the one last seen, so it says when — another day in full.
 const nowLabel = computed(() => {
-  const b = batteries.value
-  if (!b.length || b.some((x) => x.seenAt === undefined)) return `зараз ${clock(new Date(now.value))}`
-  const seen = Math.min(...b.map((x) => x.seenAt!))
+  const seen = f.value.seenAt
+  if (seen === null) return `зараз ${clock(new Date(now.value))}`
   return `востаннє ${new Date(seen).toDateString() === new Date(now.value).toDateString() ? clock(new Date(seen)) : when(seen, now.value)}`
 })
 // The house's charge at a past minute, from the stations' recorded minutes; null when none of them was recorded then.

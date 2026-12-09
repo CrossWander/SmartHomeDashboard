@@ -46,6 +46,8 @@ export type Forecast = {
   charge: 'ok' | 'offline' | 'unknown'
   /** The house's charge now; null with no station on line. */
   socNow: number | null
+  /** Every station switched off: when the site last saw them (the earliest), socNow is from then; null otherwise. */
+  seenAt: number | null
   /** Folded: now, then the next two things that happen. */
   chain: Step[]
   /** When the next outage starts while there is power now, to charge by; null in an outage or with none ahead. */
@@ -194,9 +196,13 @@ export function houseForecast(
   const many = batteries.length > 1
   const cap = batteries.reduce((a, b) => a + b.capacityWh, 0)
   const socNow = cap ? Math.round(batteries.reduce((a, b) => a + b.soc * b.capacityWh, 0) / cap) : null
+  const seenAt = batteries.length && batteries.every((b) => b.seenAt !== undefined) ? Math.min(...batteries.map((b) => b.seenAt!)) : null
   // Folded: now (since when, by the schedule), then the next changes of the light and stations running out, by time.
   const chainOf = (houseAt: ((t: number) => number) | null, runOut: { b: Battery; empty: number[] }[]): Step[] => {
     const pc = (s: number | null, approx = true) => (s === null ? '' : ` · ${approx ? '≈' : ''}${s} %`)
+    // Switched off, the charge now is the one last seen: «62 % о 11:40», another day «62 % вчора о 11:40».
+    const seen = seenAt === null ? '' : new Date(seenAt).toDateString() === new Date(nowMs).toDateString() ? ` о ${clock(new Date(seenAt))}` : ` ${when(seenAt, nowMs)}`
+    const pcNow = socNow === null ? '' : `${pc(socNow, false)}${seen}`
     const sched = lightNow === null ? 'за графіком ' : ''
     let since: number | null = null
     if (l0 === false && !offSchedule) {
@@ -206,8 +212,8 @@ export function houseForecast(
     }
     const chain: Step[] = [
       l0 === false
-        ? { icon: 'off', when: since === null ? 'зараз' : `зараз · з ${clock(new Date(since))}`, text: `${sched}без світла${pc(socNow, false)}`, warn: false }
-        : { icon: 'on', when: 'зараз', text: `${sched}світло є${pc(socNow, false)}`, warn: false },
+        ? { icon: 'off', when: since === null ? 'зараз' : `зараз · з ${clock(new Date(since))}`, text: `${sched}без світла${pcNow}`, warn: false }
+        : { icon: 'on', when: 'зараз', text: `${sched}світло є${pcNow}`, warn: false },
     ]
     const events: { t: number; step: Step }[] = []
     let last = l0
@@ -234,7 +240,7 @@ export function houseForecast(
 
   const chargeBy = target && !target.now ? target.start : null
   const charge: Forecast['charge'] = !batteries.length ? 'offline' : batteries.some((b) => b.ownW === null) ? 'unknown' : 'ok'
-  if (charge !== 'ok') return { days: views, lead, verdict: null, charge, socNow, chain: chainOf(null, []), chargeBy }
+  if (charge !== 'ok') return { days: views, lead, verdict: null, charge, socNow, seenAt, chain: chainOf(null, []), chargeBy }
 
   // Minute by minute, each station on its own (one may run out while another lasts).
   const until = Math.max(viewsEnd, target?.end ?? 0)
@@ -293,7 +299,7 @@ export function houseForecast(
       }
     }
   }
-  return { days: views, lead, verdict, charge, socNow, chain: chainOf(house, sims), chargeBy }
+  return { days: views, lead, verdict, charge, socNow, seenAt, chain: chainOf(house, sims), chargeBy }
 }
 
 /** «Якщо поставити на зарядку зараз»: what each grid charge power of a station gives by the next outage. */
