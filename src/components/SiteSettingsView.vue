@@ -7,6 +7,8 @@ import { makeBackup, parseBackup, restoreBackup } from '../devices/core/backup'
 import { stamp } from '../devices/core/history'
 import { clock } from '../devices/core/runway'
 import { useSchedule, validQueue } from '../devices/core/schedule'
+import { settingsLink } from '../devices/core/transfer'
+import { renderSVG } from 'uqr'
 import ScenariosView from './ScenariosView.vue'
 import { FLOW_VIEWS, flowView } from './flowView'
 
@@ -38,6 +40,22 @@ async function saveBackup() {
     backupNote.value = 'Не вдалося зібрати копію: браузер не дав прочитати збережене.'
   }
 }
+// The settings to another device: a QR code for the phone's camera, or the link itself. Made when asked, so it has the
+// settings as they are now. From localhost the phone cannot open it.
+const base = `${location.origin}${location.pathname}`
+const host = location.host
+const local = ['localhost', '127.0.0.1'].includes(location.hostname)
+const qr = ref('')
+const copied = ref(false)
+async function showQr() {
+  qr.value = renderSVG(await settingsLink(base), { border: 2 })
+}
+async function copyLink() {
+  await navigator.clipboard.writeText(await settingsLink(base))
+  copied.value = true
+  setTimeout(() => (copied.value = false), 2000)
+}
+
 async function restore(e: Event) {
   const input = e.target as HTMLInputElement
   const file = input.files?.[0]
@@ -88,6 +106,24 @@ async function restore(e: Event) {
     </section>
 
     <section class="card stack">
+      <h2>Перенести на інший пристрій</h2>
+      <p class="muted">
+        Ті самі сценарії, черга, тариф, назви станцій, вигляд схеми й режим — на телефоні чи іншому комп’ютері: відскануйте
+        QR-код камерою або відкрийте посилання там. Історія лишається тут, а станцію на новому пристрої треба один раз вибрати
+        в списку Bluetooth.
+      </p>
+      <div class="buttons">
+        <button type="button" @click="showQr">{{ qr ? 'Оновити QR-код' : 'Показати QR-код' }}</button>
+        <button type="button" class="ghost" @click="copyLink">{{ copied ? 'Скопійовано' : 'Скопіювати посилання' }}</button>
+      </div>
+      <div v-if="qr" class="qr" role="img" aria-label="QR-код з налаштуваннями" v-html="qr"></div>
+      <p v-if="local" class="note">
+        Сайт відкрито з {{ host }} — телефон за таким посиланням його не відкриє. Запрацює, коли сайт буде
+        опубліковано; поки що — між браузерами цього комп’ютера.
+      </p>
+    </section>
+
+    <section class="card stack">
       <h2>Резервна копія</h2>
       <p class="muted">
         Усе, що сайт зберігає в цьому браузері, одним файлом: історія за тиждень, запис регістрів, цикли батареї, назви станцій,
@@ -119,4 +155,7 @@ p { margin: 0; }
 .name { width: 100%; max-width: 420px; min-height: 48px; padding: 0 14px; border-radius: 10px; border: 1px solid #333842; background: var(--bg); color: var(--text); font: 600 17px var(--display); }
 .queue { max-width: 160px; }
 .buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+/* Black on white whatever the theme: a camera reads it so. */
+.qr { width: 260px; max-width: 100%; padding: 8px; border-radius: 12px; background: #fff; }
+.qr :deep(svg) { display: block; width: 100%; height: auto; }
 </style>

@@ -1,0 +1,51 @@
+import { beforeEach, expect, test, vi } from 'vitest'
+import { applySettings, readSettingsLink, settingsLink } from './transfer'
+
+let saved: Record<string, string>
+beforeEach(() => {
+  saved = {}
+  vi.stubGlobal('localStorage', {
+    getItem: (k: string) => saved[k] ?? null,
+    setItem: (k: string, v: string) => (saved[k] = v),
+    removeItem: (k: string) => delete saved[k],
+  })
+})
+
+const hashOf = (link: string) => new URL(link).hash
+
+test('a settings link carries the settings and nothing else, and reads back the same', async () => {
+  saved = {
+    'smd-scenarios': JSON.stringify({ rules: [{ id: 'low', on: true, when: [{ pct: 20 }] }], everyMin: 30 }),
+    'smd-queue': '17.1',
+    'smd-tariff': '4.32',
+    'smd-station-names': JSON.stringify({ 'POWER-0084': 'Кухня' }),
+    'smd-days:POWER-0084': '{}',
+    'smd-own-draw:POWER-0084': '{}',
+    'smd-stations': '[]',
+  }
+  const link = await settingsLink('https://x.github.io/SmartHomeDashboard/')
+  expect(link).toMatch(/^https:\/\/x\.github\.io\/SmartHomeDashboard\/#settings=[\w-]+$/)
+  expect(await readSettingsLink(hashOf(link))).toEqual({
+    'smd-scenarios': saved['smd-scenarios'],
+    'smd-queue': '17.1',
+    'smd-tariff': '4.32',
+    'smd-station-names': saved['smd-station-names'],
+  })
+})
+
+test('applying puts in the other device’s settings: one it has not set is unset here too, history stays', () => {
+  saved = { 'smd-tariff': '4.32', 'smd-queue': '3.2', 'smd-days:POWER-0084': '{}' }
+  applySettings({ 'smd-queue': '17.1' })
+  expect(saved).toEqual({ 'smd-queue': '17.1', 'smd-days:POWER-0084': '{}' })
+})
+
+test('a broken link, or one with anything but the settings, is refused', async () => {
+  expect(await readSettingsLink('#settings=not-a-link')).toBeNull()
+  saved = { 'smd-queue': '17.1' }
+  const good = hashOf(await settingsLink('https://x/'))
+  expect(await readSettingsLink(good.slice(0, -6))).toBeNull()
+  // A link made by hand to write history or another key.
+  const bytes = await new Response(new Response(JSON.stringify({ 'smd-days:POWER-0084': '{}' })).body!.pipeThrough(new CompressionStream('deflate'))).arrayBuffer()
+  const foreign = btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+  expect(await readSettingsLink(`#settings=${foreign}`)).toBeNull()
+})

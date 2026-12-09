@@ -669,10 +669,17 @@ describe('settings: the site’s apart from the station’s', () => {
   test('«Налаштування» of the site: the scenarios first, then what is the same for every station', async () => {
     vi.stubGlobal('location', { search: '', hash: '' }) // the station looks for ?demo
     const t = text(await render(SiteSettingsView, { mode: 'simple' }))
-    const order = ['Сценарії', 'Черга відключень ДТЕК', 'Схема потоків енергії', 'Настінний екран', 'Резервна копія', 'Про застосунок']
+    const order = ['Сценарії', 'Черга відключень ДТЕК', 'Схема потоків енергії', 'Настінний екран', 'Перенести на інший пристрій', 'Резервна копія', 'Про застосунок']
     expect(order.map((h) => t.indexOf(h))).toEqual([...order.map((h) => t.indexOf(h))].sort((a, b) => a - b))
     expect(order.every((h) => t.includes(h))).toBe(true)
     expect(t).not.toMatch(/Назва станції|Прибрати станцію/)
+  })
+  test('moving the settings to another device: from localhost it says the phone cannot open the link', async () => {
+    const at = (hostname: string) => ({ search: '', hash: '', hostname, host: `${hostname}:5199`, origin: `http://${hostname}:5199`, pathname: '/SmartHomeDashboard/' })
+    vi.stubGlobal('location', at('localhost'))
+    expect(text(await render(SiteSettingsView, { mode: 'simple' }))).toMatch(/Сайт відкрито з localhost:5199 — телефон за таким посиланням його не відкриє/)
+    vi.stubGlobal('location', at('crosswander.github.io'))
+    expect(text(await render(SiteSettingsView, { mode: 'simple' }))).not.toMatch(/телефон за таким посиланням/)
   })
   test('a station’s «Налаштування»: only what is its own', async () => {
     vi.stubGlobal('location', { search: '', hash: '' })
