@@ -6,6 +6,7 @@ import { nextOutage, plannedAt, useSchedule } from './schedule'
 import type { Reading, StationSettings } from './types'
 import { clock, dayClock, formatDuration, runwayOf, vsPowerReturn } from './runway'
 import type { ConnState, Station } from './station'
+import { sendTelegram } from './telegram'
 
 // Scenarios: notifications the site sends by itself when something changes — a fixed list of nine, each with
 // its switch and threshold. The engine checks "when all conditions hold"; with Home Assistant the rules can
@@ -386,9 +387,15 @@ export async function notify(title: string, body: string, tag: string) {
   else new Notification(title, options)
 }
 
-/** Sends the rule's notification, titled with the station's name; one per station and rule, the newest replacing the last. */
-export const runActions = (r: Rule, title: string, station: string, s: Reading | null = null, last: Outage | null = null, x: Ctx | null = null) =>
-  notify(title, messageOf(r.when[0], s, last, x), `${station}:${r.id}`).catch(() => {})
+/**
+ * Sends the rule's notification, titled with the station's name; one per station and rule, the newest replacing the last.
+ * The same goes to Telegram when it is set up.
+ */
+export function runActions(r: Rule, title: string, station: string, s: Reading | null = null, last: Outage | null = null, x: Ctx | null = null) {
+  const body = messageOf(r.when[0], s, last, x)
+  return Promise.all([notify(title, body, `${station}:${r.id}`).catch(() => {}), sendTelegram(`${title}
+${body}`).catch(() => {})])
+}
 
 /** Checks the rules on every station update and every half minute (time-based conditions). */
 export function watchScenarios(st: Station) {

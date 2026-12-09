@@ -26,6 +26,8 @@ import ScheduleCard from './ScheduleCard.vue'
 import ScenarioList from './ScenarioList.vue'
 import SettingsView from './SettingsView.vue'
 import SiteSettingsView from './SiteSettingsView.vue'
+import TelegramCard from './TelegramCard.vue'
+import { telegram } from '../devices/core/telegram'
 import StationAbout from './StationAbout.vue'
 import StationSettingsList from './StationSettingsList.vue'
 import StationView from './StationView.vue'
@@ -693,6 +695,19 @@ describe('settings: the site’s apart from the station’s', () => {
     expect(text(await render(SiteSettingsView, { mode: 'simple' }))).toMatch(/Сайт відкрито з localhost:5199 — телефон за таким посиланням його не відкриє/)
     vi.stubGlobal('location', at('crosswander.github.io'))
     expect(text(await render(SiteSettingsView, { mode: 'simple' }))).not.toMatch(/телефон за таким посиланням/)
+  })
+  test('Telegram among the scenarios: the two steps until it is set up, then the chat, a test and a way out', async () => {
+    vi.stubGlobal('location', { search: '', hash: '' })
+    expect(text(await render(SiteSettingsView, { mode: 'simple' }))).toMatch(/Сценарії.*Telegram.*Черга відключень ДТЕК/)
+    expect(text(await render(TelegramCard, {}))).toMatch(/@BotFather, надішліть \/newbot.*Напишіть своєму боту будь-яке повідомлення, потім Знайти чат/)
+    telegram.value = { token: '123456:AAbb', chat: '42', name: 'Павло' }
+    try {
+      const t = text(await render(TelegramCard, {}))
+      expect(t).toMatch(/Надсилає в чат «Павло».*Надіслати пробне в Telegram.*Вимкнути Telegram/)
+      expect(t).not.toMatch(/BotFather|123456:AAbb/) // the token is not shown again
+    } finally {
+      telegram.value = { token: '', chat: '', name: '' }
+    }
   })
   test('a station’s «Налаштування»: only what is its own', async () => {
     vi.stubGlobal('location', { search: '', hash: '' })

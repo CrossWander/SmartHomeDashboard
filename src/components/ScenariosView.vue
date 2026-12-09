@@ -6,6 +6,7 @@ import { useStationName } from '../devices/core/name'
 import { askPermission, notify, permission, useScenarios } from '../devices/core/scenarios'
 import { useStation } from '../devices/core/stations'
 import ScenarioList from './ScenarioList.vue'
+import TelegramCard from './TelegramCard.vue'
 
 defineProps<{ mode: 'simple' | 'detail' }>()
 const { rules } = useScenarios()
@@ -63,6 +64,8 @@ async function test() {
         </div>
       </div>
     </ScenarioList>
+
+    <TelegramCard />
 
     <p class="sub">Вимкнути чи увімкнути бойлер, обігрівач, розетку — з’явиться з Home Assistant.</p>
   </section>

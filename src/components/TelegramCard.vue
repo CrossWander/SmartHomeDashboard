@@ -1,0 +1,69 @@
+<script setup lang="ts">
+// No props: the scenarios' notifications sent on to Telegram by the user's own bot. Set up in two steps — the bot's token,
+// then the chat that wrote to it — and kept only once both are known.
+import { ref } from 'vue'
+import { findChat, sendTelegram, telegram } from '../devices/core/telegram'
+
+const token = ref('')
+const said = ref('')
+const busy = ref(false)
+
+async function find() {
+  busy.value = true
+  const r = await findChat(token.value.trim())
+  busy.value = false
+  if ('error' in r) said.value = r.error
+  else {
+    telegram.value = { token: token.value.trim(), ...r }
+    token.value = ''
+    said.value = 'Чат знайдено — надішліть пробне, щоб перевірити.'
+  }
+}
+async function test() {
+  busy.value = true
+  const why = await sendTelegram('Пробне сповіщення — так у Telegram приходитимуть сповіщення сценаріїв')
+  busy.value = false
+  said.value = why ?? 'Надіслано — перевірте Telegram.'
+}
+function off() {
+  telegram.value = { token: '', chat: '', name: '' }
+  said.value = ''
+}
+</script>
+
+<template>
+  <section class="card stack" aria-labelledby="tg-h">
+    <h3 id="tg-h">Telegram</h3>
+    <p class="muted">
+      Ті самі сповіщення — ще й у Telegram, від вашого бота. Сайт надсилає їх сам, поки відкритий. Через Telegram підуть назва
+      станції, заряд і час відключень.
+    </p>
+    <ol v-if="!telegram.chat" class="steps">
+      <li>
+        <label for="tg-token">У Telegram відкрийте @BotFather, надішліть /newbot і вставте сюди токен, який він дасть:</label>
+        <input id="tg-token" v-model="token" class="token" type="text" autocomplete="off" spellcheck="false" placeholder="123456789:AAH…" />
+      </li>
+      <li>
+        Напишіть своєму боту будь-яке повідомлення, потім
+        <button type="button" :disabled="busy || !token.trim()" @click="find">Знайти чат</button>
+      </li>
+    </ol>
+    <template v-else>
+      <p>Надсилає в чат «{{ telegram.name }}».</p>
+      <div class="buttons">
+        <button type="button" :disabled="busy" @click="test">Надіслати пробне в Telegram</button>
+        <button type="button" class="ghost" @click="off">Вимкнути Telegram</button>
+      </div>
+    </template>
+    <p v-if="said" class="note" role="status">{{ said }}</p>
+  </section>
+</template>
+
+<style scoped>
+h3 { margin: 0; font-size: 17px; }
+p { margin: 0; }
+.steps { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 14px; font-size: 14px; color: var(--text-2); line-height: 1.45; }
+.steps input, .steps button { display: block; margin-top: 8px; }
+.token { width: 100%; max-width: 420px; min-height: 48px; padding: 0 14px; border-radius: 10px; border: 1px solid #333842; background: var(--bg); color: var(--text); font: 500 15px ui-monospace, monospace; }
+.buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+</style>

@@ -4,9 +4,10 @@ import { decodeSettings } from '../fossibot/protocol'
 import { regsFrom, status } from '../fossibot/fixtures'
 import type { Point } from './history'
 import {
-  BUILTIN, checkCondition, sinceOf, describeCondition, gridSince, lastOutage, messageOf, ruleState, rulesFromPrefs, stepRules, trackGrid, trackIdle,
+  BUILTIN, checkCondition, sinceOf, describeCondition, gridSince, lastOutage, messageOf, ruleState, rulesFromPrefs, runActions, stepRules, trackGrid, trackIdle,
   type Condition, type Ctx, type Rule,
 } from './scenarios'
+import { telegram } from './telegram'
 
 const MIN = 60_000
 const now = new Date(2026, 10, 30, 12, 30).getTime()
@@ -421,4 +422,20 @@ describe('rulesFromPrefs', () => {
     ])
     expect(new Set(rules.map((r) => r.id)).size).toBe(4)
   })
+})
+
+test('a notification goes on to Telegram too: the station’s name, then the message', async () => {
+  const fetch = vi.fn(async () => new Response('{"ok":true}'))
+  vi.stubGlobal('fetch', fetch)
+  telegram.value = { token: '123456:AAbb', chat: '42', name: 'Павло' }
+  try {
+    const x = ctx({ status: status({ soc: 18, gridHz: 0 }) })
+    await runActions(rule(), 'Кухня', 'POWER-0084', x.status, null, x)
+    const sent = Object.fromEntries((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].body as URLSearchParams)
+    expect(sent).toEqual({ chat_id: '42', text: `Кухня
+${messageOf(rule().when[0], x.status, null, x)}` })
+  } finally {
+    telegram.value = { token: '', chat: '', name: '' }
+    vi.unstubAllGlobals()
+  }
 })
