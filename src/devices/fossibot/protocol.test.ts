@@ -135,6 +135,18 @@ describe('decodeStatus', () => {
     expect(s.outputs).toEqual({ usb: true, dc: false, ac: true, light: false })
   })
 
+  test('faults: what the user is told, most urgent first, each once; the normal state in the BMS words is no fault', () => {
+    // As the live F2400 read on battery (47: both switches on, 48: discharging) and charging (48: charging).
+    expect(decodeStatus(regsFrom({ 47: 0x3000, 48: 0x4000 })).faults).toEqual([])
+    expect(decodeStatus(regsFrom({ 47: 0x3000, 48: 0x8000 })).faults).toEqual([])
+    expect(decodeStatus(regsFrom({ 47: 0x7041, 48: 0xf3c0 })).faults).toEqual([]) // every bit Sydpower says not to read as a fault
+    expect(decodeStatus(regsFrom({ 47: 1 << 8, 48: 0x8000 | (1 << 3), 43: (1 << 2) | (1 << 4) })).faults).toEqual([
+      'Розетки перевантажені — вимкніть частину приладів',
+      'Батарея надто холодна — заряд зупинено',
+    ])
+    expect(decodeStatus(regsFrom({ 50: 1 << 1, 51: 1 << 2 })).faults).toEqual(['Порт USB-A перевантажений', 'Порт USB-C перевантажений'])
+  })
+
   test('extra battery: 0 means not connected', () => {
     expect(s.extra).toEqual([null, 80])
   })

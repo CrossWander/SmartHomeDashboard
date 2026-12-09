@@ -15,6 +15,8 @@ export interface Reading {
   /** The station's own estimates, minutes (smoothed by the station before pages see them). */
   minutesToFull: number
   minutesLeft: number
+  /** What the station reports wrong, said for the user, most urgent first; absent when the brand does not say. */
+  faults?: string[]
   /** Registers as received, for diagnostics and recording. */
   raw: number[]
 }

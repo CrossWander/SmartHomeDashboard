@@ -130,12 +130,58 @@ export interface Status {
   extra: [number | null, number | null]
   minutesToFull: number
   minutesLeft: number
+  /** What the station reports wrong, said for the user, most urgent first. */
+  faults: string[]
   raw: number[]
 }
 
 const tenth = (r: number) => r / 10
 const extraBattery = (r: number) => (r === 0 ? null : (r - 10) / 10)
 const bit = (r: number, n: number) => ((r >> n) & 1) === 1
+
+// The fault words of Sydpower's protocol (inputs 43–48, 50–51), bit by bit as ha-fossibot decodes them
+// (github.com/iamslan/ha-fossibot, sydpower/registers.py): [input, bits, what the user is told], most urgent first.
+// The BMS words 47 and 48 also carry normal state (switches on, charging, balancing): only the bits below are faults.
+const SHORT = 'Коротке замикання на розетках — від’єднайте прилади'
+const OVERLOAD = 'Розетки перевантажені — вимкніть частину приладів'
+const INVERTER = 'Збій інвертора'
+const SOLAR = 'Сонячний вхід поза нормою'
+const DC12 = 'Вихід 12 V перевантажений'
+const FAULTS: [number, number[], string][] = [
+  [43, [0, 7], SHORT], [44, [0, 5], SHORT],
+  [43, [2, 3, 4, 6], OVERLOAD], [44, [1, 2, 3, 6], OVERLOAD],
+  [47, [5], 'Коротке замикання на виході батареї'],
+  [47, [2, 3], 'Батарея віддає завеликий струм — вимкніть частину приладів'],
+  [47, [9], 'Батарея перегріта — заряд зупинено'], [48, [2], 'Батарея перегріта — заряд зупинено'],
+  [47, [8], 'Батарея надто холодна — заряд зупинено'], [48, [3], 'Батарея надто холодна — заряд зупинено'],
+  [47, [11], 'Батарея перегріта — розряд зупинено'], [48, [0], 'Батарея перегріта — розряд зупинено'],
+  [47, [10], 'Батарея надто холодна — розряд зупинено'], [48, [1], 'Батарея надто холодна — розряд зупинено'],
+  [48, [4], 'Перегрілися ключі батареї'],
+  [43, [15], 'Температура станції поза нормою'],
+  [45, [0], 'Температура сонячного входу поза нормою'],
+  [51, [7], 'Температура панелі станції поза нормою'],
+  [43, [14], 'Напруга батареї поза нормою'],
+  [45, [5], 'Перенапруга батареї'],
+  [47, [1], 'Комірка батареї розряджена нижче норми'],
+  [47, [4], 'Батарея бере завеликий струм заряду'],
+  [48, [5], 'Збій контролера батареї'],
+  [43, [8, 9, 10, 11], 'Мережа поза нормою — станція може не заряджатися від неї'],
+  [43, [13], 'Системна помилка станції'],
+  [43, [12], 'Збій реле інвертора'],
+  [43, [1, 5], INVERTER], [44, [4], INVERTER], [46, [1], INVERTER],
+  [44, [8], 'Збій датчика струму'],
+  [45, [1, 2], SOLAR], [46, [0, 2, 3], SOLAR],
+  [45, [3, 4], DC12], [51, [3, 4], DC12],
+  [51, [0, 1, 2], 'Порт USB-A перевантажений'],
+  [50, [0, 1, 4, 5], 'Порт USB-C перевантажений'],
+  [50, [2], 'Збій бездротової зарядки'],
+]
+
+function faultsOf(r: number[]): string[] {
+  const out: string[] = []
+  for (const [reg, bits, text] of FAULTS) if (bits.some((b) => bit(r[reg], b)) && !out.includes(text)) out.push(text)
+  return out
+}
 
 export function decodeStatus(r: number[]): Status {
   return {
@@ -154,6 +200,7 @@ export function decodeStatus(r: number[]): Status {
     extra: [extraBattery(r[53]), extraBattery(r[55])],
     minutesToFull: r[58],
     minutesLeft: r[59],
+    faults: faultsOf(r),
     raw: r,
   }
 }

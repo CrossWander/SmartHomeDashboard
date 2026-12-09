@@ -79,6 +79,17 @@ describe('attentionList', () => {
     ])
   })
 
+  test('the station’s faults, each on its own, before the charge', () => {
+    expect(attentionList(input({ status: onBattery({ soc: 15, minutesLeft: 100, faults: ['Перша', 'Друга'] }) }))).toEqual([
+      { tone: 'err', title: 'Станція повідомляє про помилку', text: 'Перша' },
+      { tone: 'err', title: 'Станція повідомляє про помилку', text: 'Друга' },
+      { tone: 'warn', title: 'Станція потребує уваги', text: 'Заряд 15 % — близько до порогу розряду 10 %' },
+    ])
+    expect(attentionList(input({ status: onBattery({ soc: 64, minutesLeft: 300, faults: ['Перша'] }) }), 'Вітальня')).toEqual([
+      { tone: 'err', title: 'Вітальня повідомляє про помилку', text: 'Перша' },
+    ])
+  })
+
   test('low charge, a lost link, and nothing when all is well', () => {
     expect(attentionList(input({ status: onBattery({ soc: 15, minutesLeft: 100 }) }))).toEqual([
       { tone: 'warn', title: 'Станція потребує уваги', text: 'Заряд 15 % — близько до порогу розряду 10 %' },

@@ -67,6 +67,12 @@ describe('healthOf', () => {
     expect(healthOf('idle', discharging({}), null, now, now - 60_000)).toMatchObject({ level: 'idle', word: 'Не підключено' })
   })
 
+  test('a fault of the station comes first, also while charging: the first one, and how many more', () => {
+    const charging = status({ soc: 41, inTotal: 1100, outTotal: 150, minutesToFull: 70, faults: ['Розетки перевантажені — вимкніть частину приладів'] })
+    expect(healthOf('connected', charging, null, now)).toEqual({ level: 'warn', word: 'Потребує уваги', reason: 'Розетки перевантажені — вимкніть частину приладів' })
+    expect(healthOf('connected', discharging({ minutesLeft: 45, faults: ['Перша', 'Друга', 'Третя'] }), null, now).reason).toBe('Перша · і ще 2')
+  })
+
   test('charging, discharging normally and standing by', () => {
     const charging = status({ soc: 41, inTotal: 1100, outTotal: 150, minutesToFull: 70 })
     expect(healthOf('connected', charging, null, now)).toMatchObject({ level: 'charging', word: 'Заряджається' })

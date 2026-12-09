@@ -79,15 +79,17 @@ export function attentionList(i: Input, who = 'Станція'): Attention[] {
   if (i.state === 'reconnecting' || (i.state === 'connecting' && i.lastUpdate !== null))
     return [{ tone: 'err', title: `${who} не на зв’язку`, text: `Дані ${ago(i)}. Сайт перепідключається сам.` }]
   if (i.state !== 'connected') return [] // disconnected on purpose
+  // The station's own faults first, each on its own: the header has room for one.
+  const faults: Attention[] = (s.faults ?? []).map((text) => ({ tone: 'err', title: `${who} повідомляє про помилку`, text }))
   const reason = attentionOf(s, i.settings, i.now, i.returnAt)
-  if (!reason) return []
+  if (!reason) return faults
   const r = runwayOf(s, i.now)
   if (reason.startsWith(SHORT_OF_RETURN) && r.kind === 'discharging' && i.returnAt) {
     const vs = vsPowerReturn(r.minutesLeft, s.outTotal, i.now, i.returnAt, forecastDraw(s, i.capacityWh)?.lossW)
     const fix = vs.maxLoadW < 10 ? 'Дотягнути не вийде навіть без навантаження.' : `Щоб дотягнути, навантаження має бути до ${vs.maxLoadW} W (зараз ${s.outTotal} W).`
-    return [{ tone: 'warn', title: `${who} сяде раніше, ніж дадуть світло`, text: `Вистачить до ${dayClock(r.until, i.now)}, світло ~${dayClock(i.returnAt, i.now)}. ${fix}` }]
+    return [...faults, { tone: 'warn', title: `${who} сяде раніше, ніж дадуть світло`, text: `Вистачить до ${dayClock(r.until, i.now)}, світло ~${dayClock(i.returnAt, i.now)}. ${fix}` }]
   }
-  return [{ tone: 'warn', title: `${who} потребує уваги`, text: reason }]
+  return [...faults, { tone: 'warn', title: `${who} потребує уваги`, text: reason }]
 }
 
 export type HomeStats = { many: boolean; sunW: number; inW: number; useW: number; soc: number; kwh: number; capKwh: number }
