@@ -519,7 +519,7 @@ describe('ScheduleCard', () => {
     ({
       status: ref(state === 'connected' ? status({ soc: 62, gridHz: 50, acIn: 600, inTotal: 600, outTotal: 50, minutesToFull: 190 }) : null),
       settings: ref(settings), state: ref(state), history: ref([]), deviceName: ref('POWER-0084'),
-      driver: { id: 'card-test', model: 'FOSSiBOT F2400', capacityWh: 2048, acOn: () => true },
+      driver: { id: 'card-test', model: 'FOSSiBOT F2400', capacityWh: 2048, acOn: () => true, chargeSteps: [300, 500, 700, 900, 1100] },
     }) as unknown as Station
   beforeEach(() => (scheduleFolded.value = false)) // the hours: a test that wants it folded says so
   async function card(stations: Station[]) {
@@ -589,6 +589,21 @@ describe('ScheduleCard', () => {
     expect(text(folded)).not.toMatch(/Заряд, %|Змінити чергу|О 13:00 світло зникне/)
     expect(open).toMatch(/aria-expanded="true" aria-label="Згорнути"/)
     expect(text(open)).not.toMatch(/світло зникне на 6 год 30 хв ·/)
+  })
+  test('what each grid charge power gives by the outage, folded and not; a station switched off from its last seen charge', async () => {
+    const st = station('idle')
+    st.history.value = [{ t: new Date(2026, 11, 8, 9, 12).getTime(), soc: 41, inW: 0, outW: 0, grid: false }]
+    scheduleFolded.value = true
+    const folded = text(await card([st]))
+    scheduleFolded.value = false
+    const open = text(await card([st]))
+    // 70 min to 13:00 from 41 %; the station is set to 1100 W.
+    const plan = /Якщо поставити станцію на зарядку зараз, до відключення о 13:00 вона набере: 300 W ≈58 % 500 W ≈69 % 700 W ≈81 % 900 W ≈92 % 1100 W · як у станції 100 % о 12:56 Зараз 41 % — так сайт бачив станцію сьогодні о 09:12\. Потужність зарядки міняється в станції або в BrightEMS\./
+    expect(folded).toMatch(plan)
+    expect(folded).toMatch(/світло повернеться Якщо поставити/) // under the chain
+    expect(open).toMatch(plan)
+    expect(open).toMatch(/О 13:00 світло зникне на 6 год 30 хв\. Якщо поставити/) // under the lead, over the hours
+    expect(open).toMatch(/BrightEMS\. Без світла 04:00–10:30/)
   })
   test('the station not on line: the schedule alone, and why there is no charge', async () => {
     const t = text(await card([station('idle')]))

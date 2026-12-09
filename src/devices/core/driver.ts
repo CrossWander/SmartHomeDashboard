@@ -48,6 +48,8 @@ export interface Driver<S extends Reading = Reading, C extends StationSettings =
   acOutW?(s: S): number | null
   /** Whether the AC sockets are switched on. */
   acOn?(s: S): boolean
+  /** The grid charge powers it can be set to, W, lowest first. */
+  chargeSteps?: readonly number[]
   /** Dev-only fake stations (/?demo, /?demo=2), the i-th of them; undefined in the build. */
   demo?: { transport(i: number): Transport; history(nowMs: number, i: number): Point[] }
 }

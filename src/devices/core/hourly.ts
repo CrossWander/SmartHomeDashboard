@@ -2,6 +2,7 @@ import { outages, type Point } from './history'
 import { stationName } from './name'
 import { ownNow } from './ownDraw'
 import { clock, dayClock, formatDuration } from './runway'
+import { when } from './scenarios'
 import { lightAt, nextChanges, type ScheduleDays } from './schedule'
 import type { Station } from './station'
 
@@ -45,6 +46,8 @@ export type Forecast = {
   socNow: number | null
   /** Folded: now, then the next two things that happen. */
   chain: Step[]
+  /** When the next outage starts while there is power now, to charge by; null in an outage or with none ahead. */
+  chargeBy: number | null
 }
 
 /**
@@ -198,8 +201,9 @@ export function houseForecast(
     return chain
   }
 
+  const chargeBy = target && !target.now ? target.start : null
   const charge: Forecast['charge'] = !batteries.length ? 'offline' : batteries.some((b) => b.ownW === null) ? 'unknown' : 'ok'
-  if (charge !== 'ok') return { days: views, lead, verdict: null, charge, socNow, chain: chainOf(null, []) }
+  if (charge !== 'ok') return { days: views, lead, verdict: null, charge, socNow, chain: chainOf(null, []), chargeBy }
 
   // Minute by minute, each station on its own (one may run out while another lasts).
   const until = Math.max(viewsEnd, target?.end ?? 0)
@@ -258,5 +262,40 @@ export function houseForecast(
       }
     }
   }
-  return { days: views, lead, verdict, charge, socNow, chain: chainOf(house, sims) }
+  return { days: views, lead, verdict, charge, socNow, chain: chainOf(house, sims), chargeBy }
+}
+
+/** «Якщо поставити на зарядку зараз»: what each grid charge power of a station gives by the next outage. */
+export type ChargePlan = { who: string; by: string; steps: { w: string; soc: string; set: boolean; full: boolean }[]; note: string }
+
+/**
+ * A station's plan to charge by `until`: from its charge now, or as the site last saw it when it is off (the user
+ * switches it off between outages). null: its powers or its charge not known, or nothing to charge.
+ */
+export function chargePlan(st: Station, nowMs: number, until: number, many: boolean): ChargePlan | null {
+  const live = st.state.value === 'connected' ? st.status.value : null
+  const last = st.history.value.at(-1)
+  const soc = live?.soc ?? last?.soc
+  const watts = st.driver.chargeSteps
+  const limit = st.settings.value?.chargeLimit ?? 100
+  if (!watts || soc === undefined || soc >= limit) return null
+  const setW = st.settings.value?.acChargeW
+  const minutes = (until - nowMs) / MIN
+  const steps: ChargePlan['steps'] = []
+  // ponytail: linear at the set power, no charging losses and no taper near full, as the forecast above.
+  for (const w of watts) {
+    const rate = ((w / st.driver.capacityWh) * 100) / 60 // % a minute
+    const full = soc + rate * minutes >= limit
+    const set = w === setW
+    const fullAt = nowMs + Math.ceil((limit - soc) / rate) * MIN
+    steps.push({ w: `${w} W${set ? ' · як у станції' : ''}`, soc: full ? `${limit} % ${said('о', fullAt, nowMs)}` : `≈${Math.round(soc + rate * minutes)} %`, set, full })
+    if (full) break // the faster ones only fill it sooner
+  }
+  const seen = live ? '' : `Зараз ${Math.round(soc)} % — так сайт бачив станцію ${when(last!.t, nowMs)}. `
+  return {
+    who: many ? stationName(st.deviceName.value, st.driver.model) : 'станцію',
+    by: said('о', until, nowMs),
+    steps,
+    note: `${seen}Потужність зарядки міняється в станції або в BrightEMS.`,
+  }
 }

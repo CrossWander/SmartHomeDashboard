@@ -169,7 +169,7 @@ export interface Settings {
   raw: number[]
 }
 
-const AC_CHARGE_W = [300, 500, 700, 900, 1100]
+export const AC_CHARGE_W = [300, 500, 700, 900, 1100]
 const LIGHT_MODES = ['off', 'on', 'sos', 'flash'] as const
 
 export function decodeSettings(r: number[]): Settings {

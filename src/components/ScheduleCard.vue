@@ -7,7 +7,7 @@
 // it, against the schedule.
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { actualDay } from '../devices/core/actual'
-import { batteryOf, houseForecast, type Battery } from '../devices/core/hourly'
+import { batteryOf, chargePlan, houseForecast, type Battery, type ChargePlan } from '../devices/core/hourly'
 import { clock } from '../devices/core/runway'
 import { lightAt, useSchedule, validQueue } from '../devices/core/schedule'
 import type { Station } from '../devices/core/station'
@@ -56,6 +56,11 @@ const f = computed(() => {
   const live = props.stations.filter((st) => st.status.value && st.state.value === 'connected')
   const lightNow = live.length ? live.some((st) => st.status.value!.gridHz > 0) : null
   return houseForecast(days.value, now.value, lightNow, batteries.value, recorded.value)
+})
+// While there is power and an outage ahead: what each grid charge power gives by it, station by station.
+const plans = computed(() => {
+  const by = f.value.chargeBy
+  return by === null ? [] : props.stations.map((st) => chargePlan(st, now.value, by, many.value)).filter((p): p is ChargePlan => p !== null)
 })
 const dayIdx = ref(0)
 const view = computed(() => f.value.days[dayIdx.value] ?? f.value.days[0])
@@ -151,8 +156,8 @@ const KEYS = [
     <p v-if="typedWrong" class="foot warn">Черга записується так: 14.1 — номер, крапка, підчерга.</p>
     <p v-if="!queue" class="foot">Дніпро, ДнЕМ. Графік береться з відкритого джерела, ваша черга лишається в цьому браузері.</p>
     <p v-else-if="problem" class="problem">{{ problem }}</p>
-    <template v-else-if="scheduleFolded">
-      <ol class="chain">
+    <template v-else>
+      <ol v-if="scheduleFolded" class="chain">
         <li v-for="(s, i) in chain" :key="i" :class="{ alert: s.warn }">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" :stroke="TONE[s.icon]" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <template v-if="s.icon === 'on' || s.icon === 'off'"><path :d="BULB" /><path v-if="s.icon === 'off'" d="M4 4l16 16" /></template>
@@ -162,13 +167,20 @@ const KEYS = [
           <div><small>{{ s.when }}</small><b>{{ s.text }}</b></div>
         </li>
       </ol>
-      <p v-if="fact" class="foot">{{ fact.short }}</p>
-    </template>
-    <template v-else>
-      <p class="lead">
+      <p v-else class="lead">
         {{ f.lead }}
         <template v-if="f.verdict"><b :class="f.verdict.ok ? 'ok' : 'warn'">{{ f.verdict.head }}</b> {{ f.verdict.text }}</template>
       </p>
+      <div v-for="p in plans" :key="p.who" class="plan">
+        <p>Якщо поставити {{ p.who }} на зарядку зараз, до відключення <b>{{ p.by }}</b> вона набере:</p>
+        <ul>
+          <li v-for="s in p.steps" :key="s.w" :class="{ set: s.set, full: s.full }"><small>{{ s.w }}</small><b>{{ s.soc }}</b></li>
+        </ul>
+        <p class="note">{{ p.note }}</p>
+      </div>
+      <p v-if="scheduleFolded && fact" class="foot">{{ fact.short }}</p>
+    </template>
+    <template v-if="queue && !problem && !scheduleFolded">
       <div v-if="f.days.length > 1" class="seg">
         <button v-for="(d, i) in f.days" :key="d.start" type="button" :aria-pressed="view === d" @click="dayIdx = i">{{ d.label }}</button>
       </div>
@@ -289,6 +301,17 @@ const KEYS = [
   .chain { flex-direction: column; align-items: stretch; gap: 8px; }
   .chain li + li::before { display: none; }
 }
+/* «Якщо поставити на зарядку зараз»: a chip a power, the one set in the station outlined, the one that fills it green. */
+.plan { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--line); }
+.plan p { margin: 0; font-size: 15px; color: var(--text-2); }
+.plan p b { color: var(--text); }
+.plan ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.plan li { display: flex; flex-direction: column; gap: 2px; min-width: 104px; padding: 8px 14px; border-radius: 12px; background: var(--raised); }
+.plan li small { font-size: 12px; color: var(--muted); }
+.plan li b { font-family: var(--display); font-size: 18px; font-weight: 700; }
+.plan li.full b { color: var(--ok); }
+.plan li.set { box-shadow: inset 0 0 0 1px #3B4A66; }
+.plan .note { font-size: 13px; color: var(--muted); }
 .why { margin: 0; padding: 12px 16px; border-radius: 12px; background: var(--raised); font-size: 14px; color: var(--text-2); }
 .foot { margin: 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
 .foot.warn { color: var(--warn); }

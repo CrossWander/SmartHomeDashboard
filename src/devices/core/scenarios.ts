@@ -199,7 +199,7 @@ export function stepRules(rules: Rule[], was: Record<string, boolean>, firedAt: 
 
 /** "сьогодні о 12:05", "вчора о 22:32", "28 листопада о 22:32". */
 const DAY = new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'long' })
-function when(t: number, nowMs: number): string {
+export function when(t: number, nowMs: number): string {
   const midnight = (ms: number) => new Date(new Date(ms).toDateString()).getTime()
   const days = Math.round((midnight(nowMs) - midnight(t)) / 86_400_000)
   return `${days === 0 ? 'сьогодні' : days === 1 ? 'вчора' : DAY.format(t)} о ${clock(new Date(t))}`

@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 import { ref } from 'vue'
 import { decodeSettings } from '../fossibot/protocol'
 import { regsFrom, status } from '../fossibot/fixtures'
-import { batteryOf, houseForecast, type Battery } from './hourly'
+import { batteryOf, chargePlan, houseForecast, type Battery } from './hourly'
 import type { Point } from './history'
 import type { Station } from './station'
 
@@ -123,6 +123,54 @@ describe('houseForecast', () => {
     expect(none.map((s) => s.text)).toEqual(['за графіком світло є', 'світло зникне на 4 год', 'світло повернеться'])
     const alone = houseForecast({ '2026-12-08': days['2026-12-08'] }, at(19, 0), true, [one]).chain
     expect(alone.slice(1).map((s) => [s.when, s.text.replace(/ · .*/, '')])).toEqual([['о 21:30', 'світло зникне'], ['завтра', 'графік ще не вийшов']])
+  })
+
+  test('what to charge by: the next outage while there is power now; none in an outage or with none ahead', () => {
+    expect(houseForecast(days, at(11, 50), true, [one]).chargeBy).toBe(at(14, 0))
+    expect(houseForecast(days, at(11, 50), null, []).chargeBy).toBe(at(14, 0)) // no station on line: by the schedule
+    expect(houseForecast(days, at(15, 0), false, [one]).chargeBy).toBeNull()
+    expect(houseForecast(days, at(11, 50), false, [one]).chargeBy).toBeNull() // off the schedule: no grid to charge from
+    expect(houseForecast({ '2026-12-08': cells() }, at(11, 50), true, [one]).chargeBy).toBeNull()
+  })
+})
+
+describe('chargePlan', () => {
+  const STEPS = [300, 500, 700, 900, 1100]
+  const at300 = decodeSettings(regsFrom({ 13: 1, 66: 100, 67: 1000 })) // 300 W, limits 10 % and 100 %
+  const station = (s: unknown, history: Point[] = [], settings = at300, steps: number[] | null = STEPS) =>
+    ({
+      status: ref(s), settings: ref(settings), state: ref(s ? 'connected' : 'idle'), history: ref(history), deviceName: ref('POWER-0084'),
+      driver: { id: 'plan-test', model: 'FOSSiBOT F2400', capacityWh: 2048, chargeSteps: steps ?? undefined },
+    }) as unknown as Station
+  const pt = (t: number, soc: number) => ({ t, soc, inW: 0, outW: 0, grid: false })
+  const steps = [
+    { w: '300 W · як у станції', soc: '≈73 %', set: true, full: false },
+    { w: '500 W', soc: '≈94 %', set: false, full: false },
+    { w: '700 W', soc: '100 % о 13:34', set: false, full: true }, // the faster ones only fill it sooner
+  ]
+
+  test('by each grid charge power: the charge at the outage, or when it is full', () => {
+    // 130 min to 14:00 from 41 %: 300 W gives 0,24 % a minute.
+    expect(chargePlan(station(status({ soc: 41, outTotal: 50 })), at(11, 50), at(14, 0), false)).toEqual({ who: 'станцію', by: 'о 14:00', steps, note: 'Потужність зарядки міняється в станції або в BrightEMS.' })
+    const two = chargePlan(station(status({ soc: 41 })), at(11, 50), at(14, 0), true)!
+    expect(two.who).toBe('FOSSiBOT F2400')
+    const at90 = decodeSettings(regsFrom({ 13: 5, 66: 100, 67: 900 }))
+    expect(chargePlan(station(status({ soc: 41 }), [], at90), at(11, 50), at(14, 0), false)!.steps.map((s) => s.soc)).toEqual(['≈73 %', '90 % о 13:51'])
+    expect(chargePlan(station(status({ soc: 41 })), at(20, 0), at(8, 0, 9), false)!.by).toBe('завтра о 08:00')
+  })
+
+  test('a station switched off: from its charge as the site last saw it, and said so', () => {
+    expect(chargePlan(station(null, [pt(at(8, 0), 60), pt(at(9, 12), 41.3)]), at(11, 50), at(14, 0), false)).toMatchObject({
+      steps,
+      note: 'Зараз 41 % — так сайт бачив станцію сьогодні о 09:12. Потужність зарядки міняється в станції або в BrightEMS.',
+    })
+    expect(chargePlan(station(null, [pt(at(22, 10, 7), 41)]), at(11, 50), at(14, 0), false)!.note).toMatch(/^Зараз 41 % — так сайт бачив станцію вчора о 22:10\./)
+  })
+
+  test('nothing to plan: powers not known for the model, the charge never seen, already at the charge limit', () => {
+    expect(chargePlan(station(status({ soc: 41 }), [], at300, null), at(11, 50), at(14, 0), false)).toBeNull()
+    expect(chargePlan(station(null), at(11, 50), at(14, 0), false)).toBeNull()
+    expect(chargePlan(station(status({ soc: 100 })), at(11, 50), at(14, 0), false)).toBeNull()
   })
 })
 
