@@ -298,9 +298,11 @@ describe('DetailPanel', () => {
 })
 
 describe('ScenarioList', () => {
-  test('a switch on each of the eight rows', async () => {
+  test('a switch on each of the nine rows, the station’s fault first', async () => {
     vi.stubGlobal('location', { search: '', hash: '' }) // the station looks for ?demo
-    expect((await render(ScenarioList, { mode: 'simple' })).match(/role="switch"/g)).toHaveLength(8)
+    const html = await render(ScenarioList, { mode: 'simple' })
+    expect(html.match(/role="switch"/g)).toHaveLength(9)
+    expect(text(html)).toMatch(/^ ?Станція повідомила про помилку/)
   })
 })
 

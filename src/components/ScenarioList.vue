@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The eight notifications as rows on «Сценарії»: what, and the state now, a switch and the threshold as a field in
+// The nine notifications as rows on «Сценарії»: what, and the state now, a switch and the threshold as a field in
 // the row.
 import { computed } from 'vue'
 import { useScenarioCtx } from '../devices/core/overview'
@@ -13,6 +13,7 @@ const id = useStation().id // when the rules last fired and since when they hold
 
 // The words around the row's number; field: which number it has, if any.
 const ROW: Record<string, { before: string; after?: string; field?: 'pct' | 'min'; max?: number }> = {
+  fault: { before: 'Станція повідомила про помилку' },
   low: { before: 'Заряд станції нижче', after: '%', field: 'pct', max: 100 },
   'grid-lost': { before: 'Зникло світло' },
   'grid-back': { before: 'Повернулося світло — мережа є', after: 'хв поспіль', field: 'min', max: 1440 },

@@ -185,6 +185,15 @@ describe('texts', () => {
     })
   })
 
+  test('a fault of the station: holds while it reports one, the notification names them', () => {
+    const faults = ['Розетки перевантажені — вимкніть частину приладів', 'Батарея надто холодна — заряд зупинено']
+    expect(checkCondition({ kind: 'fault' }, ctx({ status: status({ soc: 64, faults }) }))).toEqual({ ok: true, why: faults.join('; ') })
+    expect(checkCondition({ kind: 'fault' }, ctx())).toEqual({ ok: false, why: 'станція не повідомляє про помилки' })
+    expect(describeCondition({ kind: 'fault' })).toBe('станція повідомила про помилку')
+    expect(messageOf({ kind: 'fault' }, status({ faults }))).toBe(`Станція повідомляє про помилку: ${faults.join('; ')}`)
+    expect(BUILTIN[0]).toEqual({ id: 'fault', on: true, when: [{ kind: 'fault' }], everyMin: 30 }) // on by default, first
+  })
+
   test('the notification says what happened, with the threshold set in the row', () => {
     expect(messageOf({ kind: 'socBelow', pct: 25 })).toBe('Заряд станції нижче 25 %')
     expect(messageOf({ kind: 'gridOff', min: 0 })).toBe('Зникло світло — станція працює від батареї')

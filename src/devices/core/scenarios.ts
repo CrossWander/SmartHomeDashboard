@@ -7,7 +7,7 @@ import type { Reading, StationSettings } from './types'
 import { clock, dayClock, formatDuration, runwayOf, vsPowerReturn } from './runway'
 import type { ConnState, Station } from './station'
 
-// Scenarios: notifications the site sends by itself when something changes — a fixed list of eight, each with
+// Scenarios: notifications the site sends by itself when something changes — a fixed list of nine, each with
 // its switch and threshold. The engine checks "when all conditions hold"; with Home Assistant the rules can
 // grow conditions and actions of their own.
 
@@ -21,6 +21,7 @@ export type Condition =
   | { kind: 'linkLost'; min: number }
   | { kind: 'outageSoon'; min: number }
   | { kind: 'socketsIdle'; min: number }
+  | { kind: 'fault' }
 export interface Rule {
   id: string
   on: boolean
@@ -62,7 +63,7 @@ export function known(c: Condition): boolean {
   switch (c?.kind) {
     case 'socBelow': case 'socAbove': return n(c.pct, 100)
     case 'gridOff': case 'gridOn': case 'linkLost': case 'outageSoon': case 'socketsIdle': return n(c.min, 1440)
-    case 'shortOfReturn': case 'charged': return true
+    case 'shortOfReturn': case 'charged': case 'fault': return true
     default: return false
   }
 }
@@ -136,6 +137,10 @@ export function checkCondition(c: Condition, x: Ctx): { ok: boolean | null; why:
       const limit = x.settings?.chargeLimit ?? 100
       return s.soc >= limit ? { ok: true, why: `заряджено до ${pct(limit)} %` } : { ok: false, why: `заряд ${pct(s.soc)} %, межа ${pct(limit)} %` }
     }
+    case 'fault': {
+      const f = s.faults ?? []
+      return f.length ? { ok: true, why: f.join('; ') } : { ok: false, why: 'станція не повідомляє про помилки' }
+    }
   }
 }
 
@@ -152,11 +157,12 @@ export function describeCondition(c: Condition): string {
     case 'linkLost': return `немає зв’язку зі станцією ${c.min} хв`
     case 'outageSoon': return `за ${c.min} хв до відключення за графіком`
     case 'socketsIdle': return `розетки нічого не беруть ${c.min} хв`
+    case 'fault': return 'станція повідомила про помилку'
   }
 }
 
-/** The notification's text when the condition comes true. */
-export function messageOf(c: Condition): string {
+/** The notification's text when the condition comes true; s: the reading that made it true, for what the station says. */
+export function messageOf(c: Condition, s: Reading | null = null): string {
   switch (c.kind) {
     case 'socBelow': return `Заряд станції нижче ${c.pct} %`
     case 'socAbove': return `Заряд станції вище ${c.pct} %`
@@ -167,6 +173,7 @@ export function messageOf(c: Condition): string {
     case 'linkLost': return `Немає зв’язку зі станцією ${c.min} хв`
     case 'outageSoon': return `За ${c.min} хв за графіком зникне світло — перевірте заряд станції`
     case 'socketsIdle': return 'Розетки ввімкнені, але нічого не беруть — інвертор даремно витрачає заряд. Вимкніть розетки.'
+    case 'fault': return `Станція повідомляє про помилку: ${(s?.faults ?? []).join('; ')}`
   }
 }
 
@@ -270,8 +277,9 @@ export function rulesFromPrefs(p: OldPrefs): Rule[] {
   ]
 }
 
-/** The eight notifications, in the order of the page, with their defaults. */
+/** The nine notifications, in the order of the page, with their defaults. */
 export const BUILTIN: Rule[] = [
+  { id: 'fault', on: true, when: [{ kind: 'fault' }], everyMin: 30 },
   { id: 'low', on: true, when: [{ kind: 'socBelow', pct: 20 }], everyMin: 30 },
   { id: 'grid-lost', on: true, when: [{ kind: 'gridOff', min: 0 }], everyMin: 30 },
   { id: 'grid-back', on: true, when: [{ kind: 'gridOn', min: 2 }], everyMin: 30 },
@@ -296,7 +304,7 @@ const read = (key: string): unknown => {
 /** By station id, then by rule id. */
 type PerStation = Record<string, Record<string, number>>
 let store: { rules: Ref<Rule[]>; firedAt: Ref<PerStation>; since: Ref<PerStation> } | undefined
-// The eight notifications with what is stored for them: the switch, the threshold (as typed, even emptied —
+// The nine notifications with what is stored for them: the switch, the threshold (as typed, even emptied —
 // it never fires until fixed) and the minutes between repeats. Anything else stored is left out.
 function withSaved(saved: unknown): Rule[] {
   const list = Array.isArray(saved) ? saved : []
@@ -358,7 +366,8 @@ export async function notify(title: string, body: string, tag: string) {
 }
 
 /** Sends the rule's notification, titled with the station's name; one per station and rule, the newest replacing the last. */
-export const runActions = (r: Rule, title: string, station: string) => notify(title, messageOf(r.when[0]), `${station}:${r.id}`).catch(() => {})
+export const runActions = (r: Rule, title: string, station: string, s: Reading | null = null) =>
+  notify(title, messageOf(r.when[0], s), `${station}:${r.id}`).catch(() => {})
 
 /** Checks the rules on every station update and every half minute (time-based conditions). */
 export function watchScenarios(st: Station) {
@@ -383,7 +392,7 @@ export function watchScenarios(st: Station) {
     was = r.was
     since.value = { ...since.value, [id]: sinceOf(since.value[id] ?? {}, was, Date.now()) }
     if (r.fired.length) firedAt.value = { ...firedAt.value, [id]: r.firedAt }
-    for (const f of r.fired) void runActions(f.rule, stationName(st.deviceName.value, st.driver.model), id)
+    for (const f of r.fired) void runActions(f.rule, stationName(st.deviceName.value, st.driver.model), id, st.status.value)
   }
   watch(st.status, (s) => {
     if (s) {
