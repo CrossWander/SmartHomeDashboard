@@ -28,7 +28,7 @@ export type Battery = {
   ownW: number | null
   /** In the grid's socket, so it charges while there is power; null: the site has not seen it with power yet. */
   plugged: boolean | null
-  /** Switched off: when the site last saw it; its charge is from then, loadW and ownW as in past outages. */
+  /** Switched off: when the site last saw it; its charge is from then and stays, loadW and ownW 0. */
   seenAt?: number
 }
 
@@ -68,18 +68,14 @@ function pluggedBefore(points: Point[], days: ScheduleDays): boolean | null {
 }
 
 /**
- * A station switched off (the user switches it off between outages): from its charge as the site last saw it, drained
- * as in the outages the site recorded and counted: the appliances and the station itself; null with neither in its history.
+ * A station not on line — the user switches it off between outages: its charge as the site last saw it, kept, since a
+ * station switched off does not drain (2026-12-09, the user's choice: wrong for one only out of reach); null when never seen.
  */
-function lastSeen(st: Station, nowMs: number, days: ScheduleDays): Battery | null {
+function lastSeen(st: Station, days: ScheduleDays): Battery | null {
   const h = st.history.value
   const cap = st.driver.capacityWh
   const last = h.at(-1)
-  const past = outages(h, nowMs, cap).filter((o) => o.end !== null && o.ownKWh !== null)
-  const minutes = past.reduce((a, o) => a + o.minutes, 0)
-  if (!last || !minutes) return null
-  const usedWh = past.reduce((a, o) => a + o.usedKWh * 1000, 0)
-  const drainWh = past.reduce((a, o) => a + ((o.socFrom - o.socTo) / 100) * cap, 0)
+  if (!last) return null
   const set = st.settings.value
   const plugged = pluggedBefore(h, days)
   return {
@@ -89,8 +85,8 @@ function lastSeen(st: Station, nowMs: number, days: ScheduleDays): Battery | nul
     chargeLimit: set?.chargeLimit ?? 100,
     dischargeLimit: set?.dischargeLimit ?? 10,
     chargeRate: plugged ? (((set?.acChargeW ?? 0) / cap) * 100) / 60 : 0,
-    loadW: Math.round((usedWh * 60) / minutes),
-    ownW: Math.round(((drainWh - usedWh) * 60) / minutes),
+    loadW: 0,
+    ownW: 0,
     plugged,
     seenAt: last.t,
   }
@@ -99,7 +95,7 @@ function lastSeen(st: Station, nowMs: number, days: ScheduleDays): Battery | nul
 /** A station as a Battery: on line from its reading now; switched off from what the site last saw. */
 export function batteryOf(st: Station, nowMs: number, days: ScheduleDays): Battery | null {
   const s = st.status.value
-  if (!s || st.state.value !== 'connected') return lastSeen(st, nowMs, days)
+  if (!s || st.state.value !== 'connected') return lastSeen(st, days)
   const set = st.settings.value
   const cap = st.driver.capacityWh
   const limit = set?.chargeLimit ?? 100
@@ -274,7 +270,8 @@ export function houseForecast(
     }
 
   let verdict: Forecast['verdict'] = null
-  if (target?.end) {
+  // Every station switched off feeds nothing: «вистачить» would say nothing; with one on line, for it.
+  if (target?.end && seenAt === null) {
     const { start, end } = target
     const bad = sims.map((x) => ({ ...x, e: x.empty.find((e) => e > start && e < end) })).find((x) => x.e !== undefined)
     if (!bad) {

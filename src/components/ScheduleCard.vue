@@ -114,7 +114,7 @@ const why = computed(() =>
 const footnote = computed(() => {
   const past = 'Заряд до зараз — як його записав сайт («—»: сайт тоді був закритий)'
   if (f.value.charge !== 'ok') return `${past}.`
-  // On line: the appliances and the station as now. Switched off: from its last seen charge, drained as in past outages.
+  // On line: the appliances and the station as now. Switched off: its last seen charge, kept.
   const live = batteries.value.filter((b) => b.seenAt === undefined)
   const load = live.reduce((a, b) => a + b.loadW, 0)
   const own = live.reduce((a, b) => a + b.ownW!, 0)
@@ -123,7 +123,7 @@ const footnote = computed(() => {
     ...(live.length ? [`якщо прилади братимуть стільки ж, як зараз (~${load} W), а ${live.length > 1 ? 'станції самі' : 'станція сама'} ~${own} W`] : []),
     ...batteries.value
       .filter((b) => b.seenAt !== undefined)
-      .map((b) => `${m ? `${b.name} — ` : ''}від ${Math.round(b.soc)} %, як сайт бачив ${m ? 'її' : 'станцію'} ${when(b.seenAt!, now.value)}, і як у минулі відключення: прилади ~${b.loadW} W, ${m ? 'вона' : 'станція'} сама ~${b.ownW} W`),
+      .map((b) => `${m ? `${b.name} — ` : ''}${Math.round(b.soc)} %, як сайт бачив ${m ? 'її' : 'станцію'} ${when(b.seenAt!, now.value)}: вимкнена станція не розряджається`),
   ]
   // Charged by the grid only in the socket: said, since a station out of it stays where it is when the power is back.
   const out = batteries.value.filter((b) => b.plugged !== true)

@@ -605,22 +605,18 @@ describe('ScheduleCard', () => {
     // 70 min to 13:00 from 41 %; the station is set to 1100 W.
     const plan = /Якщо поставити станцію на зарядку зараз, до відключення о 13:00 вона набере: 300 W ≈58 % 500 W ≈69 % 700 W ≈81 % 900 W ≈92 % 1100 W · як у станції 100 % о 12:56 Зараз 41 % — так сайт бачив станцію сьогодні о 09:12\. Потужність зарядки міняється в станції або в BrightEMS\./
     expect(folded).toMatch(plan)
-    expect(folded).toMatch(/світло повернеться Якщо поставити/) // under the chain
+    expect(folded).toMatch(/світло повернеться · ≈41 % Якщо поставити/) // under the chain; switched off, the charge stays
     expect(open).toMatch(plan)
     expect(open).toMatch(/О 13:00 світло зникне на 6 год 30 хв\. Якщо поставити/) // under the lead, over the hours
     expect(open).toMatch(/BrightEMS\. Без світла 04:00–10:30/)
   })
-  test('a station switched off: the forecast from its last seen charge, drained as in the outages the site recorded', async () => {
+  test('a station switched off: its last seen charge stays — switched off, it does not drain — and no «вистачить»', async () => {
     const st = station('idle')
-    const t0 = new Date(2026, 11, 8, 4, 0).getTime()
-    // 04:00–08:00 on battery, 80 → 60 %: 102 W from the battery, 80 W of it to the appliances; seen last at 09:12 with 60 %.
-    st.history.value = [
-      ...Array.from({ length: 240 }, (_, i) => ({ t: t0 + i * 60_000, soc: 80 - (i * 20) / 239, inW: 0, outW: 80, grid: false })),
-      { t: new Date(2026, 11, 8, 9, 12).getTime(), soc: 60, inW: 0, outW: 0, grid: false },
-    ]
+    st.history.value = [{ t: new Date(2026, 11, 8, 9, 12).getTime(), soc: 60, inW: 0, outW: 0, grid: false }] // seen last at 09:12 with 60 %
     const t = text(await card([st]))
-    expect(t).toMatch(/О 13:00 світло зникне на 6 год 30 хв\. Заряду вистачить: о 13:00 у станції буде близько 60 %, а коли світло повернеться о 19:30 — близько 28 %\./)
-    expect(t).toMatch(/далі — прогноз: від 60 %, як сайт бачив станцію сьогодні о 09:12, і як у минулі відключення: прилади ~80 W, станція сама ~22 W\. Зарядку від мережі не рахую: сайт ще не бачив станцію в розетці\./)
+    expect(t).toMatch(/О 13:00 світло зникне на 6 год 30 хв\./)
+    expect(t).not.toMatch(/Заряду (не )?вистачить/)
+    expect(t).toMatch(/далі — прогноз: 60 %, як сайт бачив станцію сьогодні о 09:12: вимкнена станція не розряджається\. Зарядку від мережі не рахую: сайт ще не бачив станцію в розетці\./)
     expect(t).not.toMatch(/Станція не на зв’язку/)
     // The marker at now says the charge is the one last seen, with its time, not «зараз».
     expect(t).toMatch(/востаннє 09:12 · 60 %/)

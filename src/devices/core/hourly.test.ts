@@ -211,14 +211,20 @@ describe('batteryOf', () => {
     expect(batteryOf(station(onBattery), at(11, 50), days)).toMatchObject({ plugged: null, chargeRate: 0 }) // never seen with power
   })
 
-  test('a station switched off: from its charge as the site last saw it, drained as in the outages the site recorded', () => {
-    // 14:00–18:00 recorded on battery, 80 → 60 %: 409,6 Wh in 4 h, 102 W from the battery, 80 W of it to the appliances. Seen last at 19:12 with 60 %,
-    // the grid by the schedule then but not seen: out of the socket.
-    const outage = Array.from({ length: 240 }, (_, i) => ({ t: at(14, i), soc: 80 - (i * 20) / 239, inW: 0, outW: 80, grid: false }))
+  test('a station switched off: its charge as the site last saw it, kept — switched off, it does not drain', () => {
+    // Seen last at 19:12 with 60 %, the grid by the schedule then but not seen: out of the socket.
     const seen = { t: at(19, 12), soc: 60, inW: 0, outW: 0, grid: false }
-    const off = batteryOf(station(null, 'idle', [...outage, seen]), at(20, 0), days)
-    expect(off).toMatchObject({ soc: 60, loadW: 80, ownW: 22, seenAt: at(19, 12), plugged: false, chargeRate: 0, chargeLimit: 100, dischargeLimit: 10 })
-    expect(batteryOf(station(null, 'idle', [seen]), at(20, 0), days)).toBeNull() // no outage seen: what it drains is not known
+    const off = batteryOf(station(null, 'idle', [seen]), at(20, 0), days)
+    expect(off).toMatchObject({ soc: 60, loadW: 0, ownW: 0, seenAt: at(19, 12), plugged: false, chargeRate: 0, chargeLimit: 100, dischargeLimit: 10 })
+    expect(batteryOf(station(null, 'idle', []), at(20, 0), days)).toBeNull() // never seen
     expect(batteryOf(station(status({ soc: 80, outTotal: 50, minutesLeft: 1640 })), at(11, 50), days)!.seenAt).toBeUndefined() // on line: now
+  })
+
+  test('every station switched off: the charge stays through the outage, and no «вистачить» for a station that feeds nothing', () => {
+    const off: Battery = { ...one, loadW: 0, ownW: 0, chargeRate: 0, plugged: false, seenAt: at(11, 40) }
+    const f = houseForecast(days, at(11, 50), null, [off])
+    expect(f.verdict).toBeNull()
+    expect(f.days[0].hours.filter((h) => h.t > at(11, 50)).every((h) => h.soc === 62)).toBe(true)
+    expect(houseForecast(days, at(11, 50), true, [one, off]).verdict).not.toBeNull() // one on line: for it
   })
 })
