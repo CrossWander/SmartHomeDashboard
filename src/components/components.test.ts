@@ -36,7 +36,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe('FlowCard', () => {
   test('«Текст» says what the battery really gives, and that the sockets cost more than they give, as the drawing does', async () => {
-    const s = status({ soc: 80.5, outTotal: 42, minutesLeft: 1016, outputs: { usb: false, dc: false, ac: true, light: false } })
+    const s = status({ soc: 80.5, outTotal: 42, acOutW: 42, minutesLeft: 1016, outputs: { usb: false, dc: false, ac: true, light: false } })
     const instant = { fromBatteryW: 97, outW: 42, lossW: 55 }
     const t = text(await render(FlowCard, { status: s, instant, draw: { fromBatteryW: 98, outW: 50, lossW: 48 } }))
     expect(t).toMatch(/З батареї йде ~97 W: 42 W приладам, ~55 W — на саму станцію; за 30 хв у середньому ~48 W/)
@@ -319,8 +319,8 @@ describe('DevicesSection', () => {
 
 describe('EnergyFlowCard', () => {
   const on = { usb: true, dc: false, ac: true, light: false }
-  const discharging = status({ soc: 41, outTotal: 420, usbA: [7.5, 0], usbC: [7.5, 0, 0, 0], outputs: on })
-  const charging = status({ soc: 60, gridHz: 50, acIn: 1100, inTotal: 1100, outTotal: 150, usbA: [7.5, 0], usbC: [7.5, 0, 0, 0], outputs: on })
+  const discharging = status({ soc: 41, outTotal: 420, acOutW: 405, usbA: [7.5, 0], usbC: [7.5, 0, 0, 0], outputs: on })
+  const charging = status({ soc: 60, gridHz: 50, acIn: 1100, inTotal: 1100, outTotal: 150, acOutW: 135, usbA: [7.5, 0], usbC: [7.5, 0, 0, 0], outputs: on })
   afterEach(() => (flowView.value = 'ring'))
 
   test('«Кільце»: sources, the charge in the ring, each output with its watts, what the appliances take', async () => {
@@ -328,7 +328,7 @@ describe('EnergyFlowCard', () => {
     expect(t).toMatch(/Від батареї/)
     expect(t).toMatch(/Мережа немає/)
     expect(t).toMatch(/41 %/)
-    expect(t).toMatch(/Розетки 230 V ≈ 405 W/)
+    expect(t).toMatch(/Розетки 230 V 405 W/)
     expect(t).toMatch(/USB 15 W/)
     expect(t).toMatch(/Прилади беруть 420 W/)
   })
@@ -406,7 +406,7 @@ describe('EnergyFlowCard', () => {
 
   test('the station page counts the draw from the forecast at once', async () => {
     const st = useStation()
-    st.status.value = { ...discharging, soc: 80.5, outTotal: 42, minutesLeft: 1016 }
+    st.status.value = { ...discharging, soc: 80.5, outTotal: 42, acOutW: 42, minutesLeft: 1016 }
     st.state.value = 'connected'
     const t = text(await render(StationView, { mode: 'simple' }))
     st.state.value = 'idle'
@@ -434,16 +434,16 @@ describe('EnergyFlowCard', () => {
   })
 
   test('sockets giving less than the station spends itself: the card says so and what to do', async () => {
-    const small = { ...discharging, outTotal: 42, usbA: [0, 0] as [number, number], usbC: [0, 0, 0, 0] as [number, number, number, number] }
+    const small = { ...discharging, outTotal: 42, acOutW: 42, usbA: [0, 0] as [number, number], usbC: [0, 0, 0, 0] as [number, number, number, number] }
     const instant = { fromBatteryW: 97, outW: 42, lossW: 55 }
     expect(text(await render(EnergyFlowCard, { status: small, instant }))).toMatch(/Розетки віддають ~42 W, а станція сама бере ~55 W/)
-    const empty = text(await render(EnergyFlowCard, { status: { ...small, outTotal: 0 }, instant: { fromBatteryW: 55, outW: 0, lossW: 55 } }))
+    const empty = text(await render(EnergyFlowCard, { status: { ...small, outTotal: 0, acOutW: 0 }, instant: { fromBatteryW: 55, outW: 0, lossW: 55 } }))
     expect(empty).toMatch(/Розетки увімкнені, але нічого не беруть, а станція сама бере ~55 W/)
     // A laptop taking a little more for a moment does not hide it: 61 W out, 42 W own still shows.
-    expect(text(await render(EnergyFlowCard, { status: { ...small, outTotal: 61 }, instant: { fromBatteryW: 103, outW: 61, lossW: 42 } }))).toMatch(/Розетки віддають ~61 W, а станція сама бере ~42 W/)
+    expect(text(await render(EnergyFlowCard, { status: { ...small, outTotal: 61, acOutW: 61 }, instant: { fromBatteryW: 103, outW: 61, lossW: 42 } }))).toMatch(/Розетки віддають ~61 W, а станція сама бере ~42 W/)
     expect(text(await render(EnergyFlowCard, { status: discharging, instant: { fromBatteryW: 480, outW: 420, lossW: 60 } }))).not.toMatch(/Розетки віддають/)
     expect(text(await render(EnergyFlowCard, { status: small, instant, stale: true }))).not.toMatch(/Розетки віддають/)
-    expect(text(await render(EnergyFlowCard, { status: { ...small, outputs: { ...small.outputs, dc: true } }, instant }))).not.toMatch(/Розетки віддають/) // 12 V shares the total
+    expect(text(await render(EnergyFlowCard, { status: { ...small, outputs: { ...small.outputs, dc: true } }, instant }))).toMatch(/Розетки віддають ~42 W/) // read alone, also with 12 V on
   })
 
   test('with nothing typed, the power-return time comes from the DTEK schedule and says so', async () => {
@@ -466,7 +466,7 @@ describe('EnergyFlowCard', () => {
   test('once the station’s own draw without sockets is learned, the hint says how long the charge would last without them', async () => {
     vi.useFakeTimers({ now: new Date(2026, 11, 8, 18, 0).getTime() })
     ownSamples('fossibot-f2400', false).value = Array(10).fill(8)
-    const s = status({ soc: 80.5, outTotal: 42, minutesLeft: 1016, outputs: { usb: false, dc: false, ac: true, light: false } })
+    const s = status({ soc: 80.5, outTotal: 42, acOutW: 42, minutesLeft: 1016, outputs: { usb: false, dc: false, ac: true, light: false } })
     const t = text(await render(EnergyFlowCard, { status: s, instant: { fromBatteryW: 97, outW: 42, lossW: 55 } }))
     ownSamples('fossibot-f2400', false).value = []
     vi.useRealTimers()
@@ -478,7 +478,7 @@ describe('EnergyFlowCard', () => {
     const now = new Date(2026, 11, 8, 12, 30).getTime()
     vi.useFakeTimers({ now })
     vi.stubGlobal('localStorage', { getItem: () => rememberReturn('08:30', now), setItem: () => {} })
-    const s = { ...discharging, soc: 80.5, outTotal: 42, minutesLeft: 1016 }
+    const s = { ...discharging, soc: 80.5, outTotal: 42, acOutW: 42, minutesLeft: 1016 }
     const t = text(await render(EnergyFlowCard, { status: s, instant: { fromBatteryW: 97, outW: 42, lossW: 55 } }))
     vi.useRealTimers()
     expect(t).toMatch(/Тримайте навантаження до 20 W \(зараз 42 W\)/)

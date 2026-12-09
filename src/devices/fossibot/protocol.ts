@@ -125,6 +125,8 @@ export interface Status {
   usbA: [number, number]
   usbC: [number, number, number, number]
   outTotal: number
+  /** The AC sockets alone, W (input 20 of Sydpower's protocol). */
+  acOutW: number
   outputs: { usb: boolean; dc: boolean; ac: boolean; light: boolean }
   soc: number
   extra: [number | null, number | null]
@@ -195,6 +197,7 @@ export function decodeStatus(r: number[]): Status {
     usbA: [tenth(r[30]), tenth(r[31])],
     usbC: [tenth(r[34]), tenth(r[35]), tenth(r[36]), tenth(r[37])],
     outTotal: r[39],
+    acOutW: r[20],
     outputs: { usb: bit(r[41], 9), dc: bit(r[41], 10), ac: bit(r[41], 11), light: bit(r[41], 12) },
     soc: tenth(r[56]),
     extra: [extraBattery(r[53]), extraBattery(r[55])],

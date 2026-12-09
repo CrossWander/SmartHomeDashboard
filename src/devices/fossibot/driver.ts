@@ -2,7 +2,7 @@
 import type { Driver } from '../core/driver'
 import { bluetoothSupport, createWebBluetoothTransport } from './ble'
 import { createDemoTransport, demoHistory } from './demo'
-import { CAPACITY_WH, acOutEstimateW } from './energy'
+import { CAPACITY_WH, acOutW } from './energy'
 import { AC_CHARGE_W, FrameAssembler, decodeSettings, decodeStatus, type Settings, type Status } from './protocol'
 
 export const fossibotF2400: Driver<Status, Settings> = {
@@ -11,7 +11,7 @@ export const fossibotF2400: Driver<Status, Settings> = {
   capacityWh: CAPACITY_WH,
   support: bluetoothSupport,
   transport: createWebBluetoothTransport,
-  acOutW: acOutEstimateW,
+  acOutW,
   acOn: (s) => s.outputs.ac,
   chargeSteps: AC_CHARGE_W,
   parser() {

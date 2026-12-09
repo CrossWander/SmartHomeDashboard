@@ -4,7 +4,7 @@
 // draw — what the battery really gives over the last 30 minutes, when it is counted.
 import { computed } from 'vue'
 import { storedKWh, type BatteryDraw } from '../devices/core/energy'
-import { CAPACITY_WH, acOutEstimateW } from '../devices/fossibot/energy'
+import { CAPACITY_WH } from '../devices/fossibot/energy'
 import { attentionOf } from '../devices/core/health'
 import { returnMoment } from '../devices/core/powerReturn'
 import type { Settings, Status } from '../devices/fossibot/protocol'
@@ -38,10 +38,11 @@ const outSub = computed(() => {
   const s = props.status
   const usbW = [...s.usbA, ...s.usbC].reduce((a, b) => a + b, 0)
   const usb = `USB ${trim(usbW)}`
-  if (!s.outputs.dc) return [s.outputs.ac ? `AC ≈${acOutEstimateW(s)}` : 'AC вимк.', usb].join(' · ')
-  // With 12 V on the station gives no split between it and the AC sockets.
-  const rest = Math.max(0, Math.round(s.outTotal - usbW))
-  return [`${s.outputs.ac ? 'AC + ' : ''}12 V ≈${rest}`, usb].join(' · ')
+  const ac = s.outputs.ac ? `AC ${s.acOutW}` : 'AC вимк.'
+  if (!s.outputs.dc) return [ac, usb].join(' · ')
+  // 12 V has no reading of its own: what is left past the sockets and USB.
+  const dc = Math.max(0, Math.round(s.outTotal - usbW - (s.outputs.ac ? s.acOutW : 0)))
+  return [...(s.outputs.ac ? [ac] : []), `12 V ≈${dc}`, usb].join(' · ')
 })
 
 const tiles = computed<Tile[]>(() => {

@@ -5,7 +5,7 @@ import type { BatteryDraw } from '../devices/core/energy'
 import { learned, ownSamples } from '../devices/core/ownDraw'
 import { dayClock } from '../devices/core/runway'
 import { fossibotF2400 } from '../devices/fossibot/driver'
-import { CAPACITY_WH, acOutEstimateW } from '../devices/fossibot/energy'
+import { CAPACITY_WH, acOutW } from '../devices/fossibot/energy'
 import type { Status } from '../devices/fossibot/protocol'
 
 // stale: old numbers, nothing is said. draw: over the last 30 minutes; instant: now, from the station's forecast.
@@ -32,7 +32,7 @@ export function useDrawLines(p: { status: Status; stale?: boolean; draw?: Batter
   // 2026-12-08), and the smoothed draw lags the output, so the hint blinked.
   // ponytail: one threshold, it can still blink at ~2× the own draw (~110 W); hysteresis if a load sits there.
   const idleHint = computed(() => {
-    const ac = acOutEstimateW(p.status)
+    const ac = acOutW(p.status)
     const loss = p.instant?.lossW
     if (p.stale || ac === null || !loss || loss * 2 < ac) return ''
     const now = ac < 5 ? 'Розетки увімкнені, але нічого не беруть' : `Розетки віддають ~${ac} W`

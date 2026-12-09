@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { chargeEtaMin } from '../devices/core/energy'
-import { CAPACITY_WH, acOutEstimateW } from '../devices/fossibot/energy'
+import { CAPACITY_WH, acOutW } from '../devices/fossibot/energy'
 import type { Settings, Status } from '../devices/fossibot/protocol'
 import { formatDuration } from '../devices/core/runway'
 import type { BatteryDraw } from '../devices/core/energy'
@@ -12,7 +12,7 @@ import { useDrawLines } from './useDrawLines'
 const props = defineProps<{ status: Status; settings?: Settings | null; stale?: boolean; draw?: BatteryDraw | null; instant?: BatteryDraw | null }>()
 const { drawLine, idleHint } = useDrawLines(props)
 const usbW = computed(() => Math.round([...props.status.usbA, ...props.status.usbC].reduce((a, b) => a + b, 0)))
-const acW = computed(() => acOutEstimateW(props.status))
+const acW = computed(() => acOutW(props.status))
 const limit = computed(() => props.settings?.chargeLimit ?? 100)
 // Grid on and battery at its limit: the input only feeds the appliances (pass-through).
 const full = computed(() => props.status.gridHz > 0 && props.status.soc >= limit.value)
@@ -33,7 +33,7 @@ const eta = computed(() => {
     <div class="label">Віддає зараз</div>
     <div class="big">{{ status.outTotal }} W</div>
     <div class="rows">
-      <div class="row" :class="{ off: !status.outputs.ac }"><span>Розетки 230 V</span><b v-if="acW !== null">≈ {{ acW }} W</b><span v-else>{{ status.outputs.ac ? 'увімкнено' : 'вимкнено' }}</span></div>
+      <div class="row" :class="{ off: !status.outputs.ac }"><span>Розетки 230 V</span><b v-if="acW !== null">{{ acW }} W</b><span v-else>{{ status.outputs.ac ? 'увімкнено' : 'вимкнено' }}</span></div>
       <div class="row" :class="{ off: !status.outputs.usb }"><span>USB</span><b v-if="status.outputs.usb">{{ usbW }} W</b><span v-else>вимкнено</span></div>
       <div class="row" :class="{ off: !status.outputs.dc }"><span>Вихід 12 V</span><span>{{ status.outputs.dc ? 'увімкнено' : 'вимкнено' }}</span></div>
     </div>

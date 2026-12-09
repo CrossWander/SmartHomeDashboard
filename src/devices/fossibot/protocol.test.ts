@@ -121,6 +121,8 @@ describe('decodeStatus', () => {
     expect(s.dcIn).toBe(120)
     expect(s.inTotal).toBe(120)
     expect(s.outTotal).toBe(420)
+    // Input 20: the sockets alone (the live F2400 read it equal to the total, but for the lamp's minutes).
+    expect(decodeStatus(regsFrom({ 20: 405, 39: 420 })).acOutW).toBe(405)
     // Register 21 is the grid voltage, 0.1 V (Sydpower's protocol); a live station read 2221 while charging from the grid — 222.1 V.
     expect(s).not.toHaveProperty('systemW')
     expect(s.gridV).toBe(0.9) // no grid: noise

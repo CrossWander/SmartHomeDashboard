@@ -1,6 +1,6 @@
 // What the energy-flow diagram draws from one reading: where power comes from, the battery, where it goes.
 import { storedKWh } from '../core/energy'
-import { CAPACITY_WH, acOutEstimateW } from './energy'
+import { CAPACITY_WH, acOutW } from './energy'
 import type { Status } from './protocol'
 
 export interface FlowPart {
@@ -26,7 +26,7 @@ export interface Flow {
 }
 
 export function flowOf(s: Status): Flow {
-  const ac = acOutEstimateW(s) // unknown while the 12 V output shares the total
+  const ac = acOutW(s)
   const usb = Math.round([...s.usbA, ...s.usbC].reduce((a, b) => a + b, 0))
   const gridOn = s.gridHz > 0 || s.acIn > 0
   const offOn = (v: boolean) => (v ? 'увімкнено' : 'вимкнено')
@@ -34,7 +34,7 @@ export function flowOf(s: Status): Flow {
     grid: { label: 'Мережа', short: 'Мережа', on: gridOn, text: s.acIn > 0 ? `${s.acIn} W` : gridOn ? 'є' : 'немає', live: s.acIn > 0 },
     solar: { label: 'Сонце', short: 'Сонце', on: s.dcIn > 0, text: s.dcIn > 0 ? `${s.dcIn} W` : 'немає', live: s.dcIn > 0 },
     outputs: [
-      { label: 'Розетки 230 V', short: 'Розетки', on: s.outputs.ac, text: ac !== null && s.outputs.ac ? `≈ ${ac} W` : offOn(s.outputs.ac), live: s.outputs.ac && ac !== 0 },
+      { label: 'Розетки 230 V', short: 'Розетки', on: s.outputs.ac, text: ac !== null ? `${ac} W` : offOn(s.outputs.ac), live: s.outputs.ac && ac !== 0 },
       { label: 'USB', short: 'USB', on: s.outputs.usb, text: s.outputs.usb ? `${usb} W` : 'вимкнено', live: s.outputs.usb && usb > 0 },
       { label: 'Вихід 12 V', short: '12 V', on: s.outputs.dc, text: offOn(s.outputs.dc), live: s.outputs.dc },
     ],

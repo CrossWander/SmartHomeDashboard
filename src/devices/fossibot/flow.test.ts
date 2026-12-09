@@ -6,11 +6,11 @@ const on = { usb: true, dc: false, ac: true, light: false }
 
 describe('flowOf', () => {
   test('no grid: the battery feeds the sockets and USB; 12 V off', () => {
-    const f = flowOf(status({ soc: 41, outTotal: 420, usbA: [7.5, 0], usbC: [7.5, 0, 0, 0], outputs: on }))
+    const f = flowOf(status({ soc: 41, outTotal: 420, acOutW: 405, usbA: [7.5, 0], usbC: [7.5, 0, 0, 0], outputs: on }))
     expect(f.grid).toMatchObject({ on: false, text: 'немає', live: false })
     expect(f.solar).toMatchObject({ on: false, text: 'немає', live: false })
     expect(f.outputs.map((o) => [o.label, o.text, o.live])).toEqual([
-      ['Розетки 230 V', '≈ 405 W', true],
+      ['Розетки 230 V', '405 W', true],
       ['USB', '15 W', true],
       ['Вихід 12 V', 'вимкнено', false],
     ])
@@ -32,10 +32,10 @@ describe('flowOf', () => {
     expect(flowOf(status({ dcIn: 180, inTotal: 180 })).solar).toMatchObject({ on: true, text: '180 W', live: true })
   })
 
-  test('sockets with the 12 V output on: their watts are unknown, both just «увімкнено»', () => {
-    const f = flowOf(status({ outTotal: 420, outputs: { ...on, dc: true } }))
+  test('sockets with the 12 V output on: theirs read alone, 12 V just «увімкнено»', () => {
+    const f = flowOf(status({ outTotal: 420, acOutW: 380, outputs: { ...on, dc: true } }))
     expect(f.outputs.map((o) => [o.text, o.live])).toEqual([
-      ['увімкнено', true],
+      ['380 W', true],
       ['0 W', false],
       ['увімкнено', true],
     ])

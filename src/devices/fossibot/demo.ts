@@ -44,11 +44,12 @@ export function demoHistory(nowMs: number, i = 0): Point[] {
   return [...pts, ...current]
 }
 
-const SETTINGS = regsFrom({ 13: 5, 56: 1, 66: 100, 67: 1000 })
+// The timers as the live F2400 is set: sockets and 12 V off after 8 h without a load, USB after 3 min, the station after 5 min unused.
+const SETTINGS = regsFrom({ 13: 5, 56: 1, 59: 3, 60: 480, 61: 480, 66: 100, 67: 1000, 68: 5 })
 
 export function createDemoTransport(i = 0): Transport {
   const { name, soc, outW } = of(i)
-  const STATUS = regsFrom({ 18: 2301, 19: 500, 21: 9, 30: 75, 34: 75, 39: outW, 41: 0x0a00, 56: soc * 10, 59: minutesLeft(soc, outW) })
+  const STATUS = regsFrom({ 18: 2301, 19: 500, 20: outW - 15, 21: 9, 30: 75, 34: 75, 39: outW, 41: 0x0a00, 56: soc * 10, 59: minutesLeft(soc, outW) })
   let data: (chunk: Uint8Array) => void = () => {}
   return {
     connect: async () => name,
