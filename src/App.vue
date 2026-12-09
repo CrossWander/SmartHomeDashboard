@@ -3,7 +3,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import DevicePage, { DETAIL_ONLY, DEVICE_TABS, type Tab } from './components/DevicePage.vue'
 import DevicesSection from './components/DevicesSection.vue'
 import EnergyView from './components/EnergyView.vue'
-import HomeBar from './components/HomeBar.vue'
+import HomeBar, { NAV } from './components/HomeBar.vue'
 import HomeView from './components/HomeView.vue'
 import ScenariosView from './components/ScenariosView.vue'
 import WallView from './components/WallView.vue'
@@ -58,6 +58,13 @@ watch(
   },
 )
 
+// The station's page leads back to the page it was opened from; opened by a link or on reload, to the devices.
+const from = ref<HomePage>('devices')
+watch(route, (r, was) => {
+  if (r.page === 'device' && was?.page !== 'device') from.value = was && was.page !== 'wall' ? was.page : 'devices'
+})
+const back = computed(() => NAV.find((n) => n.id === from.value)!)
+
 // Another station shown: every page is drawn anew for it (they read the station once, when they start).
 const { current, currentKey } = useStations()
 // The tab title and the installed app's badge follow the station shown.
@@ -73,10 +80,10 @@ const deviceTab = computed({
 <template>
   <div :key="currentKey" class="page" :class="[`on-${route.page}`, { detail: mode === 'detail' }]">
     <WallView v-if="route.page === 'wall'" />
-    <DevicePage v-else-if="route.page === 'device'" v-model:mode="mode" v-model:tab="deviceTab" />
     <template v-else>
-      <HomeBar v-model:mode="mode" :page="route.page" />
-      <HomeView v-if="route.page === 'home'" :mode="mode" />
+      <HomeBar v-model:mode="mode" :page="route.page === 'device' ? 'devices' : route.page" />
+      <DevicePage v-if="route.page === 'device'" v-model:mode="mode" v-model:tab="deviceTab" :back="back" />
+      <HomeView v-else-if="route.page === 'home'" :mode="mode" />
       <ScenariosView v-else-if="route.page === 'scenarios'" :mode="mode" />
       <DevicesSection v-else-if="route.page === 'devices'" :mode="mode" />
       <EnergyView v-else-if="route.page === 'energy'" />

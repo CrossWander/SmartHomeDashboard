@@ -1,17 +1,19 @@
-<script setup lang="ts">
-// The top bar of the home pages (mockup 1): "Дім", the sections, the level of detail, the clock.
-import { computed, onMounted, onUnmounted, ref } from 'vue'
-
-const mode = defineModel<'simple' | 'detail'>('mode', { required: true })
-defineProps<{ page: string }>()
-
-const NAV = [
+<script lang="ts">
+export const NAV = [
   { id: 'home', label: 'Огляд', href: '#' },
   { id: 'energy', label: 'Енергія', href: '#energy' },
   { id: 'devices', label: 'Пристрої', href: '#devices' },
   { id: 'rooms', label: 'Кімнати', href: '#rooms' },
   { id: 'scenarios', label: 'Сценарії', href: '#scenarios' },
-]
+] as const
+</script>
+
+<script setup lang="ts">
+// The top bar of every page but the wall (mockup 1): "Дім", the sections, the level of detail, the clock.
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+
+const mode = defineModel<'simple' | 'detail'>('mode', { required: true })
+defineProps<{ page: string }>()
 
 const now = ref(new Date())
 let tick = 0

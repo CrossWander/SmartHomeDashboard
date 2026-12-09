@@ -72,10 +72,6 @@ a { color: var(--link); }
 .hatch-key { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; color: var(--text-2); }
 .hatch-key i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; border: 1px solid #333842; background: #1C2027; }
 
-/* Breadcrumbs above the device and scenario pages, as in the mockups. */
-.crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; color: var(--muted); }
-.crumbs a { display: inline-flex; align-items: center; min-height: 44px; color: var(--link); text-decoration: none; }
-
 /* Secondary button or link-button ("Відкрити", "Запустити зараз") and the blue accent one ("Новий сценарій"). */
 .secondary { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 16px; border-radius: 10px; background: var(--raised); border: 1px solid #333842; color: var(--text); font-size: 14px; font-weight: 600; text-decoration: none; }
 .accent { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 18px; border-radius: 12px; background: var(--info); color: #0B1A33; font-size: 15px; font-weight: 700; text-decoration: none; }

@@ -11,6 +11,7 @@ import { useStation } from '../devices/core/stations'
 import ChargeCard from './ChargeCard.vue'
 import ConnectionBar from './ConnectionBar.vue'
 import DetailPanel from './DetailPanel.vue'
+import DevicePage from './DevicePage.vue'
 import DevicesSection from './DevicesSection.vue'
 import EnergyFlowCard from './EnergyFlowCard.vue'
 import { flowView } from './flowView'
@@ -617,6 +618,16 @@ describe('ScheduleCard', () => {
     expect(loading).not.toMatch(/графіка ще немає/)
     expect(failed).toMatch(/Не вдалося завантажити графік\. Спробую знову за 15 хв\./)
     expect(unknown).toMatch(/У графіку ДнЕМ немає черги 14\.1\./)
+  })
+})
+
+describe('DevicePage', () => {
+  test('a way back to the page the station was opened from; the mode is switched in the top menu only', async () => {
+    vi.stubGlobal('location', { search: '', hash: '' }) // the station looks for ?demo
+    const html = await render(DevicePage, { mode: 'simple', tab: 'station', back: { label: 'Огляд', href: '#' } })
+    expect(html).toMatch(/<a class="back" href="#" aria-label="Назад — Огляд"[^>]*>.*Огляд<\/a>/s)
+    expect(html).not.toMatch(/aria-label="Шлях"/) // no crumbs: the top menu says where you are
+    expect(html).not.toMatch(/Рівень деталізації/)
   })
 })
 

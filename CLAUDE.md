@@ -49,6 +49,9 @@ grep -c POWER-DEMO dist/assets/*.js           # должно быть 0
 
 - `src/App.vue` — роутер по hash: главная, `#energy`, `#devices`, `#rooms`, `#scenarios`, вкладки станции
   (`#station #control #settings #history #all #diag`; `all`/`diag` только в детальном режиме), `#wall`.
+  Верхнее меню (`HomeBar`) — на всех страницах, кроме `#wall`; на странице станции горит «Пристрої», хлебных крошек нет,
+  над названием «‹ <страница, откуда пришли>» (по ссылке или после перезагрузки — «‹ Пристрої»). Переключатель
+  «Простий/Детальний» только в меню.
 - `src/devices/core/` — всё, что не зависит от марки:
   - `types.ts` — общие `Reading` (заряд, вход/выход, сеть, оценки времени, сырые регистры) и `StationSettings`;
   - `driver.ts` — `Transport`, `Parser`, `Driver {id, model, capacityWh, support, transport, parser, demo?}`;

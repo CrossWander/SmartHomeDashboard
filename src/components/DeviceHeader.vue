@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Reads the app-wide station; mode: the level of detail, switched here as in the mockups.
+// Reads the app-wide station; mode: the level of detail, switched in the top menu.
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { healthOf, type Health } from '../devices/core/health'
 import { useStationName } from '../devices/core/name'
@@ -52,10 +52,6 @@ const ICON: Record<Health['level'], string> = {
         <div v-if="health.reason" class="reason">{{ health.reason }}</div>
       </div>
     </div>
-    <div class="seg" role="group" aria-label="Рівень деталізації">
-      <button :aria-pressed="mode === 'simple'" @click="mode = 'simple'">Простий</button>
-      <button :aria-pressed="mode === 'detail'" @click="mode = 'detail'">Детальний</button>
-    </div>
   </header>
 </template>
 
@@ -69,7 +65,6 @@ h1 { overflow-wrap: anywhere; }
 .badge { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
 .mono { font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
 .reason { margin-top: 4px; font-size: 14px; color: var(--text-2); }
-.seg button { font-weight: 600; }
 .ok { color: var(--ok); }
 .charging { color: var(--info); }
 .warn { color: var(--warn); }

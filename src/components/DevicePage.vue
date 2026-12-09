@@ -6,9 +6,8 @@ export const DETAIL_ONLY: readonly Tab[] = ['all', 'diag']
 </script>
 
 <script setup lang="ts">
-// The station's page (mockups 2 and 3): breadcrumbs, header, device tabs.
+// The station's page (mockups 2 and 3), under the top menu: the way back, header, device tabs.
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { useStationName } from '../devices/core/name'
 import { useStation } from '../devices/core/stations'
 import ConnectionBar from './ConnectionBar.vue'
 import ControlView from './ControlView.vue'
@@ -21,8 +20,9 @@ import StationView from './StationView.vue'
 
 const mode = defineModel<'simple' | 'detail'>('mode', { required: true })
 const tab = defineModel<Tab>('tab', { required: true })
-const { driver, state, deviceName } = useStation()
-const name = useStationName(deviceName, driver.model)
+/** The page the station was opened from. */
+defineProps<{ back: { label: string; href: string } }>()
+const { state } = useStation()
 
 // The device's sections, as in the mockups; the detail mode adds the full table and diagnostics.
 const TOTAL = count(metricGroups(null, null))
@@ -56,10 +56,9 @@ watch([tab, mode], showTab)
 </script>
 
 <template>
-  <nav class="crumbs" aria-label="Шлях">
-    <a href="#">Огляд</a><span aria-hidden="true">›</span><a href="#devices">Пристрої</a><span aria-hidden="true">›</span>
-    <span class="here">{{ name }}</span>
-  </nav>
+  <a class="back" :href="back.href" :aria-label="`Назад — ${back.label}`">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>{{ back.label }}
+  </a>
 
   <DeviceHeader v-model:mode="mode" />
 
@@ -83,6 +82,8 @@ watch([tab, mode], showTab)
 </template>
 
 <style scoped>
+/* Close over the header: it belongs to it, not to the menu above. */
+.back { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; min-height: 44px; margin: -8px 0 -16px -4px; padding: 0 4px; color: var(--link); text-decoration: none; font-size: 15px; font-weight: 600; }
 .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); overflow-x: auto; }
 /* No scrollbar under the tabs: the next tab peeks out, and the open one is scrolled into view. */
 .tabs { scrollbar-width: none; }
