@@ -14,8 +14,10 @@ const { drawLine, idleHint } = useDrawLines(props)
 const usbW = computed(() => Math.round([...props.status.usbA, ...props.status.usbC].reduce((a, b) => a + b, 0)))
 const acW = computed(() => acOutW(props.status))
 const limit = computed(() => props.settings?.chargeLimit ?? 100)
+// At 100 % still taking power: the BMS evens out the cells before it stops.
+const balancing = computed(() => !!props.status.balancing && props.status.inTotal > 0)
 // Grid on and battery at its limit: the input only feeds the appliances (pass-through).
-const full = computed(() => props.status.gridHz > 0 && props.status.soc >= limit.value)
+const full = computed(() => props.status.gridHz > 0 && props.status.soc >= limit.value && !balancing.value)
 // Charging now: the station's own estimate, else what actually goes into the battery
 // (input minus the load it also feeds). Not charging: the AC charge power set on the station.
 const eta = computed(() => {
@@ -44,7 +46,8 @@ const eta = computed(() => {
   <section class="card stack" aria-label="Заряджання">
     <div class="label">Заряджання</div>
     <div class="big" :class="{ muted: full || !status.inTotal }">{{ full ? 'не потрібне' : status.inTotal ? `${status.inTotal} W` : 'немає' }}</div>
-    <p v-if="full" class="text">Мережа є — батарея {{ limit < 100 ? `заряджена до межі ${limit} %` : 'повна' }}, прилади живляться від мережі.</p>
+    <p v-if="balancing" class="text">Батарея повна — BMS вирівнює комірки{{ status.minutesToFull > 0 ? `, ще ~${formatDuration(status.minutesToFull)}` : '' }}.</p>
+    <p v-else-if="full" class="text">Мережа є — батарея {{ limit < 100 ? `заряджена до межі ${limit} %` : 'повна' }}, прилади живляться від мережі.</p>
     <p v-else-if="status.inTotal && eta" class="text">до {{ limit }} % приблизно за {{ eta }}</p>
     <p v-else-if="status.gridHz && status.inTotal <= status.outTotal" class="text">Мережа є, але батарея не заряджається — можливо, заряджання вимкнено.</p>
     <p v-else-if="!status.inTotal" class="text">

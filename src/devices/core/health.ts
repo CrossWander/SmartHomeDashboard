@@ -44,7 +44,7 @@ export function healthOf(
   const f = s.faults ?? []
   if (f.length) return { level: 'warn', word: 'Потребує уваги', reason: f.length > 1 ? `${f[0]} · і ще ${f.length - 1}` : f[0] }
   const r = runwayOf(s, nowMs)
-  if (r.kind === 'charging') return { level: 'charging', word: 'Заряджається', reason: '' }
+  if (r.kind === 'charging') return { level: 'charging', word: r.balancing ? 'Вирівнює комірки' : 'Заряджається', reason: '' }
   const reason = attentionOf(s, settings, nowMs, returnAt)
   if (reason) return { level: 'warn', word: 'Потребує уваги', reason }
   return { level: 'ok', word: r.kind === 'discharging' ? 'Працює від батареї' : 'Працює', reason: '' }

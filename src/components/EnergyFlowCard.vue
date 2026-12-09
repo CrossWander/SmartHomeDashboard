@@ -24,7 +24,7 @@ const state = computed(() => {
   const f = flow.value
   if (props.stale) return { text: 'Немає зв’язку', tone: 'muted' }
   if (f.net < -4) return { text: 'Від батареї', tone: 'warn' }
-  if (f.net > 4) return { text: 'Заряджається', tone: 'info' }
+  if (f.net > 4) return { text: props.status.balancing ? 'Вирівнює комірки' : 'Заряджається', tone: 'info' }
   return f.grid.on ? { text: 'Від мережі', tone: 'ok' } : { text: 'Без навантаження', tone: 'muted' }
 })
 const battery = computed(() => {

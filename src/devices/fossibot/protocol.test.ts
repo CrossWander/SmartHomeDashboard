@@ -141,6 +141,11 @@ describe('decodeStatus', () => {
     expect(s.outputs).toEqual({ usb: true, dc: false, ac: true, light: false })
   })
 
+  test('input 48 b6: the BMS evens out the cells — the live F2400 set it with «повна» (b12) on reaching 100 % on the grid', () => {
+    expect(decodeStatus(regsFrom({ 48: 0x9040 })).balancing).toBe(true)
+    expect(decodeStatus(regsFrom({ 48: 0x8000 })).balancing).toBe(false)
+  })
+
   test('faults: what the user is told, most urgent first, each once; the normal state in the BMS words is no fault', () => {
     // As the live F2400 read on battery (47: both switches on, 48: discharging) and charging (48: charging).
     expect(decodeStatus(regsFrom({ 47: 0x3000, 48: 0x4000 })).faults).toEqual([])

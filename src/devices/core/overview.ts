@@ -171,8 +171,10 @@ const WORD = { ok: 'Працює', info: 'Заряджається', warn: 'По
 /** The station as a device card of the overview; Home Assistant devices will use the same card. */
 export function stationCard(i: Input): DeviceCard {
   const s = i.status
-  const tone = TONE[healthOf(i.state, s, i.settings, i.now, i.lastUpdate, i.returnAt).level]
-  const base = { name: i.name, sub: `Портативна станція · ${i.deviceName ?? 'Bluetooth'}`, tone, word: WORD[tone], href: '#station', lock: true, tech: i.deviceName ? `bluetooth: ${i.deviceName}` : '' }
+  const h = healthOf(i.state, s, i.settings, i.now, i.lastUpdate, i.returnAt)
+  const tone = TONE[h.level]
+  // Charging says what kind: «Вирівнює комірки» at 100 %.
+  const base = { name: i.name, sub: `Портативна станція · ${i.deviceName ?? 'Bluetooth'}`, tone, word: h.level === 'charging' ? h.word : WORD[tone], href: '#station', lock: true, tech: i.deviceName ? `bluetooth: ${i.deviceName}` : '' }
   if (!s) return { ...base, word: i.state === 'connecting' || i.state === 'reconnecting' ? 'Підключення…' : WORD.idle, value: '—', note: 'підключіть станцію', details: [] }
   const details = [
     { k: 'Вхід', v: `${s.inTotal} W` },

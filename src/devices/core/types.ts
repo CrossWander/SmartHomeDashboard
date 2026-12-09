@@ -17,6 +17,8 @@ export interface Reading {
   minutesLeft: number
   /** What the station reports wrong, said for the user, most urgent first; absent when the brand does not say. */
   faults?: string[]
+  /** The BMS evens out the cells: on the grid at 100 %, the input falling to nothing; absent when the brand does not say. */
+  balancing?: boolean
   /** Registers as received, for diagnostics and recording. */
   raw: number[]
 }

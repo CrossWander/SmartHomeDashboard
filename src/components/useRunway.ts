@@ -44,7 +44,8 @@ export function useRunway(p: { status: Status; stale?: boolean; asOf?: number | 
     const s = p.status
     if (p.stale && p.asOf) return { lost: true, text: `Зв’язку зі станцією немає — це дані на ${clock(new Date(p.asOf))}.` }
     if (r.kind === 'discharging') return { lost: false, text: `${r.minutesLeft <= LONG ? `ще ${formatDuration(r.minutesLeft)}, якщо` : 'Якщо'} споживання не зміниться` }
-    if (r.kind === 'charging') return { lost: false, text: `ще ${formatDuration(r.minutesToFull)}, заряджання ${s.inTotal} W` }
+    if (r.kind === 'charging')
+      return { lost: false, text: r.balancing ? `ще ~${formatDuration(r.minutesToFull)}, бере ${s.inTotal} W` : `ще ${formatDuration(r.minutesToFull)}, заряджання ${s.inTotal} W` }
     if (grid.value) return { lost: false, text: 'Мережа є — прилади живляться від мережі.' }
     if (s.outTotal) return { lost: false, text: 'Вхід покриває споживання — батарея не розряджається.' }
     return { lost: false, text: 'Станція нічого не віддає й не заряджається.' }

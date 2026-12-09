@@ -55,6 +55,13 @@ describe('FlowCard', () => {
     expect(t).not.toMatch(/Заряджання 160 W/)
   })
 
+  test('at 100 % still taking power: the BMS evens out the cells, not «не потрібне»', async () => {
+    const s = status({ soc: 100, gridHz: 50, acIn: 112, inTotal: 112, outTotal: 0, minutesToFull: 1, balancing: true })
+    const t = text(await render(FlowCard, { status: s, settings }))
+    expect(t).toMatch(/Заряджання 112 W Батарея повна — BMS вирівнює комірки, ще ~1 хв/)
+    expect(t).not.toMatch(/не потрібне/)
+  })
+
   test('charging time is the station’s own estimate when it gives one', async () => {
     const s = status({ soc: 99, gridHz: 50, acIn: 152, inTotal: 152, outTotal: 150, minutesToFull: 6 })
     expect(text(await render(FlowCard, { status: s, settings }))).toMatch(/до 100 % приблизно за 6 хв/)
@@ -328,6 +335,12 @@ describe('EnergyFlowCard', () => {
   const discharging = status({ soc: 41, outTotal: 420, acOutW: 405, usbA: [7.5, 0], usbC: [7.5, 0, 0, 0], outputs: on })
   const charging = status({ soc: 60, gridHz: 50, acIn: 1100, inTotal: 1100, outTotal: 150, acOutW: 135, usbA: [7.5, 0], usbC: [7.5, 0, 0, 0], outputs: on })
   afterEach(() => (flowView.value = 'ring'))
+
+  test('at 100 % still taking power: «Вирівнює комірки», not «Заряджається»', async () => {
+    const t = text(await render(EnergyFlowCard, { status: status({ soc: 100, gridHz: 50, acIn: 112, inTotal: 112, minutesToFull: 1, balancing: true }) }))
+    expect(t).toMatch(/Вирівнює комірки/)
+    expect(t).not.toMatch(/Заряджається/)
+  })
 
   test('«Кільце»: sources, the charge in the ring, each output with its watts, what the appliances take', async () => {
     const t = text(await render(EnergyFlowCard, { status: discharging }))

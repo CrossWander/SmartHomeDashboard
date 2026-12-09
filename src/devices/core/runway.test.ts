@@ -48,6 +48,10 @@ describe('headline', () => {
     const r = runwayOf(status({ inTotal: 300, minutesToFull: 600 }), at(20, 0))
     expect(headline(r, at(20, 0))).toEqual({ label: 'Заряджається — буде повною', value: 'завтра 06:00' })
   })
+  test('at 100 % still taking power: the BMS evens out the cells, not «буде повною»', () => {
+    const r = runwayOf(status({ soc: 100, gridHz: 50, acIn: 112, inTotal: 112, minutesToFull: 1, balancing: true }), at(21, 5))
+    expect(headline(r, at(21, 5))).toEqual({ label: 'Вирівнює комірки — закінчить', value: '21:06' })
+  })
 })
 
 describe('parseClock', () => {

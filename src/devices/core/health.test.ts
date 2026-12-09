@@ -19,6 +19,11 @@ describe('healthOf', () => {
     expect(h.reason).toMatch(/5 хв/)
   })
 
+  test('at 100 % still taking power, the BMS evening out the cells: said so, not «Заряджається»', () => {
+    const s = status({ soc: 100, gridHz: 50, acIn: 112, inTotal: 112, minutesToFull: 1, balancing: true })
+    expect(healthOf('connected', s, null, now)).toEqual({ level: 'charging', word: 'Вирівнює комірки', reason: '' })
+  })
+
   test('less than an hour left needs attention', () => {
     expect(healthOf('connected', discharging({ minutesLeft: 45 }), null, now)).toEqual({
       level: 'warn',

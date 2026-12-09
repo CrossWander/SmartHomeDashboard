@@ -134,6 +134,11 @@ export interface Status {
   minutesLeft: number
   /** What the station reports wrong, said for the user, most urgent first. */
   faults: string[]
+  /**
+   * Input 48 b6: the BMS evens out the cells. The live F2400 set it with b12 «повна» the minute its charge showed 100 %,
+   * kept taking 450 → 85 W for 6 min, then dropped both as it stopped (CSV of 2026-12-09).
+   */
+  balancing: boolean
   /** The battery's full capacity as the station counts it, Ah (input 54); the live F2400 kept 38.8 while its charge moved. */
   fullAh: number
   raw: number[]
@@ -206,6 +211,7 @@ export function decodeStatus(r: number[]): Status {
     minutesToFull: r[58],
     minutesLeft: r[59],
     faults: faultsOf(r),
+    balancing: bit(r[48], 6),
     fullAh: tenth(r[54]),
     raw: r,
   }

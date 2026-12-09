@@ -2,7 +2,7 @@ import type { Reading } from './types'
 
 export type Runway =
   | { kind: 'discharging'; minutesLeft: number; until: Date }
-  | { kind: 'charging'; minutesToFull: number; fullAt: Date }
+  | { kind: 'charging'; minutesToFull: number; fullAt: Date; balancing?: boolean }
   | { kind: 'idle' }
 
 const MIN = 60_000
@@ -11,7 +11,7 @@ export function runwayOf(s: Reading, nowMs: number): Runway {
   if (s.minutesLeft > 0 && s.outTotal > s.inTotal)
     return { kind: 'discharging', minutesLeft: s.minutesLeft, until: new Date(nowMs + s.minutesLeft * MIN) }
   if (s.minutesToFull > 0 && s.inTotal > s.outTotal)
-    return { kind: 'charging', minutesToFull: s.minutesToFull, fullAt: new Date(nowMs + s.minutesToFull * MIN) }
+    return { kind: 'charging', minutesToFull: s.minutesToFull, fullAt: new Date(nowMs + s.minutesToFull * MIN), ...(s.balancing && { balancing: true }) }
   return { kind: 'idle' }
 }
 
@@ -77,7 +77,7 @@ export function headline(r: Runway, nowMs: number, limit = 100): { label: string
       : { label: 'Заряду вистачить до', value: dayClock(r.until, nowMs) }
   if (r.kind === 'charging')
     return {
-      label: limit < 100 ? `Заряджається — дійде до ${limit} % о` : 'Заряджається — буде повною',
+      label: r.balancing ? 'Вирівнює комірки — закінчить' : limit < 100 ? `Заряджається — дійде до ${limit} % о` : 'Заряджається — буде повною',
       value: r.minutesToFull > TWO_DAYS_MIN ? 'понад 2 доби' : dayClock(r.fullAt, nowMs),
     }
   return null

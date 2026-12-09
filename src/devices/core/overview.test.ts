@@ -25,6 +25,11 @@ describe('edge states', () => {
     expect(stationCard(input({ state: 'reconnecting', status: null })).word).toBe('Підключення…')
   })
 
+  test('at 100 % still taking power, the BMS evening out the cells: the card says so, not «Заряджається»', () => {
+    const s = status({ soc: 100, gridHz: 50, acIn: 112, inTotal: 112, minutesToFull: 1, balancing: true })
+    expect(stationCard(input({ status: s, offSince: null })).word).toBe('Вирівнює комірки')
+  })
+
   test('the card carries the name the user gave the station, the model until then', () => {
     expect(stationCard(input()).name).toBe('FOSSiBOT F2400')
     expect(stationCard(input({ name: 'Вітальня' })).name).toBe('Вітальня')
