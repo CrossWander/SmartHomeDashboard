@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { Point } from './history'
-import { lossCard, losses } from './losses'
+import { lossCard, losses, overall } from './losses'
 
 const CAP = 2048
 const MIN = 60_000
@@ -77,4 +77,10 @@ describe('lossCard', () => {
       'За 7 днів, лише відрізки, які сайт бачив від початку до кінця. Зарядка рахується, коли сайт відкритий і станція підключена, поки вона заряджається. Розряд — коли сайт відкритий під час відключення.',
     )
   })
+})
+
+test('overall: what of a grid kWh reaches the appliances through the battery, once both sides are told', () => {
+  const side = (inWh: number, outWh: number) => ({ inWh, outWh, minutes: 60, seen: 60 })
+  expect(overall({ charge: side(1000, 900), discharge: side(1000, 800) })).toBeCloseTo(0.72)
+  expect(overall({ charge: side(100, 90), discharge: side(1000, 800) })).toBeNull() // under 200 Wh: not told
 })

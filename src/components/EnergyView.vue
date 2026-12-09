@@ -2,8 +2,9 @@
 // "Енергія": what the station gave and took by day, how long the grid was off, the latest outages.
 // Counted from the minutes the site recorded: while it is closed nothing is recorded, and that is said.
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { costCard, gridKWh, parseTariff, tariff } from '../devices/core/cost'
 import { dailyEnergy } from '../devices/core/history'
-import { lossCard, losses } from '../devices/core/losses'
+import { lossCard, losses, overall } from '../devices/core/losses'
 import { formatDuration } from '../devices/core/runway'
 import { useStation } from '../devices/core/stations'
 import OutagesCard, { day } from './OutagesCard.vue'
@@ -15,7 +16,9 @@ onMounted(() => (tick = window.setInterval(() => (now.value = Date.now()), 60_00
 onUnmounted(() => clearInterval(tick))
 
 const days = computed(() => dailyEnergy(history.value, now.value))
-const loss = computed(() => lossCard(losses(history.value, driver.capacityWh)))
+const weekLosses = computed(() => losses(history.value, driver.capacityWh))
+const loss = computed(() => lossCard(weekLosses.value))
+const cost = computed(() => costCard(gridKWh(history.value, now.value), parseTariff(tariff.value), overall(weekLosses.value)))
 const today = computed(() => days.value[0])
 const num = (v: number) => v.toFixed(2).replace('.', ',')
 const kwh = (v: number) => `${num(v)} kWh`
@@ -64,6 +67,18 @@ const name = (t: number) => {
     <p class="note">{{ loss.note }}</p>
   </section>
 
+  <section class="card" aria-labelledby="cost-h">
+    <h2 id="cost-h">Вартість зарядки</h2>
+    <div class="stats">
+      <div v-for="s in cost.stats" :key="s.k"><div class="k">{{ s.k }}</div><div class="v">{{ s.v }}</div><div class="n">{{ s.n }}</div></div>
+    </div>
+    <div class="tariff">
+      <label for="tariff">Тариф, грн за kWh</label>
+      <input id="tariff" v-model.lazy="tariff" type="text" inputmode="decimal" maxlength="6" placeholder="4,32" />
+    </div>
+    <p class="note">{{ cost.note }}</p>
+  </section>
+
   <section v-if="wear" class="card" aria-labelledby="bat-h">
     <h2 id="bat-h">Батарея</h2>
     <div class="stats">
@@ -88,6 +103,8 @@ h2 { margin-bottom: 14px; }
 .k { font-size: 13px; color: var(--muted); }
 .v { font-family: var(--display); font-size: 26px; font-weight: 700; }
 .n { font-size: 12px; color: var(--muted); }
+.tariff { display: flex; align-items: center; gap: 12px; margin-top: 14px; font-size: 14px; color: var(--muted); }
+.tariff input { width: 100px; min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid #333842; background: var(--bg); color: var(--text); font: 600 17px var(--display); }
 .note { margin: 14px 0 0; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th, td { padding: 10px 8px; text-align: right; border-top: 1px solid var(--line); }

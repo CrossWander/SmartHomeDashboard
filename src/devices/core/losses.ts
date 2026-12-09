@@ -72,6 +72,9 @@ const kwh = (wh: number) => (wh / 1000).toFixed(2).replace('.', ',')
 const share = (s: Side) => s.outWh / s.inWh
 const told = (s: Side) => s.inWh >= ENOUGH_WH
 
+/** What of a grid kWh reaches the appliances through the battery; null until both sides are told. */
+export const overall = ({ charge, discharge }: Losses) => (told(charge) && told(discharge) ? share(charge) * share(discharge) : null)
+
 /** The card: a tile for each side and for both together, and a note on what it is counted from. */
 export function lossCard({ charge, discharge }: Losses): { stats: { k: string; v: string; n: string }[]; note: string } {
   const tile = (k: string, s: Side, from: string, to: string, what: [string, string]) =>
