@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { decodeSettings } from '../fossibot/protocol'
 import { regsFrom, status } from '../fossibot/fixtures'
 import { batteryOf, houseForecast, type Battery } from './hourly'
+import type { Point } from './history'
 import type { Station } from './station'
 
 const half = (hm: string) => {
@@ -18,7 +19,7 @@ const cells = (...off: [string, string][]) => {
 const days = { '2026-12-08': cells(['14:00', '18:00'], ['21:30', '24:00']), '2026-12-09': cells(['00:00', '01:00'], ['08:00', '11:30']) }
 const at = (h: number, m: number, d = 8) => new Date(2026, 11, d, h, m).getTime()
 // 0,2 % a minute of charge; 50 W of appliances and 45 W of the station itself: 95 W, 4,6 % an hour.
-const one: Battery = { name: 'F2400', capacityWh: 2048, soc: 62, chargeLimit: 100, dischargeLimit: 10, chargeRate: 0.2, loadW: 50, ownW: 45 }
+const one: Battery = { name: 'F2400', capacityWh: 2048, soc: 62, chargeLimit: 100, dischargeLimit: 10, chargeRate: 0.2, loadW: 50, ownW: 45, plugged: true }
 // 31 % that reaches only 40 % by 14:00, with 250 W of appliances.
 const low: Battery = { ...one, soc: 31, chargeRate: 9 / 130, loadW: 250 }
 
@@ -127,18 +128,29 @@ describe('houseForecast', () => {
 
 describe('batteryOf', () => {
   const settings = decodeSettings(regsFrom({ 13: 5, 66: 100, 67: 1000 })) // 1100 W, limits 10 % and 100 %
-  const station = (s: unknown, state = 'connected') =>
+  const station = (s: unknown, state = 'connected', history: Point[] = []) =>
     ({
-      status: ref(s), settings: ref(settings), state: ref(state), history: ref([]), deviceName: ref('POWER-0084'),
+      status: ref(s), settings: ref(settings), state: ref(state), history: ref(history), deviceName: ref('POWER-0084'),
       driver: { id: 'batt-test', model: 'FOSSiBOT F2400', capacityWh: 2048, acOn: () => true },
     }) as unknown as Station
 
   test('charging at the station’s own pace while it charges; at the set grid power otherwise', () => {
     const charging = status({ soc: 62, gridHz: 50, acIn: 500, inTotal: 500, outTotal: 50, minutesToFull: 190 })
-    expect(batteryOf(station(charging), at(11, 50))).toMatchObject({ soc: 62, chargeRate: 0.2, loadW: 50, chargeLimit: 100, dischargeLimit: 10 })
+    expect(batteryOf(station(charging), at(11, 50), days)).toMatchObject({ soc: 62, chargeRate: 0.2, loadW: 50, chargeLimit: 100, dischargeLimit: 10, plugged: true })
     const onBattery = status({ soc: 80, outTotal: 50, minutesLeft: 1640 })
-    expect(batteryOf(station(onBattery), at(11, 50))).toMatchObject({ ownW: 10 })
-    expect(batteryOf(station(onBattery), at(11, 50))!.chargeRate).toBeCloseTo((1100 / 2048) * 100 / 60)
-    expect(batteryOf(station(onBattery, 'reconnecting'), at(11, 50))).toBeNull()
+    expect(batteryOf(station(onBattery), at(11, 50), days)).toMatchObject({ ownW: 10 })
+    expect(batteryOf(station(onBattery, 'reconnecting'), at(11, 50), days)).toBeNull()
+  })
+
+  test('charged by the grid only when plugged in: the grid seen now, else the last time the schedule had power says', () => {
+    const onBattery = status({ soc: 80, outTotal: 50, minutesLeft: 1640 })
+    const pt = (h: number, grid: boolean) => ({ t: at(h, 0), soc: 80, inW: 0, outW: 50, grid })
+    // The grid seen at 9:00, none at 11:00 with power by the schedule: the charger was pulled out.
+    expect(batteryOf(station(onBattery, 'connected', [pt(9, true), pt(11, false)]), at(11, 50), days)).toMatchObject({ plugged: false, chargeRate: 0 })
+    // None at 15:00 says nothing, the schedule had no power then; the grid seen at 11:00: plugged in, at the set grid power.
+    const back = batteryOf(station(onBattery, 'connected', [pt(11, true), pt(15, false)]), at(15, 50), days)!
+    expect(back.plugged).toBe(true)
+    expect(back.chargeRate).toBeCloseTo((1100 / 2048) * 100 / 60)
+    expect(batteryOf(station(onBattery), at(11, 50), days)).toMatchObject({ plugged: null, chargeRate: 0 }) // never seen with power
   })
 })

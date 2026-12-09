@@ -545,6 +545,7 @@ describe('ScheduleCard', () => {
     expect(t).toMatch(/00 01 02 .* 22 23 Світло Заряд, %/)
     expect(t).toMatch(/— 55 — — ≈64 ≈76 ≈71/) // 8:00 not recorded, 9:00 recorded, 10:00 and 11:00 not
     expect(t).toMatch(/Заряд до зараз — як його записав сайт .*якщо прилади братимуть стільки ж, як зараз \(~50 W\), а станція сама ~45 W/)
+    expect(t).toMatch(/Коли світло є, станція заряджається від мережі\./) // it is charging now
     expect(t).toMatch(/Змінити чергу/)
     // Only today is published: why there is no «Завтра».
     expect(t).toMatch(/Графік на завтра ДТЕК ще не опублікував — він з’явиться тут, щойно вийде\./)

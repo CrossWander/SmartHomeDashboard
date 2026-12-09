@@ -1,4 +1,4 @@
-import { outages } from './history'
+import { outages, type Point } from './history'
 import { stationName } from './name'
 import { ownNow } from './ownDraw'
 import { clock, dayClock, formatDuration } from './runway'
@@ -25,6 +25,8 @@ export type Battery = {
   /** W from the battery while there is none: the appliances as now, and the station itself (null: not known yet). */
   loadW: number
   ownW: number | null
+  /** In the grid's socket, so it charges while there is power; null: the site has not seen it with power yet. */
+  plugged: boolean | null
 }
 
 /** An hour from t: the light at its start, the charge then (recorded or forecast); empty: a station at its discharge limit. */
@@ -45,24 +47,40 @@ export type Forecast = {
   chain: Step[]
 }
 
+/**
+ * Whether the station was in the socket the last time the schedule had power and the site recorded it: the grid seen
+ * then, or not (the user pulls the charger out when not charging). null: no such minute.
+ */
+function pluggedBefore(points: Point[], days: ScheduleDays): boolean | null {
+  for (let i = points.length - 1; i >= 0; i--) {
+    const p = points[i]
+    if (p.grid) return true
+    if (p.grid === false && lightAt(days, p.t) === true) return false
+  }
+  return null
+}
+
 /** A station on line as a Battery; null when there is no current reading. */
-export function batteryOf(st: Station, nowMs: number): Battery | null {
+export function batteryOf(st: Station, nowMs: number, days: ScheduleDays): Battery | null {
   const s = st.status.value
   if (!s || st.state.value !== 'connected') return null
   const set = st.settings.value
   const cap = st.driver.capacityWh
   const limit = set?.chargeLimit ?? 100
   const charging = s.gridHz > 0 && s.minutesToFull > 0 && s.soc < limit
+  const plugged = s.gridHz > 0 || s.acIn > 0 ? true : pluggedBefore(st.history.value, days)
   return {
     name: stationName(st.deviceName.value, st.driver.model),
     capacityWh: cap,
     soc: s.soc,
     chargeLimit: limit,
     dischargeLimit: set?.dischargeLimit ?? 10,
-    // ponytail: linear at the station's pace, or the set grid power when not charging now; no taper near full.
-    chargeRate: charging ? (limit - s.soc) / s.minutesToFull : (((set?.acChargeW ?? 0) / cap) * 100) / 60,
+    // ponytail: linear at the station's pace, or the set grid power when not charging now; no taper near full. Out of
+    // the socket it does not charge when the power comes back.
+    chargeRate: charging ? (limit - s.soc) / s.minutesToFull : plugged ? (((set?.acChargeW ?? 0) / cap) * 100) / 60 : 0,
     loadW: s.outTotal,
     ownW: ownNow(s, cap, st.driver.id, st.driver.acOn?.(s), outages(st.history.value, nowMs, cap)),
+    plugged,
   }
 }
 

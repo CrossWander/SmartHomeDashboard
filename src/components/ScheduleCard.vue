@@ -37,7 +37,7 @@ let tick = 0
 onMounted(() => (tick = window.setInterval(() => (now.value = Date.now()), 60_000)))
 onUnmounted(() => clearInterval(tick))
 
-const batteries = computed(() => props.stations.map((st) => batteryOf(st, now.value)).filter((b): b is Battery => b !== null))
+const batteries = computed(() => props.stations.map((st) => batteryOf(st, now.value, days.value)).filter((b): b is Battery => b !== null))
 const many = computed(() => props.stations.length > 1)
 // The house's charge at a past minute, from the stations' recorded minutes; null when none of them was recorded then.
 const recorded = computed(() => {
@@ -105,7 +105,14 @@ const footnote = computed(() => {
   const load = batteries.value.reduce((a, b) => a + b.loadW, 0)
   const own = batteries.value.reduce((a, b) => a + b.ownW!, 0)
   const m = batteries.value.length > 1
-  return `${past}, далі — прогноз: якщо прилади братимуть стільки ж, як зараз (~${load} W), а ${m ? 'станції самі' : 'станція сама'} ~${own} W. Сайт перераховує його щохвилини.`
+  // Charged by the grid only in the socket: said, since a station out of it stays where it is when the power is back.
+  const out = batteries.value.filter((b) => b.plugged !== true)
+  const plug = !out.length
+    ? `Коли світло є, ${m ? 'станції заряджаються' : 'станція заряджається'} від мережі.`
+    : m
+      ? `Зарядку від мережі не рахую для: ${out.map((b) => b.name).join(', ')} — коли світло було, ${out.length > 1 ? 'вони були' : 'вона була'} не в розетці.`
+      : `Зарядку від мережі не рахую: ${out[0].plugged === false ? 'коли світло було, станція була не в розетці' : 'сайт ще не бачив станцію в розетці'}.`
+  return `${past}, далі — прогноз: якщо прилади братимуть стільки ж, як зараз (~${load} W), а ${m ? 'станції самі' : 'станція сама'} ~${own} W. ${plug} Сайт перераховує його щохвилини.`
 })
 // The aggregator gets tomorrow only once DTEK publishes it, and the card says why there is no «Завтра».
 const noTomorrow = computed(() => lightAt(days.value, new Date(now.value).setHours(24, 0, 0, 0)) === null)
