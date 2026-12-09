@@ -164,7 +164,7 @@ describe('chargePlan', () => {
     const two = chargePlan(station(status({ soc: 41 })), at(11, 50), at(14, 0), true)!
     expect(two.who).toBe('FOSSiBOT F2400')
     const at90 = decodeSettings(regsFrom({ 13: 5, 66: 100, 67: 900 }))
-    expect(chargePlan(station(status({ soc: 41 }), [], at90), at(11, 50), at(14, 0), false)!.steps.map((s) => s.soc)).toEqual(['≈73 %', '90 % о 13:51'])
+    expect(chargePlan(station(status({ soc: 41 }), [], at90), at(11, 50), at(14, 0), false)!.steps.map((s) => s.soc)).toEqual(['≈73 %', '90 % о 13:51', '90 % о 13:17', '90 % о 12:57', '90 % о 12:45']) // on to its own 1100 W
     expect(chargePlan(station(status({ soc: 41 })), at(20, 0), at(8, 0, 9), false)!.by).toBe('завтра о 08:00')
   })
 
@@ -181,6 +181,18 @@ describe('chargePlan', () => {
     expect(chargePlan(station(null), at(11, 50), at(14, 0), false)).toBeNull()
     expect(chargePlan(station(status({ soc: 100 })), at(11, 50), at(14, 0), false)).toBeNull()
   })
+
+  test('the station’s own power is never cut off: the row goes on to it when a slower one already fills it', () => {
+    const at1100 = decodeSettings(regsFrom({ 13: 5, 66: 100, 67: 1000 }))
+    expect(chargePlan(station(status({ soc: 41 }), [], at1100), at(11, 50), at(14, 0), false)!.steps.map((s) => [s.w, s.soc])).toEqual([
+      ['300 W', '≈73 %'],
+      ['500 W', '≈94 %'],
+      ['700 W', '100 % о 13:34'],
+      ['900 W', '100 % о 13:11'],
+      ['1100 W · як у станції', '100 % о 12:56'],
+    ])
+  })
+
 })
 
 describe('batteryOf', () => {

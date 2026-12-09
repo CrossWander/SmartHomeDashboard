@@ -315,20 +315,23 @@ export function chargePlan(st: Station, nowMs: number, until: number, many: bool
   if (!watts || soc === undefined || soc >= limit) return null
   const setW = st.settings.value?.acChargeW
   const minutes = (until - nowMs) / MIN
+  const who = many ? stationName(st.deviceName.value, st.driver.model) : 'станцію'
+  const by = said('о', until, nowMs)
   const steps: ChargePlan['steps'] = []
+  const setAt = watts.findIndex((w) => w === setW) // -1 when not known: the row stops at the first that fills it
   // ponytail: linear at the set power, no charging losses and no taper near full, as the forecast above.
-  for (const w of watts) {
+  for (const [i, w] of watts.entries()) {
     const rate = ((w / st.driver.capacityWh) * 100) / 60 // % a minute
     const full = soc + rate * minutes >= limit
     const set = w === setW
     const fullAt = nowMs + Math.ceil((limit - soc) / rate) * MIN
     steps.push({ w: `${w} W${set ? ' · як у станції' : ''}`, soc: full ? `${limit} % ${said('о', fullAt, nowMs)}` : `≈${Math.round(soc + rate * minutes)} %`, set, full })
-    if (full) break // the faster ones only fill it sooner
+    if (full && i >= setAt) break // the faster ones only fill it sooner; the station's own power is always shown
   }
   const seen = live ? '' : `Зараз ${Math.round(soc)} % — так сайт бачив станцію ${when(last!.t, nowMs)}. `
   return {
-    who: many ? stationName(st.deviceName.value, st.driver.model) : 'станцію',
-    by: said('о', until, nowMs),
+    who,
+    by,
     steps,
     note: `${seen}Потужність зарядки міняється в станції або в BrightEMS.`,
   }
