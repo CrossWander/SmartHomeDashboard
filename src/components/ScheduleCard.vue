@@ -6,7 +6,7 @@
 // folds it to now and the next two things that happen, one setting for every page. «Фактично»: today as the stations saw
 // it, against the schedule.
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { actualDay } from '../devices/core/actual'
+import { actualDay, factWeek, loadFactDays } from '../devices/core/actual'
 import { batteryOf, chargePlan, houseForecast, type Battery, type ChargePlan } from '../devices/core/hourly'
 import { clock } from '../devices/core/runway'
 import { when } from '../devices/core/scenarios'
@@ -76,6 +76,9 @@ const fact = computed(() => {
   return today ? actualDay(props.stations.map((st) => st.history.value), today.start, now.value, (t) => lightAt(days.value, t)) : null
 })
 const factToday = computed(() => (view.value === f.value.days[0] ? fact.value : null))
+// The week against the schedule, kept a day at a time; shown once a day before today is kept.
+const week = computed(() => factWeek(loadFactDays(), now.value))
+const weekShown = computed(() => week.value.rows.some((r) => r.day !== 'сьогодні'))
 const keys = computed(() => KEYS.filter((k) => factToday.value?.segments.some((g) => g.kind === k.kind)))
 // The outage going on now: since when the stations saw it, over the schedule's guess.
 const chain = computed(() => {
@@ -242,6 +245,22 @@ const KEYS = [
           <span v-for="k in keys" :key="k.kind"><i :class="`k-${k.kind}`" />{{ k.text }}</span>
         </div>
       </div>
+      <div v-if="weekShown" class="week">
+        <p>{{ week.line }}</p>
+        <table>
+          <thead>
+            <tr><th scope="col">День</th><th scope="col">За графіком</th><th scope="col">Фактично</th><th scope="col">Різниця</th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="r in week.rows" :key="r.key">
+              <th scope="row">{{ r.day }}<span v-if="r.unknown">{{ r.unknown }}</span></th>
+              <td>{{ r.plan }}</td>
+              <td>{{ r.fact }}</td>
+              <td>{{ r.diff }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
       <p v-if="f.charge !== 'ok'" class="why">{{ why }}</p>
       <p v-if="noTomorrow" class="foot">Графік на завтра ДТЕК ще не опублікував — він з’явиться тут, щойно вийде.</p>
       <p class="foot">{{ footnote }}</p>
@@ -329,6 +348,15 @@ const KEYS = [
 .plan .note { font-size: 13px; color: var(--muted); }
 .why { margin: 0; padding: 12px 16px; border-radius: 12px; background: var(--raised); font-size: 14px; color: var(--text-2); }
 .foot { margin: 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.week p { margin: 0 0 8px; font-size: 15px; line-height: 1.5; color: var(--text-2); }
+.week table { width: 100%; max-width: 640px; border-collapse: collapse; font-size: 14px; }
+.week th, .week td { padding: 8px; text-align: right; border-top: 1px solid var(--line); white-space: nowrap; }
+.week thead th { border-top: 0; padding-top: 0; font-size: 12px; font-weight: 600; color: var(--muted); }
+.week th:first-child { text-align: left; padding-left: 0; }
+.week td:last-child, .week th:last-child { padding-right: 0; }
+.week tbody th { font-weight: 600; }
+.week tbody th span { display: block; font-size: 12px; font-weight: 400; color: var(--muted); }
+@media (max-width: 600px) { .week th, .week td { padding: 8px 4px; font-size: 13px; white-space: normal; } }
 .foot.warn { color: var(--warn); }
 .ask { margin: 0; max-width: 760px; font-size: 15px; color: var(--text-2); }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }

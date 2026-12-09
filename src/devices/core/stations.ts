@@ -2,11 +2,13 @@
 // ("POWER-0084"): it gets it from the first device it connects to, and keeps its own history under it.
 import { computed, effectScope, ref, shallowRef, type EffectScope } from 'vue'
 import { DRIVERS } from '../drivers'
+import { watchFactDays } from './actual'
 import { dropCapacity, watchCapacity } from './capacity'
 import { dropStationData } from './history'
 import { dropDays, watchDays } from './months'
 import { lastStation, setStationName } from './name'
 import { watchOwnDraw } from './ownDraw'
+import { useSchedule } from './schedule'
 import { watchScenarios } from './scenarios'
 import { createStation, type Station } from './station'
 import { addWear, dropWear, type Wear } from './wear'
@@ -47,6 +49,8 @@ function create() {
   const keys = new WeakMap<Station, number>()
   let made = 0
   let adding: Station | null = null
+  // The house's week against the schedule, kept a day at a time (a fake station must not write it).
+  if (!demo) effectScope(true).run(() => watchFactDays(() => list.value, () => useSchedule().days.value))
 
   const save = () => {
     if (demo) return

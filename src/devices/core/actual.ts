@@ -1,5 +1,8 @@
-import { outages, type Point } from './history'
+import { watch } from 'vue'
+import { outages, stamp, type Point } from './history'
 import { clock, formatDuration } from './runway'
+import { lightAt, type ScheduleDays } from './schedule'
+import type { Station } from './station'
 
 // «Фактично»: what the stations saw of the grid today until now, against the schedule. The house has power while any
 // station sees the grid. A gap the site did not record counts as off when the station was off on both sides of it and
@@ -10,8 +13,10 @@ const hm = (t: number) => clock(new Date(t))
 
 /** A stretch of today: off, on, or not recorded (the site was closed: it may still count as off). */
 export type FactSegment = { from: number; to: number; kind: 'off' | 'on' | 'unseen' }
+/** Minutes of the day until now: without the grid, without it by the schedule, not known (the site was closed). */
+export type FactMinutes = { off: number; plan: number; unknown: number }
 /** since: when the outage going on now began; null when there is none, or it is not known. */
-export type Fact = { segments: FactSegment[]; since: number | null; text: string; short: string }
+export type Fact = { segments: FactSegment[]; since: number | null; text: string; short: string; minutes: FactMinutes }
 
 /** null when the site recorded under half an hour today: too little to compare. scheduled: the light by the schedule. */
 export function actualDay(histories: Point[][], dayStart: number, nowMs: number, scheduled: (t: number) => boolean | null): Fact | null {
@@ -84,5 +89,75 @@ export function actualDay(histories: Point[][], dayStart: number, nowMs: number,
     : unknown
       ? `Сьогодні без світла щонайменше ${dur(total)} — ще ${dur(unknown)} сайт був закритий.`
       : `Сьогодні без світла ${dur(total)} — ${Math.abs(diff) < 5 ? 'як за графіком' : `на ${dur(Math.abs(diff))} ${diff > 0 ? 'більше' : 'менше'}, ніж за графіком`}.`
-  return { segments, since, text, short }
+  return { segments, since, text, short, minutes: { off: total, plan, unknown } }
+}
+
+// The week against the schedule: the schedule of days before yesterday is not kept, so each day's minutes are kept on
+// their own, for good, while the day's schedule is known (today and yesterday) — for the house, as «Фактично».
+const KEY = 'smd-fact-days'
+const DAY = 86_400_000
+const dayKey = (t: number) => stamp(t).slice(0, 10)
+
+export function loadFactDays(): Record<string, FactMinutes> {
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY) ?? 'null')
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : {}
+  } catch {
+    return {}
+  }
+}
+
+/** Today until now and yesterday whole, each while its schedule is known; written only when it changes. */
+export function recordFactDays(histories: Point[][], scheduled: (t: number) => boolean | null, nowMs: number) {
+  const stored = loadFactDays()
+  let changed = false
+  const today = new Date(nowMs).setHours(0, 0, 0, 0)
+  for (const start of [new Date(today - DAY / 2).setHours(0, 0, 0, 0), today]) {
+    if (scheduled(start + DAY / 2) === null) continue
+    const f = actualDay(histories, start, Math.min(nowMs, new Date(start + DAY * 1.5).setHours(0, 0, 0, 0)), scheduled)
+    if (!f || JSON.stringify(stored[dayKey(start)]) === JSON.stringify(f.minutes)) continue
+    stored[dayKey(start)] = f.minutes
+    changed = true
+  }
+  if (!changed) return
+  try {
+    localStorage.setItem(KEY, JSON.stringify(stored))
+  } catch {
+    // Storage off or full: not kept.
+  }
+}
+
+/** Keeps the week as the stations record and the schedule loads. */
+export function watchFactDays(stations: () => Station[], days: () => ScheduleDays) {
+  watch([() => stations().map((s) => s.history.value), days], ([histories, d]) => recordFactDays(histories, (t) => lightAt(d, t), Date.now()))
+}
+
+const WEEKDAY = new Intl.DateTimeFormat('uk-UA', { weekday: 'short' })
+const signed = (min: number) => (Math.abs(min) < 5 ? 'як за графіком' : `${min > 0 ? '+' : '−'}${formatDuration(Math.abs(min))}`)
+
+/** The last seven days kept, the newest first, and the week in a line. */
+export function factWeek(days: Record<string, FactMinutes>, nowMs: number) {
+  const today = new Date(nowMs).setHours(0, 0, 0, 0)
+  const rows = []
+  const sum = { off: 0, plan: 0, unknown: 0 }
+  for (let i = 0; i < 7; i++) {
+    const start = new Date(today - i * DAY + DAY / 2).setHours(0, 0, 0, 0) // by the calendar: a day with a clock change is one day
+    const m = days[dayKey(start)]
+    if (!m) continue
+    sum.off += m.off
+    sum.plan += m.plan
+    sum.unknown += m.unknown
+    rows.push({
+      key: dayKey(start),
+      day: i === 0 ? 'сьогодні' : i === 1 ? 'вчора' : `${WEEKDAY.format(start)} ${new Date(start).getDate()}`,
+      plan: formatDuration(m.plan),
+      fact: formatDuration(m.off),
+      diff: signed(m.off - m.plan),
+      unknown: m.unknown ? `сайт не знає ${formatDuration(m.unknown)}` : '',
+    })
+  }
+  const d = sum.off - sum.plan
+  const vs = Math.abs(d) < 5 ? 'як за графіком' : `на ${formatDuration(Math.abs(d))} ${d > 0 ? 'довше' : 'коротше'}`
+  const line = `За тиждень: за графіком ${formatDuration(sum.plan)}, фактично ${formatDuration(sum.off)} — ${vs}${sum.unknown ? `; про ${formatDuration(sum.unknown)} сайт не знає` : ''}.`
+  return { rows, line }
 }
