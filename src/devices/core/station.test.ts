@@ -73,6 +73,30 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+describe('resume', () => {
+  test('opening the site connects to the remembered station by itself, and reads it', async () => {
+    const t = Object.assign(fakeTransport(), { resume: vi.fn(async () => 'connected' as const) })
+    t.answering = true
+    const st = createStation(fossibotF2400, t, { support: ok, id: ID, persist: false })
+    const done = st.resume()
+    expect(st.waiting.value).toBe(true) // «Чекаю станцію»
+    await done
+    expect(t.resume).toHaveBeenCalledWith(ID)
+    expect([st.state.value, st.waiting.value, st.remembers.value]).toEqual(['connected', false, true])
+    await vi.advanceTimersByTimeAsync(10)
+    expect(st.status.value).not.toBeNull()
+  })
+
+  test('a browser that keeps no allowed devices: idle, and it says so; a station not connected yet: nothing to resume', async () => {
+    const t = Object.assign(fakeTransport(), { resume: vi.fn(async () => 'unsupported' as const) })
+    const st = createStation(fossibotF2400, t, { support: ok, id: ID, persist: false })
+    await st.resume()
+    expect([st.state.value, st.remembers.value]).toEqual(['idle', false])
+    await createStation(fossibotF2400, t, { support: ok, persist: false }).resume()
+    expect(t.resume).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('createStation', () => {
   test('browser without Web Bluetooth is unsupported and never connects', async () => {
     const t = fakeTransport()

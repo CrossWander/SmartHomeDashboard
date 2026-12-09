@@ -8,8 +8,11 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-/** A fake station: GATT connect fails `connectFails` times, service lookup fails `serviceFails` times. */
-function fakeStation({ connectFails = 0, serviceFails = 0, serviceAlwaysFails = false } = {}) {
+/**
+ * A fake station: GATT connect fails `connectFails` times, service lookup fails `serviceFails` times. allowed: the
+ * devices the browser keeps (getDevices); undefined, a browser without it.
+ */
+function fakeStation({ connectFails = 0, serviceFails = 0, serviceAlwaysFails = false, allowed = undefined as string[] | undefined } = {}) {
   const char = { addEventListener: vi.fn(), startNotifications: vi.fn(async () => char), writeValue: vi.fn(async () => {}) }
   let svcCalls = 0
   const server = {
@@ -30,11 +33,57 @@ function fakeStation({ connectFails = 0, serviceFails = 0, serviceAlwaysFails = 
       gatt.connected = false
     }),
   }
-  const device = { name: 'POWER-0084', gatt, addEventListener: vi.fn() }
+  const heard: Record<string, () => void> = {}
+  const device = {
+    name: 'POWER-0084',
+    gatt,
+    addEventListener: vi.fn((type: string, cb: () => void) => (heard[type] = cb)),
+    watchAdvertisements: vi.fn(async () => {}),
+  }
   const requestDevice = vi.fn(async () => device)
-  vi.stubGlobal('navigator', { bluetooth: { requestDevice } })
-  return { gatt, requestDevice, server }
+  const getDevices = allowed && (async () => allowed.map((name) => (name === device.name ? device : { ...device, name })))
+  vi.stubGlobal('navigator', { bluetooth: { requestDevice, ...(getDevices && { getDevices }) } })
+  /** The station turns up: switched on, or brought near. */
+  const advertise = () => heard.advertisementreceived?.()
+  return { gatt, requestDevice, server, device, advertise }
 }
+
+test('resume: the station the browser already allowed, found by its name and connected with no picker', async () => {
+  const s = fakeStation({ allowed: ['POWER-0001', 'POWER-0084'] })
+  const done = createWebBluetoothTransport().resume!('POWER-0084')
+  await vi.advanceTimersByTimeAsync(2000)
+  await expect(done).resolves.toBe('connected')
+  expect(s.requestDevice).not.toHaveBeenCalled()
+  expect(s.gatt.connected).toBe(true)
+})
+
+test('resume: a station that is off is waited for, and connected once it turns up', async () => {
+  const s = fakeStation({ allowed: ['POWER-0084'], connectFails: 1 })
+  const done = createWebBluetoothTransport().resume!('POWER-0084')
+  await vi.advanceTimersByTimeAsync(60_000)
+  expect(s.device.watchAdvertisements).toHaveBeenCalled()
+  expect(s.gatt.connected).toBe(false)
+  s.advertise()
+  await vi.advanceTimersByTimeAsync(2000)
+  await expect(done).resolves.toBe('connected')
+})
+
+test('resume: a browser that keeps no allowed devices, or never allowed this one, or the picker opened meanwhile', async () => {
+  fakeStation()
+  await expect(createWebBluetoothTransport().resume!('POWER-0084')).resolves.toBe('unsupported')
+  fakeStation({ allowed: ['POWER-0001'] })
+  await expect(createWebBluetoothTransport().resume!('POWER-0084')).resolves.toBe('unknown')
+  const s = fakeStation({ allowed: ['POWER-0084'], connectFails: 1 })
+  const t = createWebBluetoothTransport()
+  const waiting = t.resume!('POWER-0084')
+  await vi.advanceTimersByTimeAsync(1000)
+  const picked = t.connect()
+  await vi.advanceTimersByTimeAsync(3000)
+  await picked
+  await expect(waiting).resolves.toBe('cancelled')
+  s.advertise() // turning up later connects nothing again
+  expect(s.gatt.connect).toHaveBeenCalledTimes(2)
+})
 
 test('a GATT connect that fails at first is retried (Android often refuses the first one)', async () => {
   const s = fakeStation({ connectFails: 2 })

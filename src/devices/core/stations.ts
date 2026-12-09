@@ -99,6 +99,7 @@ function create() {
     currentId.value = list.value.some((s) => s.id.value === saved) ? saved : (list.value[0]?.id.value ?? null)
     if (!list.value.length) fresh.value = make(DRIVERS[0], null)
     save()
+    for (const st of list.value) void st.resume() // the stations connected before, with no picker
   }
 
   const current = computed(() => list.value.find((s) => s.id.value === currentId.value) ?? list.value[0] ?? fresh.value!)

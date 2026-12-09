@@ -65,6 +65,8 @@ export function createStation<S extends Reading, C extends StationSettings>(
   const settings = shallowRef<C | null>(null)
   const lastUpdate = ref<number | null>(null)
   const lastError = ref<string | null>(null)
+  const waiting = ref(false) // resuming: the remembered station, off or away, is waited for
+  const remembers = ref<boolean | null>(null) // whether the browser keeps allowed devices; null: not asked yet
   const history = shallowRef<Point[]>([])
   // Every reading of the last hour, for the 15-minute and 1-hour charts; in memory only, the stored history is a minute a point.
   const recent = shallowRef<Point[]>([])
@@ -271,15 +273,34 @@ export function createStation<S extends Reading, C extends StationSettings>(
         id.value = ble
         load(ble)
       }
-      deviceName.value = ble
-      state.value = 'connected'
-      if (!share.value) return startPolling()
-      stopTimers()
-      cycles = 0
-      void readCycle(true)
+      begin(ble)
     } catch (e) {
       state.value = 'idle'
       lastError.value = explainConnectError(e)
+    }
+  }
+
+  function begin(ble: string) {
+    deviceName.value = ble
+    state.value = 'connected'
+    if (!share.value) return startPolling()
+    stopTimers()
+    cycles = 0
+    void readCycle(true)
+  }
+
+  /** On opening the site: the station connected before, with no picker; while it is off or away, waited for. */
+  async function resume() {
+    if (state.value !== 'idle' || !id.value || !t.resume) return
+    waiting.value = true
+    try {
+      const r = await t.resume(id.value)
+      remembers.value = r !== 'unsupported'
+      if (r === 'connected' && state.value === 'idle') begin(id.value)
+    } catch (e) {
+      note(`Автопідключення не вдалося: ${(e as Error)?.message || e}`)
+    } finally {
+      waiting.value = false
     }
   }
 
@@ -295,7 +316,7 @@ export function createStation<S extends Reading, C extends StationSettings>(
     t.disconnect()
   }
 
-  return { driver, id, share, state, deviceName, status, settings, lastUpdate, lastError, rejected, crcIgnored, bytesIn, log, history, recent, wear, support, connect, disconnect }
+  return { driver, id, share, state, deviceName, status, settings, lastUpdate, lastError, waiting, remembers, rejected, crcIgnored, bytesIn, log, history, recent, wear, support, connect, resume, disconnect }
 }
 
 export type Station<S extends Reading = AnyStatus, C extends StationSettings = AnySettings> = ReturnType<typeof createStation<S, C>>

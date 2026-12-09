@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useStation } from '../devices/core/stations'
 
-const { state, lastUpdate, lastError, support, connect, disconnect } = useStation()
+const { state, deviceName, lastUpdate, lastError, waiting, remembers, support, connect, disconnect } = useStation()
 
 const now = ref(Date.now())
 let tick = 0
@@ -27,8 +27,13 @@ const ago = computed(() => {
 
     <template v-else-if="state === 'idle'">
       <div class="msg-col">
-        <b>Станцію не підключено</b>
+        <template v-if="waiting">
+          <b>Чекаю станцію {{ deviceName }}</b>
+          <span class="note">Підключусь сама, щойно ви її ввімкнете або піднесете ближче.</span>
+        </template>
+        <b v-else>Станцію не підключено</b>
         <span class="note">Закрийте застосунок BrightEMS — станція тримає лише одне підключення.</span>
+        <span v-if="remembers === false" class="note">Щоб сайт сам підключався до станції, увімкніть у Chrome <code>chrome://flags/#enable-web-bluetooth-new-permissions-backend</code> (Enabled) і перезапустіть браузер.</span>
         <span v-if="lastError" class="error">{{ lastError }}</span>
       </div>
       <div class="actions">
@@ -56,5 +61,6 @@ const ago = computed(() => {
 .dot.err { background: var(--err); }
 .dot.info { background: var(--info); }
 .error { font-size: 13px; color: var(--err); }
+code { overflow-wrap: anywhere; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 </style>

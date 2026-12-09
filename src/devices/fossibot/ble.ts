@@ -1,5 +1,5 @@
 // Web Bluetooth link to a FOSSiBOT station: it sends only the two read commands.
-import type { Support, Transport } from '../core/driver'
+import type { Resumed, Support, Transport } from '../core/driver'
 import { NOTIFY_UUID, SERVICE_UUID, WRITE_UUID, readCommand } from './protocol'
 
 // TypeScript's DOM lib has no Web Bluetooth types; only what we use.
@@ -21,6 +21,8 @@ declare global {
   interface BluetoothDevice extends EventTarget {
     readonly name?: string
     readonly gatt?: BluetoothRemoteGATTServer
+    /** Chrome with the new permissions backend: fires «advertisementreceived» while the device is on and near. */
+    watchAdvertisements?(o: { signal: AbortSignal }): Promise<void>
   }
   interface Navigator {
     bluetooth?: {
@@ -29,6 +31,8 @@ declare global {
           | { filters: ({ namePrefix: string } | { services: string[] })[]; optionalServices: string[] }
           | { acceptAllDevices: true; optionalServices: string[] },
       ): Promise<BluetoothDevice>
+      /** The devices this site was allowed before; Chrome has it only with the new permissions backend (a flag). */
+      getDevices?(): Promise<BluetoothDevice[]>
     }
   }
 }
@@ -59,6 +63,11 @@ export function createWebBluetoothTransport(): Transport {
   let queue: Promise<unknown> = Promise.resolve()
   let logCb: (line: string) => void = () => {}
   let firstPacket = true
+  let waiting: AbortController | null = null // a resume still waiting for its station
+  const cancelWait = () => {
+    waiting?.abort()
+    waiting = null
+  }
 
   // Stable references so re-adding them on reconnect does not duplicate.
   const onNotify = (e: Event) => {
@@ -112,6 +121,7 @@ export function createWebBluetoothTransport(): Transport {
 
   return {
     async connect(showAll = false) {
+      cancelWait() // the picker's station, not the awaited one
       device = await navigator.bluetooth!.requestDevice(
         showAll
           ? { acceptAllDevices: true, optionalServices: [SERVICE_UUID] }
@@ -129,6 +139,39 @@ export function createWebBluetoothTransport(): Transport {
         throw e
       }
       return device.name ?? 'FOSSiBOT'
+    },
+    async resume(name): Promise<Resumed> {
+      const bt = globalThis.navigator?.bluetooth
+      if (!bt?.getDevices) return 'unsupported'
+      const d = (await bt.getDevices()).find((x) => x.name === name)
+      if (!d) return 'unknown'
+      cancelWait()
+      const stop = (waiting = new AbortController())
+      device = d
+      d.addEventListener('gattserverdisconnected', onGone)
+      // On and near: at once.
+      try {
+        await open(d, 1)
+        if (stop.signal.aborted) return 'cancelled'
+        waiting = null
+        return 'connected'
+      } catch {
+        if (stop.signal.aborted) return 'cancelled'
+      }
+      // Otherwise when it turns up: switched on, or brought near.
+      logCb(`Чекаю станцію ${name}: підключусь, щойно вона з’явиться`)
+      const heard = await new Promise<'yes' | 'cancelled' | 'failed'>((resolve) => {
+        stop.signal.addEventListener('abort', () => resolve('cancelled'), { once: true })
+        d.addEventListener('advertisementreceived', () => resolve('yes'), { once: true })
+        if (!d.watchAdvertisements) return resolve('failed')
+        d.watchAdvertisements({ signal: stop.signal }).catch(() => resolve('failed'))
+      })
+      if (heard === 'cancelled') return 'cancelled'
+      waiting = null
+      stop.abort() // stops watching
+      if (heard === 'failed') throw new Error('браузер не стежить за станцією')
+      await open(d, 5)
+      return 'connected'
     },
     async reconnect() {
       if (!device) throw new Error('no device picked yet')
@@ -148,6 +191,7 @@ export function createWebBluetoothTransport(): Transport {
       goneCb = cb
     },
     disconnect() {
+      cancelWait()
       device?.gatt?.disconnect()
     },
     onLog(cb) {

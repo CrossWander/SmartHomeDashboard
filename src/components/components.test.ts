@@ -9,6 +9,7 @@ import { useSchedule } from '../devices/core/schedule'
 import type { Station } from '../devices/core/station'
 import { useStation } from '../devices/core/stations'
 import ChargeCard from './ChargeCard.vue'
+import ConnectionBar from './ConnectionBar.vue'
 import DetailPanel from './DetailPanel.vue'
 import DevicesSection from './DevicesSection.vue'
 import EnergyFlowCard from './EnergyFlowCard.vue'
@@ -616,6 +617,28 @@ describe('ScheduleCard', () => {
     expect(loading).not.toMatch(/графіка ще немає/)
     expect(failed).toMatch(/Не вдалося завантажити графік\. Спробую знову за 15 хв\./)
     expect(unknown).toMatch(/У графіку ДнЕМ немає черги 14\.1\./)
+  })
+})
+
+describe('ConnectionBar', () => {
+  test('waiting for the remembered station; how to make the browser remember it', async () => {
+    const st = useStation()
+    const was = st.state.value
+    st.state.value = 'idle'
+    st.deviceName.value = 'POWER-0084'
+    st.waiting.value = true
+    const waiting = text(await render(ConnectionBar, {}))
+    st.waiting.value = false
+    st.remembers.value = false
+    const forgets = text(await render(ConnectionBar, {}))
+    st.remembers.value = null
+    const plain = text(await render(ConnectionBar, {}))
+    st.state.value = was
+    expect(waiting).toMatch(/Чекаю станцію POWER-0084 Підключусь сама, щойно ви її ввімкнете/)
+    expect(waiting).not.toMatch(/Станцію не підключено|chrome:\/\/flags/)
+    expect(forgets).toMatch(/Станцію не підключено/)
+    expect(forgets).toMatch(/chrome:\/\/flags\/#enable-web-bluetooth-new-permissions-backend/)
+    expect(plain).not.toMatch(/chrome:\/\/flags/)
   })
 })
 
