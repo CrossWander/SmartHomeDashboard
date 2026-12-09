@@ -7,6 +7,16 @@ const base = '/SmartHomeDashboard/'
 export default defineConfig({
   base,
   plugins: [
+    // The station store and its Bluetooth listeners live once per page: a hot module swap starts a
+    // second set while the old one keeps recording, so any code edit reloads the whole page instead.
+    {
+      name: 'full-reload',
+      hotUpdate({ modules }) {
+        if (!modules.length) return
+        this.environment.hot.send({ type: 'full-reload' })
+        return []
+      },
+    },
     vue(),
     VitePWA({
       registerType: 'autoUpdate',
