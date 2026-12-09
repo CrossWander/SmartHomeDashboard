@@ -5,7 +5,7 @@ import { onMounted, onUnmounted, ref } from 'vue'
 import { loadRaw, rawCsv, stamp } from '../devices/core/history'
 import { formatDuration } from '../devices/core/runway'
 import { useStation } from '../devices/core/stations'
-import RawRegisters from './RawRegisters.vue'
+import RawRegisters, { SETTINGS_NAMES, STATUS_NAMES } from './RawRegisters.vue'
 import StationAbout from './StationAbout.vue'
 
 const { id, status, settings, rejected, log } = useStation()
@@ -22,6 +22,7 @@ onMounted(() => {
   tick = window.setInterval(refresh, 60_000)
 })
 onUnmounted(() => clearInterval(tick))
+const named = (names: object) => Object.keys(names).length
 const FROM = new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
 
 async function download() {
@@ -47,8 +48,9 @@ async function download() {
           <template v-else>Поки нічого не записано.</template>
         </p>
         <p class="note">
-          Описано лише 22 з 80 регістрів. Кілька днів запису в різних режимах — заряд, розряд, <span class="nw">100 %</span>, ніч — покажуть, що
-          означають інші: зокрема 21-й і чи є дані про балансування комірок.
+          Описано {{ named(STATUS_NAMES) }} з 80 регістрів статусу і {{ named(SETTINGS_NAMES) }} з 80 налаштувань. Кілька днів запису в різних
+          режимах — заряд, розряд, <span class="nw">100 %</span>, ніч — покажуть, що означають інші: зокрема чи станція позначає повну
+          батарею і балансування комірок.
         </p>
       </div>
       <button v-if="rec" type="button" class="ghost" @click="download">Завантажити CSV</button>

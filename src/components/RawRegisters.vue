@@ -1,17 +1,23 @@
+<script lang="ts">
+// What each register is, as far as the site knows; «Запис регістрів» counts them.
+export const STATUS_NAMES: Record<number, string> = {
+  2: 'рівень заряду від мережі', 3: 'acIn', 4: 'dcIn', 6: 'inTotal', 18: 'acOutV ×0.1', 19: 'acOutHz ×0.1',
+  20: 'acOutW розетки', 21: 'gridV ×0.1', 22: 'gridHz ×0.01', 30: 'usbA[0] ×0.1', 31: 'usbA[1] ×0.1',
+  34: 'usbC[0] ×0.1', 35: 'usbC[1] ×0.1', 36: 'usbC[2] ×0.1', 37: 'usbC[3] ×0.1', 39: 'outTotal',
+  41: 'outputs: біти 9 USB, 10 DC, 11 AC, 12 лампа', 43: 'faults', 44: 'faults', 45: 'faults', 46: 'faults',
+  47: 'faults · ключі BMS', 48: 'faults · заряд/розряд', 50: 'faults', 51: 'faults', 53: 'extra[0] ÷10−1',
+  54: 'fullAh ×0.1', 55: 'extra[1] ÷10−1', 56: 'soc ×0.1', 58: 'minutesToFull', 59: 'minutesLeft',
+}
+export const SETTINGS_NAMES: Record<number, string> = {
+  13: 'acChargeLevel 1–5', 27: 'lightMode', 40: 'battery: тип · Ah', 47: 'firmware: інвертор', 48: 'firmware: BMS',
+  49: 'firmware: сонячний вхід', 50: 'firmware: панель', 51: 'firmware: зв’язок', 56: 'keySound', 57: 'silentCharge',
+  59: 'offAfterMin.usb', 60: 'offAfterMin.ac', 61: 'offAfterMin.dc', 66: 'dischargeLimit ×0.1', 67: 'chargeLimit ×0.1',
+  68: 'sleepAfterMin', 70: 'acOnWithGrid',
+}
+</script>
+
 <script setup lang="ts">
 defineProps<{ status: number[] | null; settings: number[] | null; rejected: number }>()
-
-const STATUS_NAMES: Record<number, string> = {
-  2: 'рівень заряду від мережі', 3: 'acIn', 4: 'dcIn', 6: 'inTotal', 18: 'acOutV ×0.1', 19: 'acOutHz ×0.1',
-  20: 'total W', 21: 'gridV ×0.1', 22: 'gridHz ×0.01', 30: 'usbA[0] ×0.1', 31: 'usbA[1] ×0.1',
-  34: 'usbC[0] ×0.1', 35: 'usbC[1] ×0.1', 36: 'usbC[2] ×0.1', 37: 'usbC[3] ×0.1', 39: 'outTotal',
-  41: 'outputs: біти 9 USB, 10 DC, 11 AC, 12 лампа', 53: 'extra[0] ÷10−1', 55: 'extra[1] ÷10−1',
-  56: 'soc ×0.1', 58: 'minutesToFull', 59: 'minutesLeft',
-}
-const SETTINGS_NAMES: Record<number, string> = {
-  13: 'acChargeLevel 1–5', 27: 'lightMode', 56: 'keySound', 57: 'silentCharge',
-  66: 'dischargeLimit ×0.1', 67: 'chargeLimit ×0.1',
-}
 
 const hex = (v: number) => `0x${v.toString(16).toUpperCase().padStart(4, '0')}`
 </script>

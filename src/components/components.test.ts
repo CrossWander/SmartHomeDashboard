@@ -15,6 +15,7 @@ import DevicePage from './DevicePage.vue'
 import DevicesSection from './DevicesSection.vue'
 import EnergyFlowCard from './EnergyFlowCard.vue'
 import { flowView } from './flowView'
+import { SETTINGS_NAMES, STATUS_NAMES } from './RawRegisters.vue'
 import { scheduleFolded } from './scheduleFolded'
 import FlowCard from './FlowCard.vue'
 import HistoryView, { historyRange } from './HistoryView.vue'
@@ -671,6 +672,19 @@ describe('StationSettingsList', () => {
     expect(t).toMatch(/Розетки вмикаються самі, коли є світло ні/)
     const never = text(await render(StationSettingsList, { settings: decodeSettings(regsFrom({ 13: 1, 70: 1 })) }))
     expect(never).toMatch(/розетки · 12 V · USB ніколи · ніколи · ніколи Станція вимикається сама без використання ніколи Розетки вмикаються самі, коли є світло так/)
+  })
+})
+
+describe('RawRegisters', () => {
+  test('every register the site reads is named in the raw table', () => {
+    const read = (decode: (r: number[]) => unknown) => {
+      const seen = new Set<number>()
+      decode(new Proxy(Array<number>(80).fill(0), { get: (t, k) => (typeof k === 'string' && /^[0-9]+$/.test(k) && seen.add(Number(k)), Reflect.get(t, k)) }))
+      return [...seen]
+    }
+    expect(read(decodeStatus).filter((i) => !STATUS_NAMES[i])).toEqual([])
+    expect(read(decodeSettings).filter((i) => !SETTINGS_NAMES[i])).toEqual([])
+    expect(STATUS_NAMES[20]).toMatch(/розетки/)
   })
 })
 
