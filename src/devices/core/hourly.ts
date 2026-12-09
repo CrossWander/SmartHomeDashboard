@@ -28,6 +28,8 @@ export type Battery = {
   ownW: number | null
   /** In the grid's socket, so it charges while there is power; null: the site has not seen it with power yet. */
   plugged: boolean | null
+  /** Switched off: when the site last saw it; its charge is from then, loadW and ownW as in past outages. */
+  seenAt?: number
 }
 
 /** An hour from t: the light at its start, the charge then (recorded or forecast); empty: a station at its discharge limit. */
@@ -63,10 +65,39 @@ function pluggedBefore(points: Point[], days: ScheduleDays): boolean | null {
   return null
 }
 
-/** A station on line as a Battery; null when there is no current reading. */
+/**
+ * A station switched off (the user switches it off between outages): from its charge as the site last saw it, drained
+ * as in the outages the site recorded and counted: the appliances and the station itself; null with neither in its history.
+ */
+function lastSeen(st: Station, nowMs: number, days: ScheduleDays): Battery | null {
+  const h = st.history.value
+  const cap = st.driver.capacityWh
+  const last = h.at(-1)
+  const past = outages(h, nowMs, cap).filter((o) => o.end !== null && o.ownKWh !== null)
+  const minutes = past.reduce((a, o) => a + o.minutes, 0)
+  if (!last || !minutes) return null
+  const usedWh = past.reduce((a, o) => a + o.usedKWh * 1000, 0)
+  const drainWh = past.reduce((a, o) => a + ((o.socFrom - o.socTo) / 100) * cap, 0)
+  const set = st.settings.value
+  const plugged = pluggedBefore(h, days)
+  return {
+    name: stationName(st.deviceName.value, st.driver.model),
+    capacityWh: cap,
+    soc: last.soc,
+    chargeLimit: set?.chargeLimit ?? 100,
+    dischargeLimit: set?.dischargeLimit ?? 10,
+    chargeRate: plugged ? (((set?.acChargeW ?? 0) / cap) * 100) / 60 : 0,
+    loadW: Math.round((usedWh * 60) / minutes),
+    ownW: Math.round(((drainWh - usedWh) * 60) / minutes),
+    plugged,
+    seenAt: last.t,
+  }
+}
+
+/** A station as a Battery: on line from its reading now; switched off from what the site last saw. */
 export function batteryOf(st: Station, nowMs: number, days: ScheduleDays): Battery | null {
   const s = st.status.value
-  if (!s || st.state.value !== 'connected') return null
+  if (!s || st.state.value !== 'connected') return lastSeen(st, nowMs, days)
   const set = st.settings.value
   const cap = st.driver.capacityWh
   const limit = set?.chargeLimit ?? 100

@@ -9,6 +9,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { actualDay } from '../devices/core/actual'
 import { batteryOf, chargePlan, houseForecast, type Battery, type ChargePlan } from '../devices/core/hourly'
 import { clock } from '../devices/core/runway'
+import { when } from '../devices/core/scenarios'
 import { lightAt, useSchedule, validQueue } from '../devices/core/schedule'
 import type { Station } from '../devices/core/station'
 import { scheduleFolded } from './scheduleFolded'
@@ -107,9 +108,17 @@ const why = computed(() =>
 const footnote = computed(() => {
   const past = 'Заряд до зараз — як його записав сайт («—»: сайт тоді був закритий)'
   if (f.value.charge !== 'ok') return `${past}.`
-  const load = batteries.value.reduce((a, b) => a + b.loadW, 0)
-  const own = batteries.value.reduce((a, b) => a + b.ownW!, 0)
+  // On line: the appliances and the station as now. Switched off: from its last seen charge, drained as in past outages.
+  const live = batteries.value.filter((b) => b.seenAt === undefined)
+  const load = live.reduce((a, b) => a + b.loadW, 0)
+  const own = live.reduce((a, b) => a + b.ownW!, 0)
   const m = batteries.value.length > 1
+  const from = [
+    ...(live.length ? [`якщо прилади братимуть стільки ж, як зараз (~${load} W), а ${live.length > 1 ? 'станції самі' : 'станція сама'} ~${own} W`] : []),
+    ...batteries.value
+      .filter((b) => b.seenAt !== undefined)
+      .map((b) => `${m ? `${b.name} — ` : ''}від ${Math.round(b.soc)} %, як сайт бачив ${m ? 'її' : 'станцію'} ${when(b.seenAt!, now.value)}, і як у минулі відключення: прилади ~${b.loadW} W, ${m ? 'вона' : 'станція'} сама ~${b.ownW} W`),
+  ]
   // Charged by the grid only in the socket: said, since a station out of it stays where it is when the power is back.
   const out = batteries.value.filter((b) => b.plugged !== true)
   const plug = !out.length
@@ -117,7 +126,7 @@ const footnote = computed(() => {
     : m
       ? `Зарядку від мережі не рахую для: ${out.map((b) => b.name).join(', ')} — коли світло було, ${out.length > 1 ? 'вони були' : 'вона була'} не в розетці.`
       : `Зарядку від мережі не рахую: ${out[0].plugged === false ? 'коли світло було, станція була не в розетці' : 'сайт ще не бачив станцію в розетці'}.`
-  return `${past}, далі — прогноз: якщо прилади братимуть стільки ж, як зараз (~${load} W), а ${m ? 'станції самі' : 'станція сама'} ~${own} W. ${plug} Сайт перераховує його щохвилини.`
+  return `${past}, далі — прогноз: ${from.join('; ')}. ${plug} Сайт перераховує його щохвилини.`
 })
 // The aggregator gets tomorrow only once DTEK publishes it, and the card says why there is no «Завтра».
 const noTomorrow = computed(() => lightAt(days.value, new Date(now.value).setHours(24, 0, 0, 0)) === null)

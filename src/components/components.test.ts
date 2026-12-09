@@ -606,6 +606,19 @@ describe('ScheduleCard', () => {
     expect(open).toMatch(/О 13:00 світло зникне на 6 год 30 хв\. Якщо поставити/) // under the lead, over the hours
     expect(open).toMatch(/BrightEMS\. Без світла 04:00–10:30/)
   })
+  test('a station switched off: the forecast from its last seen charge, drained as in the outages the site recorded', async () => {
+    const st = station('idle')
+    const t0 = new Date(2026, 11, 8, 4, 0).getTime()
+    // 04:00–08:00 on battery, 80 → 60 %: 102 W from the battery, 80 W of it to the appliances; seen last at 09:12 with 60 %.
+    st.history.value = [
+      ...Array.from({ length: 240 }, (_, i) => ({ t: t0 + i * 60_000, soc: 80 - (i * 20) / 239, inW: 0, outW: 80, grid: false })),
+      { t: new Date(2026, 11, 8, 9, 12).getTime(), soc: 60, inW: 0, outW: 0, grid: false },
+    ]
+    const t = text(await card([st]))
+    expect(t).toMatch(/О 13:00 світло зникне на 6 год 30 хв\. Заряду вистачить: о 13:00 у станції буде близько 60 %, а коли світло повернеться о 19:30 — близько 28 %\./)
+    expect(t).toMatch(/далі — прогноз: від 60 %, як сайт бачив станцію сьогодні о 09:12, і як у минулі відключення: прилади ~80 W, станція сама ~22 W\. Зарядку від мережі не рахую: сайт ще не бачив станцію в розетці\./)
+    expect(t).not.toMatch(/Станція не на зв’язку/)
+  })
   test('the station not on line: the schedule alone, and why there is no charge', async () => {
     const t = text(await card([station('idle')]))
     expect(t).toMatch(/О 13:00 світло зникне на 6 год 30 хв\./)
