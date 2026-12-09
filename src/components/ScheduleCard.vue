@@ -256,7 +256,7 @@ const KEYS = [
           </thead>
           <tbody>
             <tr v-for="r in week.rows" :key="r.key">
-              <th scope="row">{{ r.day }}<span v-if="r.unknown">{{ r.unknown }}</span></th>
+              <th scope="row">{{ r.day }}<span v-if="r.outside" class="outside">{{ r.outside }}</span><span v-if="r.unknown">{{ r.unknown }}</span></th>
               <td>{{ r.plan }}</td>
               <td>{{ r.fact }}</td>
               <td>{{ r.diff }}</td>
@@ -359,6 +359,7 @@ const KEYS = [
 .week td:last-child, .week th:last-child { padding-right: 0; }
 .week tbody th { font-weight: 600; }
 .week tbody th span { display: block; font-size: 12px; font-weight: 400; color: var(--muted); }
+.week tbody th span.outside { color: var(--warn); }
 @media (max-width: 600px) { .week th, .week td { padding: 8px 4px; font-size: 13px; white-space: normal; } }
 .foot.warn { color: var(--warn); }
 .ask { margin: 0; max-width: 760px; font-size: 15px; color: var(--text-2); }

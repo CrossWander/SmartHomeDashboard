@@ -40,7 +40,7 @@ describe('actualDay', () => {
     expect(f.since).toBe(at(19, 4))
     expect(f.text).toBe('Фактично світла не було: 01:07–04:41, 10:12–16:58, з 19:04 — 11 год 51 хв. Поза графіком — 39 хв, а під час графіка світло ще було 23 хв.')
     expect(f.short).toBe('Сьогодні без світла 11 год 51 хв — на 16 хв більше, ніж за графіком.')
-    expect(f.minutes).toEqual({ off: 711, plan: 695, unknown: 0 })
+    expect(f.minutes).toEqual({ off: 711, plan: 695, unknown: 0, outside: 39 })
   })
 
   test('the site opened late: what it does not know is said, and the total is a minimum', () => {
@@ -71,28 +71,28 @@ describe('the week against the schedule', () => {
   test('today and yesterday are kept while their schedule is known: the schedule of earlier days is not', () => {
     const only8 = (t: number) => (t >= D && t < D + 1440 * M ? scheduled(t) : null)
     recordFactDays([day(OFF, [[720, 840]])], only8, NOW)
-    expect(loadFactDays()).toEqual({ '2026-12-08': { off: 711, plan: 695, unknown: 0 } })
+    expect(loadFactDays()).toEqual({ '2026-12-08': { off: 711, plan: 695, unknown: 0, outside: 39 } })
     recordFactDays([day(OFF, [[720, 840]])], () => null, NOW) // the schedule gone: what was kept stays
-    expect(loadFactDays()).toEqual({ '2026-12-08': { off: 711, plan: 695, unknown: 0 } })
+    expect(loadFactDays()).toEqual({ '2026-12-08': { off: 711, plan: 695, unknown: 0, outside: 39 } })
   })
 
   test('a row a day of the last seven, the newest first, and the week in a line', () => {
     const days = {
-      '2026-12-08': { off: 711, plan: 695, unknown: 0 },
-      '2026-12-07': { off: 230, plan: 240, unknown: 660 },
-      '2026-12-05': { off: 240, plan: 242, unknown: 0 },
+      '2026-12-08': { off: 711, plan: 695, unknown: 0, outside: 39 },
+      '2026-12-07': { off: 230, plan: 240, unknown: 660, outside: 0 },
+      '2026-12-05': { off: 240, plan: 242, unknown: 0 }, // kept before the minutes off the schedule were
       '2026-12-01': { off: 600, plan: 0, unknown: 0 }, // past the week
     }
     expect(factWeek(days, NOW)).toEqual({
       rows: [
-        { key: '2026-12-08', day: 'сьогодні', plan: '11 год 35 хв', fact: '11 год 51 хв', diff: '+16 хв', unknown: '' },
-        { key: '2026-12-07', day: 'вчора', plan: '4 год', fact: '3 год 50 хв', diff: '−10 хв', unknown: 'сайт не знає 11 год' },
-        { key: '2026-12-05', day: 'сб 5', plan: '4 год 2 хв', fact: '4 год', diff: 'як за графіком', unknown: '' },
+        { key: '2026-12-08', day: 'сьогодні', plan: '11 год 35 хв', fact: '11 год 51 хв', diff: '+16 хв', unknown: '', outside: 'поза графіком 39 хв' },
+        { key: '2026-12-07', day: 'вчора', plan: '4 год', fact: '3 год 50 хв', diff: '−10 хв', unknown: 'сайт не знає 11 год', outside: '' },
+        { key: '2026-12-05', day: 'сб 5', plan: '4 год 2 хв', fact: '4 год', diff: 'як за графіком', unknown: '', outside: '' },
       ],
-      line: 'За тиждень: за графіком 19 год 37 хв, фактично 19 год 41 хв — як за графіком; про 11 год сайт не знає.',
+      line: 'За тиждень: за графіком 19 год 37 хв, фактично 19 год 41 хв — як за графіком; поза графіком 39 хв; про 11 год сайт не знає.',
     })
     expect(factWeek({ '2026-12-08': days['2026-12-08'], '2026-12-07': { off: 300, plan: 240, unknown: 0 } }, NOW).line).toBe(
-      'За тиждень: за графіком 15 год 35 хв, фактично 16 год 51 хв — на 1 год 16 хв довше.',
+      'За тиждень: за графіком 15 год 35 хв, фактично 16 год 51 хв — на 1 год 16 хв довше; поза графіком 39 хв.',
     )
   })
 })

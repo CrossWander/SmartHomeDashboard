@@ -65,6 +65,16 @@ export function lightAt(days: ScheduleDays, t: number): boolean | null {
   return days[dayKey(d)]?.[Math.floor((d.getHours() * 60 + d.getMinutes()) / 30)] ?? null
 }
 
+/**
+ * Whether an outage from t is the schedule's: none by it then, or within 15 min (DTEK cuts a little early or late);
+ * null when that day is not published.
+ */
+export function plannedAt(days: ScheduleDays, t: number): boolean | null {
+  const now = lightAt(days, t)
+  const soon = lightAt(days, t + 15 * 60_000)
+  return now === null || soon === null ? null : !now || !soon
+}
+
 /** The cached days with the fresh ones over them; days before yesterday are dropped. */
 export function mergeDays(cached: ScheduleDays, fresh: ScheduleDays, nowMs: number): ScheduleDays {
   const now = new Date(nowMs)

@@ -13,7 +13,7 @@ const now = new Date(2026, 10, 30, 12, 30).getTime()
 const settings = decodeSettings(regsFrom({ 66: 100, 67: 1000 })) // limits 10 % and 100 %
 const ctx = (over: Partial<Ctx> = {}): Ctx => ({
   now, status: status({ soc: 64, outTotal: 300, minutesLeft: 200, gridHz: 0 }), settings, state: 'connected',
-  lastUpdate: now, gridOffSince: now - 134 * MIN, gridOnSince: null, returnAt: null, queue: '', nextOutage: null, acOutW: null, socketsIdleSince: null, ...over,
+  lastUpdate: now, gridOffSince: now - 134 * MIN, gridOnSince: null, returnAt: null, queue: '', nextOutage: null, planned: null, acOutW: null, socketsIdleSince: null, ...over,
 })
 const rule = (over: Partial<Rule> = {}): Rule => ({
   id: 'r1', on: true, when: [{ kind: 'socBelow', pct: 20 }], everyMin: 0, ...over,
@@ -198,6 +198,18 @@ describe('texts', () => {
     expect(messageOf({ kind: 'socBelow', pct: 25 })).toBe('Заряд станції нижче 25 %')
     expect(messageOf({ kind: 'gridOff', min: 0 })).toBe('Зникло світло — станція працює від батареї')
     expect(messageOf({ kind: 'linkLost', min: 15 })).toBe('Немає зв’язку зі станцією 15 хв')
+  })
+
+  test('«Зникло світло» says whether the schedule had it: off it, till when the light was due; by it, when it comes back', () => {
+    const off = { kind: 'gridOff', min: 0 } as const
+    const due = new Date(2026, 10, 30, 22, 0)
+    expect(messageOf(off, null, null, ctx({ planned: false, nextOutage: due }))).toBe('Зникло світло поза графіком — за графіком світло мало бути до 22:00. Станція працює від батареї')
+    expect(messageOf(off, null, null, ctx({ planned: false, nextOutage: new Date(2026, 11, 1, 8, 0) }))).toBe(
+      'Зникло світло поза графіком — за графіком світло мало бути до завтра 08:00. Станція працює від батареї',
+    )
+    expect(messageOf(off, null, null, ctx({ planned: true, returnAt: new Date(2026, 10, 30, 18, 0) }))).toBe('Зникло світло за графіком — повернеться ~18:00. Станція працює від батареї')
+    expect(messageOf(off, null, null, ctx({ planned: true }))).toBe('Зникло світло за графіком. Станція працює від батареї')
+    expect(messageOf(off, null, null, ctx())).toBe('Зникло світло — станція працює від батареї') // no queue, or the day not published
   })
 })
 

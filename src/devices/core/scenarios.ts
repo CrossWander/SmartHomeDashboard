@@ -2,7 +2,7 @@ import { effectScope, onScopeDispose, ref, watch, type Ref } from 'vue'
 import { outages, type Outage, type Point } from './history'
 import { stationName } from './name'
 import { returnMoment } from './powerReturn'
-import { nextOutage, useSchedule } from './schedule'
+import { nextOutage, plannedAt, useSchedule } from './schedule'
 import type { Reading, StationSettings } from './types'
 import { clock, dayClock, formatDuration, runwayOf, vsPowerReturn } from './runway'
 import type { ConnState, Station } from './station'
@@ -45,6 +45,8 @@ export interface Ctx {
   /** The DTEK queue set in «Налаштування» ('' none), and the start of its next planned outage. */
   queue: string
   nextOutage: Date | null
+  /** The outage going on now (or from now): by the schedule, off it, null not known — no queue, or the day not published. */
+  planned: boolean | null
   /** What the AC sockets give, W (null: off or cannot be told), and since when they take next to nothing. */
   acOutW: number | null
   socketsIdleSince: number | null
@@ -163,13 +165,17 @@ export function describeCondition(c: Condition): string {
 
 /**
  * The notification's text when the condition comes true; s: the reading that made it true, for what the station says;
- * last: the outage the grid came back from (lastOutage), for what it took.
+ * last: the outage the grid came back from (lastOutage), for what it took; x: the moment, for the schedule.
  */
-export function messageOf(c: Condition, s: Reading | null = null, last: Outage | null = null): string {
+export function messageOf(c: Condition, s: Reading | null = null, last: Outage | null = null, x: Ctx | null = null): string {
   switch (c.kind) {
     case 'socBelow': return `Заряд станції нижче ${c.pct} %`
     case 'socAbove': return `Заряд станції вище ${c.pct} %`
-    case 'gridOff': return 'Зникло світло — станція працює від батареї'
+    case 'gridOff':
+      if (x?.planned === false)
+        return `Зникло світло поза графіком${x.nextOutage ? ` — за графіком світло мало бути до ${dayClock(x.nextOutage, x.now)}` : ''}. Станція працює від батареї`
+      if (x?.planned) return `Зникло світло за графіком${x.returnAt ? ` — повернеться ~${dayClock(x.returnAt, x.now)}` : ''}. Станція працює від батареї`
+      return 'Зникло світло — станція працює від батареї'
     case 'gridOn':
       if (!last) return 'Світло повернулося'
       return `Світло повернулося. Його не було ${formatDuration(last.minutes)}: витрачено ${last.usedKWh.toFixed(2).replace('.', ',')} kWh, ` +
@@ -360,7 +366,7 @@ export function ctxOf(st: Station, nowMs: number): Ctx {
   return {
     now: nowMs, status: st.status.value, settings: st.settings.value, state: st.state.value, lastUpdate: st.lastUpdate.value,
     gridOffSince: since.off, gridOnSince: since.on, returnAt: returnMoment(nowMs),
-    queue: useSchedule().queue.value, nextOutage: nextOutage(useSchedule().days.value, nowMs),
+    queue: useSchedule().queue.value, nextOutage: nextOutage(useSchedule().days.value, nowMs), planned: plannedAt(useSchedule().days.value, since.off ?? nowMs),
     acOutW: st.status.value ? (st.driver.acOutW?.(st.status.value) ?? null) : null, socketsIdleSince: idle.get(st) ?? null,
   }
 }
@@ -381,8 +387,8 @@ export async function notify(title: string, body: string, tag: string) {
 }
 
 /** Sends the rule's notification, titled with the station's name; one per station and rule, the newest replacing the last. */
-export const runActions = (r: Rule, title: string, station: string, s: Reading | null = null, last: Outage | null = null) =>
-  notify(title, messageOf(r.when[0], s, last), `${station}:${r.id}`).catch(() => {})
+export const runActions = (r: Rule, title: string, station: string, s: Reading | null = null, last: Outage | null = null, x: Ctx | null = null) =>
+  notify(title, messageOf(r.when[0], s, last, x), `${station}:${r.id}`).catch(() => {})
 
 /** Checks the rules on every station update and every half minute (time-based conditions). */
 export function watchScenarios(st: Station) {
@@ -411,7 +417,7 @@ export function watchScenarios(st: Station) {
     if (!r.fired.length) return
     firedAt.value = { ...firedAt.value, [id]: r.firedAt }
     const last = lastOutage(st.history.value, x, st.driver.capacityWh) // only when something fired: a week of minutes to walk
-    for (const f of r.fired) void runActions(f.rule, stationName(st.deviceName.value, st.driver.model), id, st.status.value, last)
+    for (const f of r.fired) void runActions(f.rule, stationName(st.deviceName.value, st.driver.model), id, st.status.value, last, x)
   }
   watch(st.status, (s) => {
     if (s) {

@@ -13,8 +13,11 @@ const hm = (t: number) => clock(new Date(t))
 
 /** A stretch of today: off, on, or not recorded (the site was closed: it may still count as off). */
 export type FactSegment = { from: number; to: number; kind: 'off' | 'on' | 'unseen' }
-/** Minutes of the day until now: without the grid, without it by the schedule, not known (the site was closed). */
-export type FactMinutes = { off: number; plan: number; unknown: number }
+/**
+ * Minutes of the day until now: without the grid, without it by the schedule, not known (the site was closed), and
+ * without the grid while the schedule had it (none in days kept before 2026-12-09).
+ */
+export type FactMinutes = { off: number; plan: number; unknown: number; outside?: number }
 /** since: when the outage going on now began; null when there is none, or it is not known. */
 export type Fact = { segments: FactSegment[]; since: number | null; text: string; short: string; minutes: FactMinutes }
 
@@ -89,7 +92,7 @@ export function actualDay(histories: Point[][], dayStart: number, nowMs: number,
     : unknown
       ? `Сьогодні без світла щонайменше ${dur(total)} — ще ${dur(unknown)} сайт був закритий.`
       : `Сьогодні без світла ${dur(total)} — ${Math.abs(diff) < 5 ? 'як за графіком' : `на ${dur(Math.abs(diff))} ${diff > 0 ? 'більше' : 'менше'}, ніж за графіком`}.`
-  return { segments, since, text, short, minutes: { off: total, plan, unknown } }
+  return { segments, since, text, short, minutes: { off: total, plan, unknown, outside } }
 }
 
 // The week against the schedule: the schedule of days before yesterday is not kept, so each day's minutes are kept on
@@ -139,7 +142,7 @@ const signed = (min: number) => (Math.abs(min) < 5 ? 'як за графіком
 export function factWeek(days: Record<string, FactMinutes>, nowMs: number) {
   const today = new Date(nowMs).setHours(0, 0, 0, 0)
   const rows = []
-  const sum = { off: 0, plan: 0, unknown: 0 }
+  const sum = { off: 0, plan: 0, unknown: 0, outside: 0 }
   for (let i = 0; i < 7; i++) {
     const start = new Date(today - i * DAY + DAY / 2).setHours(0, 0, 0, 0) // by the calendar: a day with a clock change is one day
     const m = days[dayKey(start)]
@@ -147,6 +150,7 @@ export function factWeek(days: Record<string, FactMinutes>, nowMs: number) {
     sum.off += m.off
     sum.plan += m.plan
     sum.unknown += m.unknown
+    sum.outside += m.outside ?? 0
     rows.push({
       key: dayKey(start),
       day: i === 0 ? 'сьогодні' : i === 1 ? 'вчора' : `${WEEKDAY.format(start)} ${new Date(start).getDate()}`,
@@ -154,10 +158,13 @@ export function factWeek(days: Record<string, FactMinutes>, nowMs: number) {
       fact: formatDuration(m.off),
       diff: signed(m.off - m.plan),
       unknown: m.unknown ? `сайт не знає ${formatDuration(m.unknown)}` : '',
+      outside: m.outside ? `поза графіком ${formatDuration(m.outside)}` : '',
     })
   }
   const d = sum.off - sum.plan
   const vs = Math.abs(d) < 5 ? 'як за графіком' : `на ${formatDuration(Math.abs(d))} ${d > 0 ? 'довше' : 'коротше'}`
-  const line = `За тиждень: за графіком ${formatDuration(sum.plan)}, фактично ${formatDuration(sum.off)} — ${vs}${sum.unknown ? `; про ${formatDuration(sum.unknown)} сайт не знає` : ''}.`
+  const line =
+    `За тиждень: за графіком ${formatDuration(sum.plan)}, фактично ${formatDuration(sum.off)} — ${vs}` +
+    `${sum.outside ? `; поза графіком ${formatDuration(sum.outside)}` : ''}${sum.unknown ? `; про ${formatDuration(sum.unknown)} сайт не знає` : ''}.`
   return { rows, line }
 }

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { returnClock, returnIsScheduled, returnMoment, setReturnClock } from './powerReturn'
-import { lightAt, mergeDays, nextChanges, nextOutage, parseSchedule, scheduledReturn, useSchedule, validQueue } from './schedule'
+import { lightAt, mergeDays, nextChanges, nextOutage, parseSchedule, plannedAt, scheduledReturn, useSchedule, validQueue } from './schedule'
 
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
 /** The aggregator's cells for a day: "1" power, "2" none, one char per half hour. */
@@ -54,6 +54,14 @@ describe('lightAt', () => {
     const days = { '2026-12-08': bools(TODAY) }
     expect([lightAt(days, at(12, 59)), lightAt(days, at(13, 0)), lightAt(days, at(19, 29)), lightAt(days, at(19, 30))]).toEqual([true, false, false, true])
     expect(lightAt(days, at(0, 0, 9))).toBeNull()
+  })
+})
+
+describe('plannedAt', () => {
+  test('an outage from a moment is the schedule’s when the schedule has none then or within 15 min (DTEK is a little early or late)', () => {
+    const days = { '2026-12-08': bools(TODAY) } // without power 13:00–19:30, 22:00–24:00
+    expect([plannedAt(days, at(13, 5)), plannedAt(days, at(12, 50)), plannedAt(days, at(12, 40)), plannedAt(days, at(19, 40))]).toEqual([true, true, false, false])
+    expect(plannedAt(days, at(0, 0, 9))).toBeNull()
   })
 })
 
