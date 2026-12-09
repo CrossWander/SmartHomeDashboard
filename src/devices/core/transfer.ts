@@ -2,7 +2,7 @@
 // tariff, station names, flow view and mode on the phone as on the computer. The data rides after «#», so it never
 // reaches the server.
 export const LINK = '#settings='
-const SETTINGS = ['smd-scenarios', 'smd-queue', 'smd-tariff', 'smd-station-names', 'smd-flow-view', 'smd-mode']
+const SETTINGS = ['smd-scenarios', 'smd-queue', 'smd-tariff', 'smd-tariff-night', 'smd-station-names', 'smd-flow-view', 'smd-mode']
 export type Settings = Record<string, string>
 
 const toB64url = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')

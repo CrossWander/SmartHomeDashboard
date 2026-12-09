@@ -1,12 +1,16 @@
 // «По місяцях» on «Енергія»: the history keeps a week, so each day's totals are kept on their own, for good — a small
 // record a day per station. Counted from the minutes the site recorded, as the rest of the page.
 import { watch } from 'vue'
+import { isNight, priced } from './cost'
 import { dailyEnergy, stamp, type Point } from './history'
 import { formatDuration } from './runway'
 import type { Station } from './station'
 
-/** off and rec: minutes without the grid and recorded; out, in and grid (taken from the grid): kWh. */
-export type DayTotals = { off: number; out: number; in: number; grid: number; rec: number }
+/**
+ * off and rec: minutes without the grid and recorded; out, in, grid (taken from the grid) and night (of it, at night):
+ * kWh. Days kept before night was counted have none.
+ */
+export type DayTotals = { off: number; out: number; in: number; grid: number; night?: number; rec: number }
 
 const KEY = (id: string) => `smd-days:${id}`
 const DAY = 86_400_000
@@ -17,8 +21,16 @@ export function dayTotals(points: Point[], nowMs: number): Record<string, DayTot
   const out: Record<string, DayTotals> = {}
   for (const d of dailyEnergy(points, nowMs, 8)) {
     if (!d.recordedMin && !d.offMin) continue
-    const grid = points.filter((p) => p.t >= d.day && p.t < d.day + DAY && p.grid === true).reduce((a, p) => a + p.inW, 0)
-    out[stamp(d.day).slice(0, 10)] = { off: d.offMin, out: d.outKWh, in: d.inKWh, grid: kwh(grid), rec: d.recordedMin }
+    const grid = points.filter((p) => p.t >= d.day && p.t < d.day + DAY && p.grid === true)
+    const sum = (ps: Point[]) => kwh(ps.reduce((a, p) => a + p.inW, 0))
+    out[stamp(d.day).slice(0, 10)] = {
+      off: d.offMin,
+      out: d.outKWh,
+      in: d.inKWh,
+      grid: sum(grid),
+      night: sum(grid.filter((p) => isNight(p.t))),
+      rec: d.recordedMin,
+    }
   }
   return out
 }
@@ -73,12 +85,20 @@ const daysWord = (n: number) => (n % 10 === 1 && n % 100 !== 11 ? 'день' : n
 
 export type MonthRow = { key: string; month: string; days: string; off: string; out: string; in: string; cost: string }
 
-/** A row a month, the newest first; the cost of the grid at the tariff now ('—' without one). */
-export function monthRows(days: Record<string, DayTotals>, uah: number | null, nowMs: number): MonthRow[] {
-  const months = new Map<string, DayTotals & { n: number }>()
+/** A row a month, the newest first; the cost of the grid at the tariffs now ('—' without one). */
+export function monthRows(days: Record<string, DayTotals>, uah: number | null, nowMs: number, night: number | null = null): MonthRow[] {
+  const months = new Map<string, Required<DayTotals> & { n: number }>()
   for (const [day, t] of Object.entries(days)) {
-    const m = months.get(day.slice(0, 7)) ?? { off: 0, out: 0, in: 0, grid: 0, rec: 0, n: 0 }
-    months.set(day.slice(0, 7), { off: m.off + t.off, out: m.out + t.out, in: m.in + t.in, grid: m.grid + t.grid, rec: m.rec + t.rec, n: m.n + 1 })
+    const m = months.get(day.slice(0, 7)) ?? { off: 0, out: 0, in: 0, grid: 0, night: 0, rec: 0, n: 0 }
+    months.set(day.slice(0, 7), {
+      off: m.off + t.off,
+      out: m.out + t.out,
+      in: m.in + t.in,
+      grid: m.grid + t.grid,
+      night: m.night + (t.night ?? 0),
+      rec: m.rec + t.rec,
+      n: m.n + 1,
+    })
   }
   return [...months.entries()]
     .sort(([a], [b]) => (a < b ? 1 : -1))
@@ -92,7 +112,7 @@ export function monthRows(days: Record<string, DayTotals>, uah: number | null, n
         off: formatDuration(m.off),
         out: num(m.out),
         in: num(m.in),
-        cost: uah === null ? '—' : `≈ ${num(m.grid * uah)} грн`,
+        cost: uah === null ? '—' : `≈ ${num(priced(m.grid, m.night, uah, night))} грн`,
       }
     })
 }

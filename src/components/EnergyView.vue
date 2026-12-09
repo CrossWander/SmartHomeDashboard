@@ -3,7 +3,7 @@
 // Counted from the minutes the site recorded: while it is closed nothing is recorded, and that is said.
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { capacityLog, capacityTile } from '../devices/core/capacity'
-import { costCard, gridKWh, parseTariff, tariff } from '../devices/core/cost'
+import { costCard, gridKWh, nightTariff, parseTariff, tariff } from '../devices/core/cost'
 import { dailyEnergy } from '../devices/core/history'
 import { lossCard, losses, overall } from '../devices/core/losses'
 import { loadDays, monthRows } from '../devices/core/months'
@@ -20,11 +20,15 @@ onUnmounted(() => clearInterval(tick))
 const days = computed(() => dailyEnergy(history.value, now.value))
 const weekLosses = computed(() => losses(history.value, driver.capacityWh))
 const loss = computed(() => lossCard(weekLosses.value))
-const cost = computed(() => costCard(gridKWh(history.value, now.value), parseTariff(tariff.value), overall(weekLosses.value)))
+const cost = computed(() =>
+  costCard(gridKWh(history.value, now.value), parseTariff(tariff.value), overall(weekLosses.value), parseTariff(nightTariff.value)),
+)
 // Read again every minute: the station records it while connected, a page open meanwhile sees the day's value.
 const capacity = computed(() => (now.value && id.value ? capacityTile(capacityLog(id.value)) : null))
 // Read again as the history grows: the station keeps each day's totals while it records.
-const months = computed(() => (history.value && id.value ? monthRows(loadDays(id.value), parseTariff(tariff.value), now.value) : []))
+const months = computed(() =>
+  history.value && id.value ? monthRows(loadDays(id.value), parseTariff(tariff.value), now.value, parseTariff(nightTariff.value)) : [],
+)
 const today = computed(() => days.value[0])
 const num = (v: number) => v.toFixed(2).replace('.', ',')
 const kwh = (v: number) => `${num(v)} kWh`
@@ -86,7 +90,8 @@ const name = (t: number) => {
     </table>
     <p class="note">
       Лише поки сайт був відкритий і станцію підключено. Сайт зберігає підсумок кожного дня окремо від історії, тож місяці
-      лишаються й після тижня.<template v-if="parseTariff(tariff) !== null"> Зарядка — за нинішнім тарифом.</template>
+      лишаються й після тижня.<template v-if="parseTariff(tariff) !== null">
+        Зарядка — за {{ parseTariff(nightTariff) === null ? 'нинішнім тарифом' : 'нинішніми тарифами' }}.</template>
     </p>
   </section>
 
@@ -103,9 +108,12 @@ const name = (t: number) => {
     <div class="stats">
       <div v-for="s in cost.stats" :key="s.k"><div class="k">{{ s.k }}</div><div class="v">{{ s.v }}</div><div class="n">{{ s.n }}</div></div>
     </div>
+    <p v-if="cost.zones" class="zones">{{ cost.zones }}</p>
     <div class="tariff">
       <label for="tariff">Тариф, грн за kWh</label>
       <input id="tariff" v-model.lazy="tariff" type="text" inputmode="decimal" maxlength="6" placeholder="4,32" />
+      <label for="tariff-night">Нічний (23:00–07:00)</label>
+      <input id="tariff-night" v-model.lazy="nightTariff" type="text" inputmode="decimal" maxlength="6" />
     </div>
     <p class="note">{{ cost.note }}</p>
   </section>
@@ -137,7 +145,8 @@ h2 { margin-bottom: 14px; }
 .v { font-family: var(--display); font-size: 26px; font-weight: 700; }
 .n { font-size: 12px; color: var(--muted); }
 .stats.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.tariff { display: flex; align-items: center; gap: 12px; margin-top: 14px; font-size: 14px; color: var(--muted); }
+.zones { margin: 14px 0 0; font-size: 14px; }
+.tariff { display: grid; grid-template-columns: max-content 100px; align-items: center; gap: 8px 12px; margin-top: 14px; font-size: 14px; color: var(--muted); }
 .tariff input { width: 100px; min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid #333842; background: var(--bg); color: var(--text); font: 600 17px var(--display); }
 .note { margin: 14px 0 0; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
