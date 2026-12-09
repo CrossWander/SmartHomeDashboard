@@ -4,6 +4,7 @@ import { computed, effectScope, ref, shallowRef, type EffectScope } from 'vue'
 import { DRIVERS } from '../drivers'
 import { dropCapacity, watchCapacity } from './capacity'
 import { dropStationData } from './history'
+import { dropDays, watchDays } from './months'
 import { lastStation, setStationName } from './name'
 import { watchOwnDraw } from './ownDraw'
 import { watchScenarios } from './scenarios'
@@ -75,6 +76,7 @@ function create() {
       if (!demo) {
         watchOwnDraw(s) // a fake station must not teach the real ones
         watchCapacity(s)
+        watchDays(s)
       }
       return s
     })!
@@ -141,6 +143,7 @@ function create() {
         void dropStationData(id)
         dropWear(id)
         dropCapacity(id)
+        dropDays(id)
         setStationName(id, '')
       }
       if (currentId.value === id) currentId.value = list.value[0]?.id.value ?? null

@@ -6,6 +6,7 @@ import { capacityLog, capacityTile } from '../devices/core/capacity'
 import { costCard, gridKWh, parseTariff, tariff } from '../devices/core/cost'
 import { dailyEnergy } from '../devices/core/history'
 import { lossCard, losses, overall } from '../devices/core/losses'
+import { loadDays, monthRows } from '../devices/core/months'
 import { formatDuration } from '../devices/core/runway'
 import { useStation } from '../devices/core/stations'
 import OutagesCard, { day } from './OutagesCard.vue'
@@ -22,6 +23,8 @@ const loss = computed(() => lossCard(weekLosses.value))
 const cost = computed(() => costCard(gridKWh(history.value, now.value), parseTariff(tariff.value), overall(weekLosses.value)))
 // Read again every minute: the station records it while connected, a page open meanwhile sees the day's value.
 const capacity = computed(() => (now.value && id.value ? capacityTile(capacityLog(id.value)) : null))
+// Read again as the history grows: the station keeps each day's totals while it records.
+const months = computed(() => (history.value && id.value ? monthRows(loadDays(id.value), parseTariff(tariff.value), now.value) : []))
 const today = computed(() => days.value[0])
 const num = (v: number) => v.toFixed(2).replace('.', ',')
 const kwh = (v: number) => `${num(v)} kWh`
@@ -60,6 +63,31 @@ const name = (t: number) => {
         </tr>
       </tbody>
     </table>
+  </section>
+
+  <section v-if="months.length" class="card" aria-labelledby="months-h">
+    <h2 id="months-h">По місяцях</h2>
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Місяць</th><th scope="col">Віддала, kWh</th><th scope="col">Прийняла, kWh</th><th scope="col">Без світла</th>
+          <th v-if="parseTariff(tariff) !== null" scope="col">Зарядка</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="m in months" :key="m.key">
+          <th scope="row">{{ m.month }}<span>{{ m.days }}</span></th>
+          <td>{{ m.out }}</td>
+          <td>{{ m.in }}</td>
+          <td>{{ m.off }}</td>
+          <td v-if="parseTariff(tariff) !== null">{{ m.cost }}</td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="note">
+      Лише поки сайт був відкритий і станцію підключено. Сайт зберігає підсумок кожного дня окремо від історії, тож місяці
+      лишаються й після тижня.<template v-if="parseTariff(tariff) !== null"> Зарядка — за нинішнім тарифом.</template>
+    </p>
   </section>
 
   <section class="card" aria-labelledby="loss-h">
