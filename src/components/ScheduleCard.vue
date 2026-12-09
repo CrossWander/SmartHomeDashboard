@@ -190,11 +190,14 @@ const KEYS = [
         <template v-if="f.verdict"><b :class="f.verdict.ok ? 'ok' : 'warn'">{{ f.verdict.head }}</b> {{ f.verdict.text }}</template>
       </p>
       <div v-for="p in plans" :key="p.who" class="plan">
-        <p>Якщо поставити {{ p.who }} на зарядку зараз, до відключення <b>{{ p.by }}</b> вона набере:</p>
-        <ul>
-          <li v-for="s in p.steps" :key="s.w" :class="{ set: s.set, full: s.full }"><small>{{ s.w }}</small><b>{{ s.soc }}</b></li>
-        </ul>
-        <p class="note">{{ p.note }}</p>
+        <p v-if="p.charging">{{ p.charging }}</p>
+        <template v-else>
+          <p>Якщо поставити {{ p.who }} на зарядку зараз, до відключення <b>{{ p.by }}</b> вона набере:</p>
+          <ul>
+            <li v-for="s in p.steps" :key="s.w" :class="{ set: s.set, full: s.full }"><small>{{ s.w }}</small><b>{{ s.soc }}</b></li>
+          </ul>
+          <p class="note">{{ p.note }}</p>
+        </template>
       </div>
       <p v-if="scheduleFolded && fact" class="foot">{{ fact.short }}</p>
     </template>

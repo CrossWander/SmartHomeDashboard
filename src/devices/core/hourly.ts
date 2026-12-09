@@ -300,7 +300,8 @@ export function houseForecast(
 }
 
 /** «Якщо поставити на зарядку зараз»: what each grid charge power of a station gives by the next outage. */
-export type ChargePlan = { who: string; by: string; steps: { w: string; soc: string; set: boolean; full: boolean }[]; note: string }
+/** charging: the station charges already — what it takes and when it is full, said instead of the row. */
+export type ChargePlan = { who: string; by: string; steps: { w: string; soc: string; set: boolean; full: boolean }[]; note: string; charging?: string }
 
 /**
  * A station's plan to charge by `until`: from its charge now, or as the site last saw it when it is off (the user
@@ -317,6 +318,14 @@ export function chargePlan(st: Station, nowMs: number, until: number, many: bool
   const minutes = (until - nowMs) / MIN
   const who = many ? stationName(st.deviceName.value, st.driver.model) : 'станцію'
   const by = said('о', until, nowMs)
+  // Charging already: what it takes from the grid, and its own count to full, instead of what it would get.
+  if (live && live.acIn > 0 && live.minutesToFull > 0) {
+    const name = many ? who : 'Станція'
+    const end = live.minutesToFull <= minutes
+      ? `${limit} % ${said('о', nowMs + live.minutesToFull * MIN, nowMs)}, до відключення ${by} встигне`
+      : `до відключення ${by} набере ≈${Math.round(soc + ((limit - soc) * minutes) / live.minutesToFull)} %`
+    return { who, by, steps: [], note: '', charging: `${name} заряджається: бере ~${Math.round(live.acIn)} W — ${end}.` }
+  }
   const steps: ChargePlan['steps'] = []
   const setAt = watts.findIndex((w) => w === setW) // -1 when not known: the row stops at the first that fills it
   // ponytail: linear at the set power, no charging losses and no taper near full, as the forecast above.

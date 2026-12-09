@@ -193,6 +193,16 @@ describe('chargePlan', () => {
     ])
   })
 
+  test('charging now: what it takes from the grid and when it is full by its own count, not «якщо поставити»', () => {
+    const charging = (minutesToFull: number) => station(status({ soc: 41, gridHz: 50, acIn: 1080, minutesToFull }))
+    expect(chargePlan(charging(70), at(11, 50), at(14, 0), false)).toMatchObject({
+      steps: [],
+      charging: 'Станція заряджається: бере ~1080 W — 100 % о 13:00, до відключення о 14:00 встигне.',
+    })
+    expect(chargePlan(charging(140), at(11, 50), at(14, 0), false)!.charging).toBe('Станція заряджається: бере ~1080 W — до відключення о 14:00 набере ≈96 %.')
+    expect(chargePlan(charging(70), at(11, 50), at(14, 0), true)!.charging).toMatch(/^FOSSiBOT F2400 заряджається:/)
+    expect(chargePlan(station(status({ soc: 41 })), at(11, 50), at(14, 0), false)!.charging).toBeUndefined() // not charging: the row
+  })
 })
 
 describe('batteryOf', () => {
