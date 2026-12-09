@@ -14,8 +14,9 @@ const at = (d: number, h: number, m = 0) => new Date(2026, 11, d, h, m).getTime(
 const run = (from: number, n: number, p: Partial<Point>): Point[] => Array.from({ length: n }, (_, i) => ({ t: from + i * MIN, soc: 50, inW: 0, outW: 0, ...p }))
 // Dec 8: an hour charging from the grid, 100 W of it straight to the appliances; Dec 9: two hours without it at 300 W.
 const week = [...run(at(8, 10), 60, { grid: true, inW: 600, outW: 100 }), ...run(at(9, 2), 120, { grid: false, outW: 300 })]
-const dec8 = { off: 0, out: 0.1, in: 0.6, grid: 0.6, night: 0, rec: 60 }
-const dec9 = { off: 120, out: 0.6, in: 0, grid: 0, night: 0, rec: 120 }
+const H = (by: Record<number, number>) => Array.from({ length: 24 }, (_, h) => by[h] ?? 0)
+const dec8 = { off: 0, out: 0.1, in: 0.6, grid: 0.6, hours: H({ 10: 0.6 }), rec: 60 }
+const dec9 = { off: 120, out: 0.6, in: 0, grid: 0, hours: H({}), rec: 120 }
 
 test('a day’s totals from its minutes: without the grid, given, taken, from the grid, recorded', () => {
   expect(dayTotals(week, at(9, 12))).toEqual({ '2026-12-08': dec8, '2026-12-09': dec9 })
@@ -41,11 +42,11 @@ test('by month, the newest first: the days summed, the grid at the tariff, the d
   expect(monthRows({ '2025-12-01': dec8 }, null, at(9, 12))[0].month).toBe('Грудень 2025') // another year says it
 })
 
-test('by month with a night tariff: the night kWh at it; days kept before night was counted, at the day one', () => {
-  const days = { '2026-12-07': { off: 0, out: 0, in: 1, grid: 1, rec: 600 }, '2026-12-08': { ...dec8, night: 0.4 } }
-  expect(monthRows(days, 4.32, at(9, 12), 2.16)[0].cost).toBe('≈ 6,05 грн') // 1·4,32 + 0,2·4,32 + 0,4·2,16
+test('by month with zones: each hour at its price; days kept before the hours were, at the base tariff', () => {
+  const days = { '2026-12-07': { off: 0, out: 0, in: 1, grid: 1, rec: 600 }, '2026-12-08': { ...dec8, hours: H({ 10: 0.2, 23: 0.4 }) } }
+  expect(monthRows(days, 4.32, at(9, 12), [{ from: 23, to: 7, uah: '2,16' }])[0].cost).toBe('≈ 6,05 грн') // 1·4,32 + 0,2·4,32 + 0,4·2,16
 })
 
-test('a night’s grid minutes counted on their own', () => {
-  expect(dayTotals(run(at(8, 23), 60, { grid: true, inW: 600 }), at(9, 12))['2026-12-08']).toMatchObject({ grid: 0.6, night: 0.6 })
+test('a day’s grid kWh by the hour they were taken in', () => {
+  expect(dayTotals(run(at(8, 23), 60, { grid: true, inW: 600 }), at(9, 12))['2026-12-08']).toMatchObject({ grid: 0.6, hours: H({ 23: 0.6 }) })
 })

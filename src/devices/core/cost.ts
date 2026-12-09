@@ -3,31 +3,21 @@
 import { ref, watch } from 'vue'
 import type { Point } from './history'
 
-// The tariffs as typed, UAH per kWh, one each for the whole site: the day (or only) one and the night one, empty when the
-// meter has one zone.
-const typed = (key: string) => {
-  const r = ref(globalThis.localStorage?.getItem(key) ?? '')
-  watch(r, (v) => {
-    try {
-      localStorage.setItem(key, v)
-    } catch {
-      // Storage off or full: it lasts this visit.
-    }
-  })
-  return r
-}
-export const tariff = typed('smd-tariff')
-export const nightTariff = typed('smd-tariff-night')
+const KEY = 'smd-tariff'
+const ZONES = 'smd-tariff-zones'
+const OLD_NIGHT = 'smd-tariff-night' // the night tariff typed before there were zones: becomes the 23:00–07:00 zone
 
-/** The two-zone meter's night: 23:00–07:00 by the clock here. */
-export function isNight(t: number): boolean {
-  const h = new Date(t).getHours()
-  return h >= 23 || h < 7
+const save = (key: string, v: string) => {
+  try {
+    localStorage.setItem(key, v)
+  } catch {
+    // Storage off or full: it lasts this visit.
+  }
 }
 
-/** What kwh cost, nightKWh of them at the night tariff; all at uah without one. */
-export const priced = (kwh: number, nightKWh: number, uah: number, night: number | null) =>
-  (kwh - nightKWh) * uah + nightKWh * (night ?? uah)
+/** The base tariff as typed, UAH per kWh, one for the whole site: every hour no zone takes. */
+export const tariff = ref(globalThis.localStorage?.getItem(KEY) ?? '')
+watch(tariff, (v) => save(KEY, v))
 
 /** "4,32" or "4.32" → 4.32; empty, not a number or not above zero → null. */
 export function parseTariff(v: string): number | null {
@@ -36,61 +26,119 @@ export function parseTariff(v: string): number | null {
   return n > 0 ? n : null
 }
 
-export type GridIn = { today: number; week: number; intoBattery: number; todayNight: number; weekNight: number }
+/** A tariff zone: the whole hours [from, to) by the clock here, over midnight when from > to; uah as typed. */
+export type Zone = { from: number; to: number; uah: string }
+
+const hourOk = (h: unknown) => Number.isInteger(h) && (h as number) >= 0 && (h as number) <= 23
+
+/** The zones as stored; without any, the old night tariff as the 23:00–07:00 zone. */
+export function readZones(get: (key: string) => string | null): Zone[] {
+  try {
+    const v = JSON.parse(get(ZONES) ?? 'null')
+    if (Array.isArray(v)) return v.filter((z) => hourOk(z?.from) && hourOk(z?.to) && typeof z?.uah === 'string')
+  } catch {
+    return [] // broken: as if there were none
+  }
+  const night = get(OLD_NIGHT) ?? ''
+  return parseTariff(night) === null ? [] : [{ from: 23, to: 7, uah: night }]
+}
+export const zones = ref<Zone[]>(readZones((k) => globalThis.localStorage?.getItem(k) ?? null))
+watch(zones, (v) => save(ZONES, JSON.stringify(v)), { deep: true })
+if (globalThis.localStorage?.getItem(OLD_NIGHT) != null) {
+  save(ZONES, JSON.stringify(zones.value))
+  localStorage.removeItem(OLD_NIGHT)
+}
+
+const inZone = (h: number, z: Zone) => (z.from < z.to ? h >= z.from && h < z.to : z.from > z.to && (h >= z.from || h < z.to))
+/** The zones that count: with a price and at least an hour long. */
+const active = (zs: Zone[]) => zs.filter((z) => z.from !== z.to && parseTariff(z.uah) !== null)
+/** Which of the zones prices each hour of the day: the first that takes it; -1 — the base tariff. */
+const owners = (zs: Zone[]) => Array.from({ length: 24 }, (_, h) => zs.findIndex((z) => inZone(h, z)))
+
+/** UAH per kWh at each hour of the day. */
+export function hourPrices(base: number, zs: Zone[]): number[] {
+  const a = active(zs)
+  return owners(a).map((i) => (i < 0 ? base : parseTariff(a[i].uah)!))
+}
+
+/** kWh by hour of the day (local clock) of the minutes given. */
+export function hourKWh(points: Point[]): number[] {
+  const wattMinutes = Array<number>(24).fill(0)
+  for (const p of points) wattMinutes[new Date(p.t).getHours()] += p.inW
+  return wattMinutes.map((w) => Math.round(w / 60) / 1000)
+}
+
+/** What kWh by hour cost at the prices by hour. */
+export const costOf = (hours: number[], prices: number[]) => hours.reduce((a, kwh, h) => a + kwh * prices[h], 0)
+
+export type GridIn = { today: number; week: number; intoBattery: number; todayHours: number[]; weekHours: number[] }
 
 /**
  * kWh taken from the grid, the minutes it was there: today and over the stored week; intoBattery — the week's past
- * what went straight on to the appliances, the part that goes through the battery and its losses; todayNight and
- * weekNight — of them, at night.
+ * what went straight on to the appliances, the part that goes through the battery and its losses; todayHours and
+ * weekHours — by the hour they were taken in, for the zones.
  */
 export function gridKWh(points: Point[], nowMs: number): GridIn {
   const midnight = new Date(nowMs).setHours(0, 0, 0, 0)
   const kwh = (wattMinutes: number) => Math.round(wattMinutes / 60 / 10) / 100
   const grid = points.filter((p) => p.grid === true && p.inW > 0)
-  const sum = (ps: Point[]) => kwh(ps.reduce((a, p) => a + p.inW, 0))
   const today = grid.filter((p) => p.t >= midnight)
   return {
-    today: sum(today),
-    week: sum(grid),
+    today: kwh(today.reduce((a, p) => a + p.inW, 0)),
+    week: kwh(grid.reduce((a, p) => a + p.inW, 0)),
     intoBattery: kwh(grid.reduce((a, p) => a + Math.max(0, p.inW - p.outW), 0)),
-    todayNight: sum(today.filter((p) => isNight(p.t))),
-    weekNight: sum(grid.filter((p) => isNight(p.t))),
+    todayHours: hourKWh(today),
+    weekHours: hourKWh(grid),
   }
 }
 
 const num = (v: number) => v.toFixed(2).replace('.', ',')
+const hh = (h: number) => `${String(h).padStart(2, '0')}:00`
+
+/** The week's kWh in each zone and outside them, and what charging only in the cheapest hours would have saved. */
+function zoneLines(g: GridIn, base: number | null, zs: Zone[]): string[] {
+  const a = active(zs)
+  if (base === null || !a.length || g.week <= 0) return []
+  const own = owners(a)
+  const prices = hourPrices(base, a)
+  const kwhOf = (i: number) => g.weekHours.reduce((s, kwh, h) => (own[h] === i ? s + kwh : s), 0)
+  const lines = [`За тиждень: ${[...a.map((z, i) => `${hh(z.from)}–${hh(z.to)} — ${num(kwhOf(i))} kWh`), `решта — ${num(kwhOf(-1))} kWh`].join(' · ')}`]
+  const cheapest = Math.min(...prices)
+  const saved = costOf(g.weekHours, prices) - cheapest * g.weekHours.reduce((s, kwh) => s + kwh, 0)
+  if (saved >= 0.005) {
+    const i = own[prices.indexOf(cheapest)]
+    lines.push(`Якби вся зарядка була ${i < 0 ? 'поза зонами' : `з ${hh(a[i].from)} до ${hh(a[i].to)}`} — дешевше на ${num(saved)} грн`)
+  }
+  return lines
+}
 
 /**
  * The card; overall: what of a grid kWh reaches the appliances through the battery (overall of «Втрати»), null until told;
- * night: the night tariff, null for a one-zone meter. zones: the week's night kWh and what charging only at night would
- * have saved.
+ * zs: the tariff zones, none for a one-zone meter.
  */
 export function costCard(
   g: GridIn,
-  uah: number | null,
+  base: number | null,
   overall: number | null,
-  night: number | null = null,
-): { stats: { k: string; v: string; n: string }[]; zones: string | null; note: string } {
+  zs: Zone[] = [],
+): { stats: { k: string; v: string; n: string }[]; zones: string[]; note: string } {
   const money = (v: number | null) => (v === null ? '—' : `≈ ${num(v)} грн`)
-  const cost = (kwh: number, nightKWh: number) => (uah === null ? null : priced(kwh, nightKWh, uah, night))
-  const week = cost(g.week, g.weekNight)
-  // The losses' kWh are of no zone of their own: at the week's mean price.
-  const mean = week !== null && g.week > 0 ? week / g.week : uah
-  const saved = uah === null || night === null ? 0 : (g.week - g.weekNight) * (uah - night)
+  const prices = base === null ? null : hourPrices(base, zs)
+  const cost = (hours: number[]) => (prices === null ? null : costOf(hours, prices))
+  const week = cost(g.weekHours)
+  // The losses' kWh are of no hour of their own: at the week's mean price.
+  const mean = week !== null && g.week > 0 ? week / g.week : base
   return {
     stats: [
       { k: 'За тиждень', v: money(week), n: `${num(g.week)} kWh з мережі` },
-      { k: 'Сьогодні', v: money(cost(g.today, g.todayNight)), n: `${num(g.today)} kWh з мережі` },
+      { k: 'Сьогодні', v: money(cost(g.todayHours)), n: `${num(g.today)} kWh з мережі` },
       overall === null
         ? { k: 'На втрати', v: '—', n: 'з’явиться, коли сайт порахує «Втрати за тиждень»' }
         : { k: 'На втрати', v: money(mean === null ? null : g.intoBattery * (1 - overall) * mean), n: 'за тиждень: зарядка, інвертор і сама станція' },
     ],
-    zones:
-      uah === null || night === null || g.week <= 0
-        ? null
-        : `За тиждень вночі ${num(g.weekNight)} kWh з ${num(g.week)}${saved >= 0.005 ? ` · якби вся зарядка була вночі — дешевше на ${num(saved)} грн` : ''}`,
+    zones: zoneLines(g, base, zs),
     note:
-      uah === null
+      base === null
         ? 'Вкажіть тариф — сайт порахує, скільки коштувала зарядка.'
         : 'Лише поки сайт був відкритий і станцію підключено: зарядка, коли сайт закритий, сюди не потрапила.',
   }

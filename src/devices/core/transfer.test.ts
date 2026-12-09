@@ -18,7 +18,7 @@ test('a settings link carries the settings and nothing else, and reads back the 
     'smd-scenarios': JSON.stringify({ rules: [{ id: 'low', on: true, when: [{ pct: 20 }] }], everyMin: 30 }),
     'smd-queue': '17.1',
     'smd-tariff': '4.32',
-    'smd-tariff-night': '2.16',
+    'smd-tariff-zones': '[{"from":23,"to":7,"uah":"2.16"}]',
     'smd-station-names': JSON.stringify({ 'POWER-0084': 'Кухня' }),
     'smd-days:POWER-0084': '{}',
     'smd-own-draw:POWER-0084': '{}',
@@ -30,7 +30,7 @@ test('a settings link carries the settings and nothing else, and reads back the 
     'smd-scenarios': saved['smd-scenarios'],
     'smd-queue': '17.1',
     'smd-tariff': '4.32',
-    'smd-tariff-night': '2.16',
+    'smd-tariff-zones': '[{"from":23,"to":7,"uah":"2.16"}]',
     'smd-station-names': saved['smd-station-names'],
   })
 })

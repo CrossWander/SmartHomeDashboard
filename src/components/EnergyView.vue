@@ -3,7 +3,7 @@
 // Counted from the minutes the site recorded: while it is closed nothing is recorded, and that is said.
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { capacityLog, capacityTile } from '../devices/core/capacity'
-import { costCard, gridKWh, nightTariff, parseTariff, tariff } from '../devices/core/cost'
+import { costCard, gridKWh, parseTariff, tariff, zones } from '../devices/core/cost'
 import { dailyEnergy } from '../devices/core/history'
 import { lossCard, losses, overall } from '../devices/core/losses'
 import { loadDays, monthRows } from '../devices/core/months'
@@ -20,14 +20,16 @@ onUnmounted(() => clearInterval(tick))
 const days = computed(() => dailyEnergy(history.value, now.value))
 const weekLosses = computed(() => losses(history.value, driver.capacityWh))
 const loss = computed(() => lossCard(weekLosses.value))
-const cost = computed(() =>
-  costCard(gridKWh(history.value, now.value), parseTariff(tariff.value), overall(weekLosses.value), parseTariff(nightTariff.value)),
-)
+const cost = computed(() => costCard(gridKWh(history.value, now.value), parseTariff(tariff.value), overall(weekLosses.value), zones.value))
+const hh = (h: number) => `${String(h).padStart(2, '0')}:00`
+// A new zone: the night first, as two-zone meters have it, then the morning peak of three-zone ones.
+const addZone = () => zones.value.push(zones.value.length ? { from: 8, to: 11, uah: '' } : { from: 23, to: 7, uah: '' })
+const zoned = computed(() => zones.value.some((z) => z.from !== z.to && parseTariff(z.uah) !== null))
 // Read again every minute: the station records it while connected, a page open meanwhile sees the day's value.
 const capacity = computed(() => (now.value && id.value ? capacityTile(capacityLog(id.value)) : null))
 // Read again as the history grows: the station keeps each day's totals while it records.
 const months = computed(() =>
-  history.value && id.value ? monthRows(loadDays(id.value), parseTariff(tariff.value), now.value, parseTariff(nightTariff.value)) : [],
+  history.value && id.value ? monthRows(loadDays(id.value), parseTariff(tariff.value), now.value, zones.value) : [],
 )
 const today = computed(() => days.value[0])
 const num = (v: number) => v.toFixed(2).replace('.', ',')
@@ -91,7 +93,7 @@ const name = (t: number) => {
     <p class="note">
       Лише поки сайт був відкритий і станцію підключено. Сайт зберігає підсумок кожного дня окремо від історії, тож місяці
       лишаються й після тижня.<template v-if="parseTariff(tariff) !== null">
-        Зарядка — за {{ parseTariff(nightTariff) === null ? 'нинішнім тарифом' : 'нинішніми тарифами' }}.</template>
+        Зарядка — за {{ zoned ? 'нинішніми тарифами' : 'нинішнім тарифом' }}.</template>
     </p>
   </section>
 
@@ -108,13 +110,36 @@ const name = (t: number) => {
     <div class="stats">
       <div v-for="s in cost.stats" :key="s.k"><div class="k">{{ s.k }}</div><div class="v">{{ s.v }}</div><div class="n">{{ s.n }}</div></div>
     </div>
-    <p v-if="cost.zones" class="zones">{{ cost.zones }}</p>
+    <p v-for="z in cost.zones" :key="z" class="zones">{{ z }}</p>
     <div class="tariff">
       <label for="tariff">Тариф, грн за kWh</label>
       <input id="tariff" v-model.lazy="tariff" type="text" inputmode="decimal" maxlength="6" placeholder="4,32" />
-      <label for="tariff-night">Нічний (23:00–07:00)</label>
-      <input id="tariff-night" v-model.lazy="nightTariff" type="text" inputmode="decimal" maxlength="6" />
     </div>
+    <fieldset class="zone-list">
+      <legend>Зони з іншою ціною</legend>
+      <div v-for="(z, i) in zones" :key="i" class="zone">
+        <span>з</span>
+        <select v-model.number="z.from" :aria-label="`Зона ${i + 1}: з`">
+          <option v-for="h in 24" :key="h" :value="h - 1">{{ hh(h - 1) }}</option>
+        </select>
+        <span>до</span>
+        <select v-model.number="z.to" :aria-label="`Зона ${i + 1}: до`">
+          <option v-for="h in 24" :key="h" :value="h - 1">{{ hh(h - 1) }}</option>
+        </select>
+        <input
+          v-model.lazy="z.uah"
+          type="text"
+          inputmode="decimal"
+          maxlength="6"
+          :aria-label="`Зона ${i + 1}: грн за kWh`"
+          :aria-invalid="z.uah.trim() !== '' && parseTariff(z.uah) === null"
+        />
+        <span>грн</span>
+        <button type="button" class="ghost x" :aria-label="`Прибрати зону ${hh(z.from)}–${hh(z.to)}`" @click="zones.splice(i, 1)">✕</button>
+      </div>
+      <button type="button" class="ghost" @click="addZone">+ Додати зону</button>
+      <p class="hint">Без зон — один тариф на всю добу. Години поза зонами — за основним тарифом.</p>
+    </fieldset>
     <p class="note">{{ cost.note }}</p>
   </section>
 
@@ -146,8 +171,16 @@ h2 { margin-bottom: 14px; }
 .n { font-size: 12px; color: var(--muted); }
 .stats.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .zones { margin: 14px 0 0; font-size: 14px; }
-.tariff { display: grid; grid-template-columns: max-content 100px; align-items: center; gap: 8px 12px; margin-top: 14px; font-size: 14px; color: var(--muted); }
+.tariff { display: flex; align-items: center; gap: 12px; margin-top: 14px; font-size: 14px; color: var(--muted); }
 .tariff input { width: 100px; min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid #333842; background: var(--bg); color: var(--text); font: 600 17px var(--display); }
+.zone-list { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 14px 0 0; padding: 0; border: 0; font-size: 14px; color: var(--muted); }
+.zone-list legend { padding: 0; margin-bottom: 8px; }
+.zone { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.zone select, .zone input { min-height: 44px; padding: 0 10px; border-radius: 10px; border: 1px solid #333842; background: var(--bg); color: var(--text); font: 600 15px var(--display); }
+.zone input { width: 80px; }
+.zone input[aria-invalid='true'] { border-color: var(--err); }
+.x { min-width: 44px; padding: 0; }
+.hint { margin: 0; font-size: 13px; }
 .note { margin: 14px 0 0; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th, td { padding: 10px 8px; text-align: right; border-top: 1px solid var(--line); }
