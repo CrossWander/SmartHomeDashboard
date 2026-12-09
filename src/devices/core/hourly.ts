@@ -14,6 +14,26 @@ const HALF = 30 * MIN
 // dayClock's day goes before the word: «о 14:00», «завтра о 01:00»; «близько 16:05», «завтра близько 02:10».
 const said = (word: string, t: number, nowMs: number) => dayClock(new Date(t), nowMs).replace(/^(\D*)/, `$1${word} `)
 
+// From 96 % up the live F2400 took ~450 W whatever its set power (900 W), then evened out the cells (CSV of 2026-12-09).
+// ponytail: seen from 96 % only — where it starts slowing below that, a charge recorded from low would tell.
+const TAPER_SOC = 96
+const TAPER_W = 450
+/** % a minute at w watts into capWh. */
+const pace = (w: number, capWh: number) => ((w / capWh) * 100) / 60
+/** A minute's charging at `rate` % a minute, slower from TAPER_SOC up. */
+const taper = (soc: number, rate: number, capWh: number) => (soc >= TAPER_SOC ? Math.min(rate, pace(TAPER_W, capWh)) : rate)
+/** Minutes from soc to `to` % at w watts. */
+function minutesTo(soc: number, to: number, w: number, capWh: number): number {
+  const knee = Math.max(soc, Math.min(to, TAPER_SOC))
+  return (knee - soc) / pace(w, capWh) + (to - knee) / pace(Math.min(w, TAPER_W), capWh)
+}
+/** The charge after `minutes` at w watts from soc, not past `limit`. */
+function chargeAfter(soc: number, minutes: number, w: number, capWh: number, limit: number): number {
+  const toKnee = soc < TAPER_SOC ? (TAPER_SOC - soc) / pace(w, capWh) : 0
+  if (minutes <= toKnee) return Math.min(limit, soc + pace(w, capWh) * minutes)
+  return Math.min(limit, Math.max(soc, TAPER_SOC) + pace(Math.min(w, TAPER_W), capWh) * (minutes - toKnee))
+}
+
 /** One station as the forecast needs it. */
 export type Battery = {
   name: string
@@ -265,7 +285,7 @@ export function houseForecast(
     for (let i = 0; i < steps; i++) {
       const t = nowMs + i * MIN
       if (light(t) !== false) {
-        s = Math.max(s, Math.min(b.chargeLimit, s + b.chargeRate))
+        s = Math.max(s, Math.min(b.chargeLimit, s + taper(s, b.chargeRate, b.capacityWh)))
         dry = false
       } else if ((s -= ((drawW(b, t) / b.capacityWh) * 100) / 60) <= b.dischargeLimit) {
         if (!dry) empty.push(t + MIN) // the sockets go off here
@@ -385,13 +405,14 @@ export function chargePlan(st: Station, nowMs: number, until: number, many: bool
   }
   const steps: ChargePlan['steps'] = []
   const setAt = watts.findIndex((w) => w === setW) // -1 when not known: the row stops at the first that fills it
-  // ponytail: linear at the set power, no charging losses and no taper near full, as the forecast above.
+  // ponytail: at the set power with the taper from 96 %, no charging losses, as the forecast above.
+  const cap = st.driver.capacityWh
   for (const [i, w] of watts.entries()) {
-    const rate = ((w / st.driver.capacityWh) * 100) / 60 // % a minute
-    const full = soc + rate * minutes >= limit
+    const toFull = minutesTo(soc, limit, w, cap)
+    const full = toFull <= minutes
     const set = w === setW
-    const fullAt = nowMs + Math.ceil((limit - soc) / rate) * MIN
-    steps.push({ w: `${w} W${set ? ' · як у станції' : ''}`, soc: full ? `${limit} % ${said('о', fullAt, nowMs)}` : `≈${Math.round(soc + rate * minutes)} %`, set, full })
+    const fullAt = nowMs + Math.ceil(toFull) * MIN
+    steps.push({ w: `${w} W${set ? ' · як у станції' : ''}`, soc: full ? `${limit} % ${said('о', fullAt, nowMs)}` : `≈${Math.round(chargeAfter(soc, minutes, w, cap, limit))} %`, set, full })
     if (full && i >= setAt) break // the faster ones only fill it sooner; the station's own power is always shown
   }
   const seen = live ? '' : `Зараз ${Math.round(soc)} % — так сайт бачив станцію ${when(last!.t, nowMs)}. `
