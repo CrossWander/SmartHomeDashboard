@@ -3,6 +3,7 @@
 // Counted from the minutes the site recorded: while it is closed nothing is recorded, and that is said.
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { dailyEnergy } from '../devices/core/history'
+import { lossCard, losses } from '../devices/core/losses'
 import { formatDuration } from '../devices/core/runway'
 import { useStation } from '../devices/core/stations'
 import OutagesCard, { day } from './OutagesCard.vue'
@@ -14,6 +15,7 @@ onMounted(() => (tick = window.setInterval(() => (now.value = Date.now()), 60_00
 onUnmounted(() => clearInterval(tick))
 
 const days = computed(() => dailyEnergy(history.value, now.value))
+const loss = computed(() => lossCard(losses(history.value, driver.capacityWh)))
 const today = computed(() => days.value[0])
 const num = (v: number) => v.toFixed(2).replace('.', ',')
 const kwh = (v: number) => `${num(v)} kWh`
@@ -52,6 +54,14 @@ const name = (t: number) => {
         </tr>
       </tbody>
     </table>
+  </section>
+
+  <section class="card" aria-labelledby="loss-h">
+    <h2 id="loss-h">Втрати за тиждень</h2>
+    <div class="stats">
+      <div v-for="s in loss.stats" :key="s.k"><div class="k">{{ s.k }}</div><div class="v">{{ s.v }}</div><div class="n">{{ s.n }}</div></div>
+    </div>
+    <p class="note">{{ loss.note }}</p>
   </section>
 
   <section v-if="wear" class="card" aria-labelledby="bat-h">
