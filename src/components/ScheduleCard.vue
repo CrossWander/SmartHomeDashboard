@@ -177,7 +177,7 @@ const KEYS = [
           <div class="area" aria-hidden="true">
             <template v-for="o in view.outages" :key="o.from">
               <div class="tint" :style="{ left: at(o.from), width: at(view.start + o.to - o.from) }" />
-              <div class="otitle" :style="{ left: at(o.from), width: at(view.start + o.to - o.from) }">{{ o.title }}</div>
+              <div class="otitle" :class="{ first: o.from <= view.start, last: o.to >= view.start + DAY }" :style="{ left: at(o.from), width: at(view.start + o.to - o.from) }">{{ o.title }}</div>
             </template>
             <div v-if="nowAt" class="shade" :style="{ width: nowAt }" />
             <div v-if="nowAt" class="now" :class="{ start: parseFloat(nowAt) < 7, end: parseFloat(nowAt) > 93 }" :style="{ left: nowAt }">
@@ -242,7 +242,12 @@ const KEYS = [
 /* Outages and now, by the clock over the 24 hour columns (the 90 px of row names left out). */
 .area { position: absolute; top: 0; bottom: 0; left: 90px; right: 0; pointer-events: none; }
 .tint { position: absolute; top: 0; bottom: 0; border-radius: 12px; background: #2A2113; }
-.otitle { position: absolute; top: 8px; text-align: center; font-size: 13px; font-weight: 600; color: var(--warn); white-space: nowrap; }
+/* Wider than a short outage at the day's ends, a title stays inside the day: from its start, or up to its end. */
+.otitle { position: absolute; top: 8px; display: flex; justify-content: center; font-size: 13px; font-weight: 600; color: var(--warn); white-space: nowrap; }
+/* Centred between two spacers while it fits; wider, the spacers go to nothing and it rests on the day's edge. */
+.otitle.first::before, .otitle.first::after, .otitle.last::before, .otitle.last::after { content: ''; flex: 1 1 0; }
+.otitle.first { justify-content: flex-start; }
+.otitle.last { flex-direction: row-reverse; justify-content: flex-start; }
 /* The day gone under a shade that fades out at now; under the hours a tab says now, kept inside the day at its ends. */
 .shade { position: absolute; top: 0; bottom: 0; left: 0; z-index: 1; border-radius: 12px 0 0 12px; background: linear-gradient(to right, rgba(14, 15, 18, 0.62) calc(100% - 28px), rgba(14, 15, 18, 0)); }
 .now { position: absolute; bottom: 4px; z-index: 1; width: 0; }
