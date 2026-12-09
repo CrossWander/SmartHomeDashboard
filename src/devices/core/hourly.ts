@@ -30,6 +30,11 @@ export type Battery = {
   plugged: boolean | null
   /** Switched off: when the site last saw it; its charge is from then and stays, loadW and ownW 0. */
   seenAt?: number
+  /**
+   * Switched off: the W it takes from the battery in an outage after this one — the user switches it on for them —
+   * as over the last outage the site recorded; null: none recorded, it stays as it is.
+   */
+  outageW?: number | null
 }
 
 /** An hour from t: the light at its start, the charge then (recorded or forecast); empty: a station at its discharge limit. */
@@ -52,7 +57,11 @@ export type Forecast = {
   chain: Step[]
   /** When the next outage starts while there is power now, to charge by; null in an outage or with none ahead. */
   chargeBy: number | null
+  /** «На кожне відключення»: the one now and those ahead in the published days; empty when the charge is not counted. */
+  needs: Need[]
 }
+/** An outage: the house's charge it needs at its start (down to the discharge limits), what there will be, %; tip: when short. */
+export type Need = { when: string; need: number; will: number; ok: boolean; tip: string }
 
 /**
  * Whether the station was in the socket the last time the schedule had power and the site recorded it: the grid seen
@@ -71,13 +80,15 @@ function pluggedBefore(points: Point[], days: ScheduleDays): boolean | null {
  * A station not on line — the user switches it off between outages: its charge as the site last saw it, kept, since a
  * station switched off does not drain (2026-12-09, the user's choice: wrong for one only out of reach); null when never seen.
  */
-function lastSeen(st: Station, days: ScheduleDays): Battery | null {
+function lastSeen(st: Station, nowMs: number, days: ScheduleDays): Battery | null {
   const h = st.history.value
   const cap = st.driver.capacityWh
   const last = h.at(-1)
   if (!last) return null
   const set = st.settings.value
   const plugged = pluggedBefore(h, days)
+  // The last outage of half an hour or more: a short blink says little of the load.
+  const o = outages(h, nowMs, cap).find((x) => x.end !== null && x.minutes >= 30)
   return {
     name: stationName(st.deviceName.value, st.driver.model),
     capacityWh: cap,
@@ -89,13 +100,15 @@ function lastSeen(st: Station, days: ScheduleDays): Battery | null {
     ownW: 0,
     plugged,
     seenAt: last.t,
+    // What the battery lost, the appliances and the station itself: the charge it fell by.
+    outageW: o && o.socFrom > o.socTo ? Math.round((((o.socFrom - o.socTo) / 100) * cap * 60) / o.minutes) : null,
   }
 }
 
 /** A station as a Battery: on line from its reading now; switched off from what the site last saw. */
 export function batteryOf(st: Station, nowMs: number, days: ScheduleDays): Battery | null {
   const s = st.status.value
-  if (!s || st.state.value !== 'connected') return lastSeen(st, days)
+  if (!s || st.state.value !== 'connected') return lastSeen(st, nowMs, days)
   const set = st.settings.value
   const cap = st.driver.capacityWh
   const limit = set?.chargeLimit ?? 100
@@ -236,13 +249,15 @@ export function houseForecast(
 
   const chargeBy = target && !target.now ? target.start : null
   const charge: Forecast['charge'] = !batteries.length ? 'offline' : batteries.some((b) => b.ownW === null) ? 'unknown' : 'ok'
-  if (charge !== 'ok') return { days: views, lead, verdict: null, charge, socNow, seenAt, chain: chainOf(null, []), chargeBy }
+  if (charge !== 'ok') return { days: views, lead, verdict: null, charge, socNow, seenAt, chain: chainOf(null, []), chargeBy, needs: [] }
 
-  // Minute by minute, each station on its own (one may run out while another lasts).
+  // Minute by minute, each station on its own (one may run out while another lasts). A station switched off feeds
+  // nothing in the outage now; in the ones after the power is back it is on again and takes its outageW.
   const until = Math.max(viewsEnd, target?.end ?? 0)
   const steps = Math.ceil((until - nowMs) / MIN)
+  const relit = l0 === false ? (target?.end ?? Infinity) : nowMs
+  const drawW = (b: Battery, t: number) => (t >= relit && b.outageW != null ? b.outageW : b.loadW + b.ownW!)
   const sims = batteries.map((b) => {
-    const drop = (((b.loadW + b.ownW!) / b.capacityWh) * 100) / 60
     const soc = [b.soc]
     const empty: number[] = []
     let s = b.soc
@@ -252,7 +267,7 @@ export function houseForecast(
       if (light(t) !== false) {
         s = Math.max(s, Math.min(b.chargeLimit, s + b.chargeRate))
         dry = false
-      } else if ((s -= drop) <= b.dischargeLimit) {
+      } else if ((s -= ((drawW(b, t) / b.capacityWh) * 100) / 60) <= b.dischargeLimit) {
         if (!dry) empty.push(t + MIN) // the sockets go off here
         s = b.dischargeLimit
         dry = true
@@ -269,11 +284,21 @@ export function houseForecast(
       h.empty = sims.some((x) => x.soc[idx(h.t)] <= x.b.dischargeLimit)
     }
 
+  // The load that would last from `start` to `end` on the station that runs out; its own W from the battery is not
+  // known while it is off (ponytail: 0 then, the answer a little high).
+  const maxLoad = (x: (typeof sims)[number], start: number, end: number) => {
+    const usableWh = ((x.soc[idx(start)] - x.b.dischargeLimit) / 100) * x.b.capacityWh
+    return Math.floor(((usableWh * 60) / ((end - start) / MIN) - x.b.ownW!) / 10) * 10
+  }
+  const shortIn = (start: number, end: number) => sims.map((x) => ({ ...x, e: x.empty.find((e) => e > start && e < end) })).find((x) => x.e !== undefined)
+  // Every station switched off feeds nothing in the outage now: «вистачить» would say nothing; with one on line, for
+  // it. In one ahead, when what each takes then is known.
+  const counted = (now: boolean) => seenAt === null || (!now && batteries.every((b) => b.seenAt === undefined || b.outageW != null))
+
   let verdict: Forecast['verdict'] = null
-  // Every station switched off feeds nothing: «вистачить» would say nothing; with one on line, for it.
-  if (target?.end && seenAt === null) {
+  if (target?.end && counted(target.now)) {
     const { start, end } = target
-    const bad = sims.map((x) => ({ ...x, e: x.empty.find((e) => e > start && e < end) })).find((x) => x.e !== undefined)
+    const bad = shortIn(start, end)
     if (!bad) {
       const where = many ? 'у станціях' : 'у станції'
       const back = said('о', end, nowMs)
@@ -286,8 +311,7 @@ export function houseForecast(
       }
     } else {
       const b = bad.b
-      const usableWh = ((bad.soc[idx(start)] - b.dischargeLimit) / 100) * b.capacityWh
-      const maxLoadW = Math.floor(((usableWh * 60) / ((end - start) / MIN) - b.ownW!) / 10) * 10
+      const maxLoadW = maxLoad(bad, start, end)
       const fix = maxLoadW >= 10 ? `Щоб вистачило, тримайте навантаження${many ? ` на ${b.name}` : ''} до ${maxLoadW} W.` : 'Навіть без навантаження не вистачить.'
       verdict = {
         ok: false,
@@ -296,7 +320,40 @@ export function houseForecast(
       }
     }
   }
-  return { days: views, lead, verdict, charge, socNow, seenAt, chain: chainOf(house, sims), chargeBy }
+
+  // «На кожне відключення»: the one now from now, then each ahead whose end is published.
+  const runs: { start: number; end: number; now: boolean }[] = []
+  if (l0 === false && target?.end) runs.push({ start: nowMs, end: target.end, now: true })
+  for (let t = l0 === false ? (target?.end ?? Infinity) : next(nowMs), l = light(t); l !== null; t += HALF, l = light(t)) {
+    if (l) continue
+    const end = backAt(t)
+    if (end === null) break
+    runs.push({ start: t, end, now: false })
+    t = end - HALF
+  }
+  const dayWord = (t: number) => dayClock(new Date(t), nowMs).match(/^\D+/)?.[0].trim() ?? 'сьогодні'
+  const needs: Need[] = runs
+    .filter((r) => counted(r.now))
+    .map(({ start, end, now }) => {
+      const minutes = (end - start) / MIN
+      // The discharge limit, and what the outage takes at the load it will have — over the house's capacity.
+      const needWh = batteries.reduce((a, b) => a + (b.dischargeLimit / 100) * b.capacityWh + (drawW(b, start) * minutes) / 60, 0)
+      const bad = shortIn(start, end)
+      const need = Math.ceil((needWh / cap) * 100)
+      const load = bad ? maxLoad(bad, start, end) : 0
+      const on = many && bad ? ` на ${bad.b.name}` : ''
+      // Ahead there is power to charge by then; in the one now only the load can change.
+      const charge = !now && need <= 100 ? `зарядіть до ${need} % до ${clock(new Date(start))}` : ''
+      const keep = load >= 10 ? `тримайте${charge ? '' : ' навантаження'}${on} до ${load} W` : ''
+      return {
+        when: now ? `зараз — до ${dayClock(new Date(end), nowMs)}` : `${dayWord(start)} ${clock(new Date(start))}–${clock(new Date(end))}`,
+        need,
+        will: house(start),
+        ok: !bad,
+        tip: !bad ? '' : [charge, keep].filter(Boolean).join(' або ') || 'не вистачить навіть без навантаження',
+      }
+    })
+  return { days: views, lead, verdict, charge, socNow, seenAt, chain: chainOf(house, sims), chargeBy, needs }
 }
 
 /** «Якщо поставити на зарядку зараз»: what each grid charge power of a station gives by the next outage. */

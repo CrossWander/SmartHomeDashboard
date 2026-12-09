@@ -134,6 +134,18 @@ describe('houseForecast', () => {
     expect(alone.slice(1).map((s) => [s.when, s.text.replace(/ · .*/, '')])).toEqual([['о 21:30', 'світло зникне'], ['завтра', 'графік ще не вийшов']])
   })
 
+  test('each outage ahead: the charge it needs at its start, what there will be, and the load that would last', () => {
+    expect(houseForecast(days, at(11, 50), true, [one]).needs).toEqual([
+      { when: 'сьогодні 14:00–18:00', need: 29, will: 88, ok: true, tip: '' },
+      { when: 'сьогодні 21:30–01:00', need: 27, will: 100, ok: true, tip: '' },
+      { when: 'завтра 08:00–11:30', need: 27, will: 100, ok: true, tip: '' },
+    ])
+    // Ahead: charge it to what it needs by then, or keep the load down; in the one now only the load is left.
+    expect(houseForecast(days, at(11, 50), true, [low]).needs[0]).toEqual({ when: 'сьогодні 14:00–18:00', need: 68, will: 40, ok: false, tip: 'зарядіть до 68 % до 14:00 або тримайте до 100 W' })
+    expect(houseForecast(days, at(15, 0), false, [low]).needs[0]).toMatchObject({ when: 'зараз — до 18:00', ok: false, tip: 'тримайте навантаження до 90 W' })
+    expect(houseForecast(days, at(11, 50), null, []).needs).toEqual([]) // nothing to count from
+  })
+
   test('what to charge by: the next outage while there is power now; none in an outage or with none ahead', () => {
     expect(houseForecast(days, at(11, 50), true, [one]).chargeBy).toBe(at(14, 0))
     expect(houseForecast(days, at(11, 50), null, []).chargeBy).toBe(at(14, 0)) // no station on line: by the schedule
@@ -248,5 +260,26 @@ describe('batteryOf', () => {
     expect(f.verdict).toBeNull()
     expect(f.days[0].hours.filter((h) => h.t > at(11, 50)).every((h) => h.soc === 62)).toBe(true)
     expect(houseForecast(days, at(11, 50), true, [one, off]).verdict).not.toBeNull() // one on line: for it
+  })
+
+  test('a station switched off between outages is switched on in the next ones: it takes what it took in the last', () => {
+    // Off since 11:40 with 62 %, out of the socket; 95 W over the last outage the site recorded.
+    const off: Battery = { ...one, loadW: 0, ownW: 0, chargeRate: 0, plugged: false, seenAt: at(11, 40), outageW: 95 }
+    const f = houseForecast(days, at(11, 50), null, [off])
+    expect(f.days[0].hours.slice(12, 19).map((h) => h.soc)).toEqual([62, 62, 62, 57, 53, 48, 43]) // kept until 14:00, then it feeds the house
+    expect(f.verdict?.text).toBe('о 14:00 у станції буде близько 62 %, а коли світло повернеться о 18:00 — близько 43 %.')
+    expect(f.needs.map((n) => [n.need, n.will, n.ok])).toEqual([[29, 62, true], [27, 43, true], [27, 27, true]])
+    // In an outage now it feeds nothing — it is off; the next ones as above.
+    expect(houseForecast(days, at(15, 0), false, [off]).days[0].hours[17].soc).toBe(62)
+  })
+
+  test('what a station switched off took over the last outage of half an hour or more; null when none was recorded', () => {
+    // 17:00–18:00 without the grid, the battery losing 95 W (0,077 % a minute of 2048 Wh), then power; seen last at 19:12.
+    const pts: Point[] = Array.from({ length: 61 }, (_, i) => ({ t: at(17, 0) + i * 60_000, soc: 70 - i * 0.0773, inW: 0, outW: 50, grid: i === 60 }))
+    pts.push({ t: at(19, 12), soc: 67, inW: 0, outW: 0, grid: false })
+    const off = batteryOf(station(null, 'idle', pts), at(20, 0), days)!
+    expect(off.outageW).toBeGreaterThan(90)
+    expect(off.outageW).toBeLessThan(100)
+    expect(batteryOf(station(null, 'idle', [pts.at(-1)!]), at(20, 0), days)!.outageW).toBeNull()
   })
 })

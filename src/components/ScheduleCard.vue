@@ -189,6 +189,20 @@ const KEYS = [
         {{ f.lead }}
         <template v-if="f.verdict"><b :class="f.verdict.ok ? 'ok' : 'warn'">{{ f.verdict.head }}</b> {{ f.verdict.text }}</template>
       </p>
+      <!-- One outage is the verdict's already: the list from two. -->
+      <table v-if="!scheduleFolded && f.needs.length > 1" class="needs">
+        <caption>На кожне відключення</caption>
+        <thead>
+          <tr><th scope="col">Відключення</th><th scope="col">Потрібно</th><th scope="col">Буде</th></tr>
+        </thead>
+        <tbody>
+          <tr v-for="n in f.needs" :key="n.when">
+            <th scope="row">{{ n.when }}<span v-if="n.tip">{{ n.tip }}</span></th>
+            <td>{{ n.need > 100 ? 'понад 100 %' : `≥ ${n.need} %` }}</td>
+            <td :class="n.ok ? 'ok' : 'warn'">≈ {{ n.will }} % {{ n.ok ? '✓' : '✗' }}</td>
+          </tr>
+        </tbody>
+      </table>
       <div v-for="p in plans" :key="p.who" class="plan">
         <p v-if="p.charging">{{ p.charging }}</p>
         <template v-else>
@@ -339,6 +353,14 @@ const KEYS = [
   .chain li + li::before { display: none; }
 }
 /* «Якщо поставити на зарядку зараз»: a chip a power, the one set in the station outlined, the one that fills it green. */
+.needs { width: 100%; max-width: 640px; border-collapse: collapse; font-size: 14px; }
+.needs caption { text-align: left; padding-bottom: 6px; font-size: 15px; font-weight: 600; }
+.needs th, .needs td { padding: 8px; text-align: right; border-top: 1px solid var(--line); white-space: nowrap; }
+.needs thead th { border-top: 0; padding-top: 0; font-size: 12px; font-weight: 600; color: var(--muted); }
+.needs th:first-child { text-align: left; padding-left: 0; }
+.needs td:last-child, .needs th:last-child { padding-right: 0; }
+.needs tbody th { font-weight: 600; }
+.needs tbody th span { display: block; font-size: 12px; font-weight: 400; color: var(--warn); white-space: normal; }
 .plan { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--line); }
 .plan p { margin: 0; font-size: 15px; color: var(--text-2); }
 .plan p b { color: var(--text); }
