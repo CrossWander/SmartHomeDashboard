@@ -3,6 +3,7 @@
 // connection log, for when numbers look wrong.
 import { onMounted, onUnmounted, ref } from 'vue'
 import { loadRaw, rawCsv, stamp } from '../devices/core/history'
+import { persisted } from '../devices/core/persist'
 import { formatDuration } from '../devices/core/runway'
 import { useStation } from '../devices/core/stations'
 import RawRegisters, { SETTINGS_NAMES, STATUS_NAMES } from './RawRegisters.vue'
@@ -47,6 +48,10 @@ async function download() {
           <template v-if="rec">Записано <span class="nw">{{ formatDuration(rec.n) }}</span>, перший запис — {{ FROM.format(rec.from) }}.</template>
           <template v-else>Поки нічого не записано.</template>
         </p>
+        <p v-if="persisted" class="note">Браузер не зітре ці записи, навіть коли на диску мало місця.</p>
+        <p v-else-if="persisted === false" class="note warn">
+          Браузер може стерти записи, коли на диску мало місця, — завантажуйте CSV одразу після цікавого моменту.
+        </p>
         <p class="note">
           Описано {{ named(STATUS_NAMES) }} з 80 регістрів статусу і {{ named(SETTINGS_NAMES) }} з 80 налаштувань. Кілька днів запису в різних
           режимах — заряд, розряд, <span class="nw">100 %</span>, ніч — покажуть, що означають інші: зокрема чи станція позначає повну
@@ -73,6 +78,7 @@ p { margin: 0; font-size: 14px; }
 .rec { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .rec > div { flex: 1 1 320px; }
 .rec .note { font-size: 13px; }
+.rec .warn { color: var(--warn); }
 .rec .note + .note { margin-top: 6px; }
 .nw { white-space: nowrap; }
 </style>

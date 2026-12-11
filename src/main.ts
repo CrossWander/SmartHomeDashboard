@@ -1,5 +1,6 @@
 import { createApp } from 'vue'
 import App from './App.vue'
+import { keepData } from './devices/core/persist'
 import { LINK, applySettings, readSettingsLink } from './devices/core/transfer'
 import '@fontsource-variable/inter/wght.css'
 import '@fontsource-variable/manrope/wght.css'
@@ -16,4 +17,7 @@ async function takeSettings() {
 }
 
 if (location.hash.startsWith(LINK)) void takeSettings()
-else createApp(App).mount('#app')
+else {
+  void keepData() // the recordings and the week of history must not go when the disk fills up
+  createApp(App).mount('#app')
+}

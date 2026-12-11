@@ -27,6 +27,8 @@ import ScenarioList from './ScenarioList.vue'
 import SettingsView from './SettingsView.vue'
 import SiteSettingsView from './SiteSettingsView.vue'
 import TelegramCard from './TelegramCard.vue'
+import DiagnosticsView from './DiagnosticsView.vue'
+import { persisted } from '../devices/core/persist'
 import { telegram } from '../devices/core/telegram'
 import StationAbout from './StationAbout.vue'
 import StationSettingsList from './StationSettingsList.vue'
@@ -799,5 +801,21 @@ describe('HistoryView', () => {
     expect(week).toMatch(/Останні 7 днів/)
     expect(week).toMatch(/Віддала за тиждень 4,32 kWh/)
     expect(week).toMatch(/Таблиця по днях/)
+  })
+})
+
+describe('«Діагностика»: whether the browser keeps the recordings', () => {
+  test('kept, may be wiped, or the browser does not say', async () => {
+    vi.stubGlobal('location', { search: '', hash: '' })
+    try {
+      persisted.value = true
+      expect(text(await render(DiagnosticsView, {}))).toMatch(/Браузер не зітре ці записи, навіть коли на диску мало місця\./)
+      persisted.value = false
+      expect(text(await render(DiagnosticsView, {}))).toMatch(/Браузер може стерти записи, коли на диску мало місця, — завантажуйте CSV одразу після цікавого моменту\./)
+      persisted.value = null
+      expect(text(await render(DiagnosticsView, {}))).not.toMatch(/на диску мало місця/)
+    } finally {
+      persisted.value = null
+    }
   })
 })
