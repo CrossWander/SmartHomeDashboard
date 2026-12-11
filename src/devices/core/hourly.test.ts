@@ -166,8 +166,8 @@ describe('chargePlan', () => {
   const pt = (t: number, soc: number) => ({ t, soc, inW: 0, outW: 0, grid: false })
   const steps = [
     { w: '300 W · як у станції', soc: '≈73 %', set: true, full: false },
-    { w: '500 W', soc: '≈94 %', set: false, full: false },
-    { w: '700 W', soc: '100 % о 13:38', set: false, full: true }, // the faster ones only fill it sooner; from 96 % at ~450 W
+    { w: '500 W', soc: '≈93 %', set: false, full: false },
+    { w: '700 W', soc: '100 % о 13:49', set: false, full: true }, // the faster ones only fill it sooner; from 85 % at ~450 W
   ]
 
   test('by each grid charge power: the charge at the outage, or when it is full', () => {
@@ -176,13 +176,13 @@ describe('chargePlan', () => {
     const two = chargePlan(station(status({ soc: 41 })), at(11, 50), at(14, 0), true)!
     expect(two.who).toBe('FOSSiBOT F2400')
     const at90 = decodeSettings(regsFrom({ 13: 5, 66: 100, 67: 900 }))
-    expect(chargePlan(station(status({ soc: 41 }), [], at90), at(11, 50), at(14, 0), false)!.steps.map((s) => s.soc)).toEqual(['≈73 %', '90 % о 13:51', '90 % о 13:17', '90 % о 12:57', '90 % о 12:45']) // on to its own 1100 W
+    expect(chargePlan(station(status({ soc: 41 }), [], at90), at(11, 50), at(14, 0), false)!.steps.map((s) => s.soc)).toEqual(['≈73 %', '90 % о 13:52', '90 % о 13:21', '90 % о 13:04', '90 % о 12:53']) // on to its own 1100 W
     expect(chargePlan(station(status({ soc: 41 })), at(20, 0), at(8, 0, 9), false)!.by).toBe('завтра о 08:00')
   })
 
   test('a station switched off: from its charge as the site last saw it, and said so', () => {
     expect(chargePlan(station(null, [pt(at(8, 0), 60), pt(at(9, 12), 41.3)]), at(11, 50), at(14, 0), false)).toMatchObject({
-      steps: [steps[0], steps[1], { ...steps[2], soc: '100 % о 13:37' }], // from 41,3 %
+      steps: [steps[0], steps[1], { ...steps[2], soc: '100 % о 13:48' }], // from 41,3 %
       note: 'Зараз 41 % — так сайт бачив станцію сьогодні о 09:12. Потужність зарядки міняється в станції або в BrightEMS.',
     })
     expect(chargePlan(station(null, [pt(at(22, 10, 7), 41)]), at(11, 50), at(14, 0), false)!.note).toMatch(/^Зараз 41 % — так сайт бачив станцію вчора о 22:10\./)
@@ -198,20 +198,20 @@ describe('chargePlan', () => {
     const at1100 = decodeSettings(regsFrom({ 13: 5, 66: 100, 67: 1000 }))
     expect(chargePlan(station(status({ soc: 41 }), [], at1100), at(11, 50), at(14, 0), false)!.steps.map((s) => [s.w, s.soc])).toEqual([
       ['300 W', '≈73 %'],
-      ['500 W', '≈94 %'],
-      ['700 W', '100 % о 13:38'],
-      ['900 W', '100 % о 13:17'],
-      ['1100 W · як у станції', '100 % о 13:03'],
+      ['500 W', '≈93 %'],
+      ['700 W', '100 % о 13:49'],
+      ['900 W', '100 % о 13:32'],
+      ['1100 W · як у станції', '100 % о 13:21'],
     ])
   })
 
-  test('from 96 % up it charges at ~450 W whatever the power set (the live F2400, CSV of 2026-12-09)', () => {
+  test('from 85 % up it charges at ~450 W whatever the power set (the live F2400, CSV of 2026-12-11)', () => {
     const at900 = decodeSettings(regsFrom({ 13: 4, 66: 100, 67: 1000 }))
-    // 5 min from 95 %: a linear 900 W would give ≈99 %, the taper ≈97 %.
-    expect(chargePlan(station(status({ soc: 95 }), [], at900), at(13, 55), at(14, 0), false)!.steps.map((s) => s.soc)).toEqual(['≈96 %', '≈97 %', '≈97 %', '≈97 %', '≈97 %'])
-    // The forecast too: 93 % at 11:50 with 900 W is ≈98 % at 12:00, not full.
-    const fast = { ...one, soc: 93, chargeRate: ((900 / 2048) * 100) / 60 }
-    expect(houseForecast(days, at(11, 50), true, [fast]).days[0].hours[12].soc).toBe(98)
+    // 5 min from 84 %: a linear 900 W would give ≈88 %, the taper ≈86 %.
+    expect(chargePlan(station(status({ soc: 84 }), [], at900), at(13, 55), at(14, 0), false)!.steps.map((s) => s.soc)).toEqual(['≈85 %', '≈86 %', '≈86 %', '≈86 %', '≈86 %'])
+    // The forecast too: 82 % at 11:50 with 900 W is ≈87 % at 12:00, not ≈89 %.
+    const fast = { ...one, soc: 82, chargeRate: ((900 / 2048) * 100) / 60 }
+    expect(houseForecast(days, at(11, 50), true, [fast]).days[0].hours[12].soc).toBe(87)
   })
 
   test('charging now: what it takes from the grid and when it is full by its own count, not «якщо поставити»', () => {

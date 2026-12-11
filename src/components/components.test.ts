@@ -622,7 +622,7 @@ describe('ScheduleCard', () => {
     scheduleFolded.value = false
     const open = text(await card([st]))
     // 70 min to 13:00 from 41 %; the station is set to 1100 W.
-    const plan = /Якщо поставити станцію на зарядку зараз, до відключення о 13:00 вона набере: 300 W ≈58 % 500 W ≈69 % 700 W ≈81 % 900 W ≈92 % 1100 W · як у станції ≈99 % Зараз 41 % — так сайт бачив станцію сьогодні о 09:12\. Потужність зарядки міняється в станції або в BrightEMS\./
+    const plan = /Якщо поставити станцію на зарядку зараз, до відключення о 13:00 вона набере: 300 W ≈58 % 500 W ≈69 % 700 W ≈81 % 900 W ≈89 % 1100 W · як у станції ≈93 % Зараз 41 % — так сайт бачив станцію сьогодні о 09:12\. Потужність зарядки міняється в станції або в BrightEMS\./
     expect(folded).toMatch(plan)
     expect(folded).toMatch(/світло повернеться · ≈41 % Якщо поставити/) // under the chain; switched off, the charge stays
     expect(open).toMatch(plan)

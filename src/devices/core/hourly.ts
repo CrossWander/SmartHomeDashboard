@@ -14,9 +14,9 @@ const HALF = 30 * MIN
 // dayClock's day goes before the word: «о 14:00», «завтра о 01:00»; «близько 16:05», «завтра близько 02:10».
 const said = (word: string, t: number, nowMs: number) => dayClock(new Date(t), nowMs).replace(/^(\D*)/, `$1${word} `)
 
-// From 96 % up the live F2400 took ~450 W whatever its set power (900 W), then evened out the cells (CSV of 2026-12-09).
-// ponytail: seen from 96 % only — where it starts slowing below that, a charge recorded from low would tell.
-const TAPER_SOC = 96
+// The live F2400 took its set 900 W up to 85 %, then ~450 W to the end (CSV of 2026-12-11, 34 → 100 %).
+// ponytail: seen at 900 W only — whether the step is at 85 % and 450 W at 1100 W too, a charge at that power would tell.
+const TAPER_SOC = 85
 const TAPER_W = 450
 /** % a minute at w watts into capWh. */
 const pace = (w: number, capWh: number) => ((w / capWh) * 100) / 60
