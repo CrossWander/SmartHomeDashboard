@@ -45,7 +45,7 @@ const close = () => (open.value = false)
 <style scoped>
 .who { position: relative; anchor-name: --account; }
 .round { display: grid; place-items: center; width: 44px; padding: 0; border-radius: 50%; }
-.avatar { background: var(--raised); border: 1px solid #333842; color: var(--text); font-size: 17px; }
+.avatar { background: var(--raised); border: 1px solid var(--line-2); color: var(--text); font-size: 17px; }
 .dot { position: absolute; right: -1px; bottom: -1px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--bg); background: var(--ok); }
 .dot.syncing { background: var(--muted); }
 .dot.error { background: var(--warn); }

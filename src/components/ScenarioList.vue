@@ -62,11 +62,11 @@ const rows = computed(() => rules.value.map((r) => ({ r, row: ROW[r.id], ok: kno
 .t { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-weight: 600; font-size: 15px; }
 /* The field and its unit stay on one line; the words after the unit wrap. */
 .val { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
-.num { width: 76px; min-height: 40px; padding: 0 10px; border-radius: 10px; border: 1px solid #333842; background: var(--bg); color: var(--text); font: 600 15px 'Inter Variable', sans-serif; }
+.num { width: 76px; min-height: 40px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--bg); color: var(--text); font: 600 15px 'Inter Variable', sans-serif; }
 .num[aria-invalid='true'] { border-color: var(--err); }
 .st { margin-top: 4px; font-size: 13px; color: var(--text-2); }
 .st.warn { color: var(--warn); }
 .st.muted { color: var(--muted); }
 .st.bad { color: var(--err); }
-.id { margin-top: 4px; font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: #8A919C; overflow-wrap: anywhere; }
+.id { margin-top: 4px; font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--muted-2); overflow-wrap: anywhere; }
 </style>

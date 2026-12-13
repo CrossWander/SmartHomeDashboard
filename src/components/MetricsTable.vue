@@ -167,7 +167,7 @@ const shown = computed(() => {
 .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 18px 20px 10px; }
 .head h2 { font-size: 18px; }
 .filter { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
-.filter input { min-height: 38px; width: 200px; max-width: 100%; padding: 0 12px; border-radius: 8px; border: 1px solid #333842; background: var(--bg); color: var(--text); font: inherit; font-size: 13px; }
+.filter input { min-height: 38px; width: 200px; max-width: 100%; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--bg); color: var(--text); font: inherit; font-size: 13px; }
 .scroll { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th { padding: 10px 12px; text-align: left; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; border-bottom: 1px solid var(--line); }

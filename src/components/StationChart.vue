@@ -53,10 +53,10 @@ const gapMs = computed(() => (long.value ? 25 * 60_000 : undefined))
 const before = computed(() => lastBefore(history.value, win.value.from))
 
 // Colours of the mockup: charge white, output amber, input a filled blue area.
-const SOC: Series[] = [{ name: 'заряд', color: '#ECEEF1', value: (p) => p.soc, width: 2.5, dot: true }]
+const SOC: Series[] = [{ name: 'заряд', color: 'var(--text)', value: (p) => p.soc, width: 2.5, dot: true }]
 const POWER: Series[] = [
-  { name: 'вхід', color: '#2C4A75', value: (p) => p.inW, area: true },
-  { name: 'вихід', color: '#F2B84B', value: (p) => p.outW, width: 1.5 },
+  { name: 'вхід', color: 'var(--in-area)', value: (p) => p.inW, area: true },
+  { name: 'вихід', color: 'var(--warn)', value: (p) => p.outW, width: 1.5 },
 ]
 const wMax = computed(() => Math.max(100, Math.ceil(Math.max(0, ...points.value.map((p) => Math.max(p.outW, p.inW))) / 100) * 100))
 </script>
@@ -67,9 +67,9 @@ const wMax = computed(() => Math.max(100, Math.ceil(Math.max(0, ...points.value.
       <h2 id="chart-h">Заряд і потужність</h2>
       <div class="tools">
         <div class="key" aria-hidden="true">
-          <span><i class="ln" style="background: #ECEEF1"></i>заряд, %</span>
-          <span><i class="ln" style="background: #F2B84B"></i>вихід, W</span>
-          <span><i class="sq" style="background: #2C4A75"></i>вхід, W</span>
+          <span><i class="ln" style="background: var(--text)"></i>заряд, %</span>
+          <span><i class="ln" style="background: var(--warn)"></i>вихід, W</span>
+          <span><i class="sq" style="background: var(--in-area)"></i>вхід, W</span>
           <span><i class="sq off"></i>без світла</span>
         </div>
         <div class="seg small many" role="group" aria-label="Період">
@@ -94,7 +94,7 @@ const wMax = computed(() => Math.max(100, Math.ceil(Math.max(0, ...points.value.
 .key span { display: inline-flex; align-items: center; gap: 6px; }
 .ln { width: 14px; height: 3px; border-radius: 2px; }
 .sq { width: 10px; height: 10px; border-radius: 2px; }
-.sq.off { width: 12px; height: 12px; background: #1C2027; border: 1px solid #333842; }
+.sq.off { width: 12px; height: 12px; background: var(--band); border: 1px solid var(--line-2); }
 /* The mockup's small period switch: dark well, the chosen one raised. */
 .seg.small { padding: 3px; border-radius: 10px; background: var(--bg); }
 .seg.small button { min-height: 34px; padding: 0 10px; border-radius: 7px; font-size: 13px; font-weight: 600; color: var(--text-2); white-space: nowrap; }

@@ -32,6 +32,7 @@ import SiteSettingsView from './SiteSettingsView.vue'
 import TelegramCard from './TelegramCard.vue'
 import AccountButton from './AccountButton.vue'
 import HomeBar from './HomeBar.vue'
+import { shown } from './theme'
 import { cloud } from '../devices/core/cloud/cloud'
 import DiagnosticsView from './DiagnosticsView.vue'
 import { persisted } from '../devices/core/persist'
@@ -795,6 +796,24 @@ describe('DevicePage', () => {
     expect(html).toMatch(/<a class="back" href="#" aria-label="Назад — Огляд"[^>]*>.*Огляд<\/a>/s)
     expect(html).not.toMatch(/aria-label="Шлях"/) // no crumbs: the top menu says where you are
     expect(html).not.toMatch(/Рівень деталізації/)
+  })
+})
+
+describe('HomeBar', () => {
+  test('one «Деталі» chip, pressed in the detailed view; the theme button offers the other theme', async () => {
+    vi.stubGlobal('location', { search: '', hash: '' })
+    const chip = /<button type="button" class="chip" aria-pressed="(\w+)"/
+    expect((await render(HomeBar, { mode: 'simple', page: 'home' })).match(chip)?.[1]).toBe('false')
+    const detail = await render(HomeBar, { mode: 'detail', page: 'home' })
+    expect(detail.match(chip)?.[1]).toBe('true')
+    expect(text(detail)).toMatch(/Деталі/)
+    expect(detail).toMatch(/aria-label="Світла тема"/) // no page in the tests: dark, as without a system preference
+    shown.value = 'light'
+    try {
+      expect(await render(HomeBar, { mode: 'simple', page: 'home' })).toMatch(/aria-label="Темна тема"/)
+    } finally {
+      shown.value = 'dark'
+    }
   })
 })
 

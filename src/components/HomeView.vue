@@ -84,8 +84,8 @@ const num = (v: number, digits?: number) => (digits === undefined ? String(v) : 
 .now { display: flex; flex-wrap: wrap; gap: 24px; padding: 24px; }
 .say { flex: 2 1 420px; display: flex; align-items: flex-start; gap: 16px; min-width: 0; }
 .badge { display: flex; align-items: center; justify-content: center; flex: none; width: 52px; height: 52px; border-radius: 16px; background: var(--raised); color: var(--muted); }
-.now.off .badge { background: #2A2113; color: var(--warn); }
-.now.on .badge { background: #12201A; color: var(--ok); }
+.now.off .badge { background: var(--warn-soft); color: var(--warn); }
+.now.on .badge { background: var(--ok-bg); color: var(--ok); }
 h1 { font-size: 26px; font-weight: 800; line-height: 1.25; letter-spacing: -0.01em; }
 .say p { margin: 8px 0 0; font-size: 15px; color: var(--text-2); line-height: 1.5; }
 .stats { flex: 1 1 380px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }

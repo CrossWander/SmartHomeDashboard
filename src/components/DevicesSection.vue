@@ -24,7 +24,7 @@ const cards = computed(() =>
 const CIRC = 2 * Math.PI * 34
 const ARC = { r: 44, c: 48, minDeg: 14 }
 const dash = (soc: number) => `${((soc / 100) * CIRC).toFixed(1)} ${CIRC.toFixed(1)}`
-const ringColor = (soc: number) => (soc <= 20 ? '#F2645A' : '#4CC38A')
+const ringColor = (soc: number) => (soc <= 20 ? 'var(--err)' : 'var(--ok)')
 
 // Another station: picked in the browser's device list right from here (the list opens only on a tap), then opened.
 const adding = ref(false)
@@ -53,8 +53,8 @@ const ICON = {
       <h2 id="dev-h">Пристрої · {{ cards.length }}</h2>
       <!-- Both texts in one cell, the other mode's hidden: the line keeps its height, so switching the mode does not move the cards. -->
       <div class="hint">
-        <span :class="{ off: mode !== 'simple' }">Потрібні всі цифри? Увімкніть «Детальний» угорі.</span>
-        <span :class="{ off: mode !== 'detail' }">Показано всі цифри. Менше деталей — «Простий» угорі.</span>
+        <span :class="{ off: mode !== 'simple' }">Потрібні всі цифри? Увімкніть «Деталі» угорі.</span>
+        <span :class="{ off: mode !== 'detail' }">Показано всі цифри. Менше — вимкніть «Деталі» угорі.</span>
       </div>
     </div>
 
@@ -74,10 +74,10 @@ const ICON = {
             <div v-if="d.status" class="mini" :class="{ faded: !d.live }">
               <!-- «Дуги впритул»: the arcs hug the ring, no track behind them — an empty track read as a second ring. -->
               <svg viewBox="0 0 96 96" role="img" :aria-label="`Заряд ${Math.round(d.status.soc)} %; вхід ${d.status.inTotal} W; вихід ${d.status.outTotal} W`">
-                <circle cx="48" cy="48" r="34" stroke="#262A31" stroke-width="9" fill="none" />
+                <circle cx="48" cy="48" r="34" stroke="var(--line)" stroke-width="9" fill="none" />
                 <circle cx="48" cy="48" r="34" :stroke="ringColor(d.status.soc)" stroke-width="9" fill="none" stroke-linecap="round" :stroke-dasharray="dash(d.status.soc)" transform="rotate(-90 48 48)" />
-                <path v-if="d.status.inTotal > 0" :d="arcPath(d.status.inTotal, 'in', ARC)!" stroke="#6AA8FF" stroke-width="5" stroke-linecap="round" fill="none" />
-                <path v-if="d.status.outTotal > 0" :d="arcPath(d.status.outTotal, 'out', ARC)!" stroke="#F2B84B" stroke-width="5" stroke-linecap="round" fill="none" />
+                <path v-if="d.status.inTotal > 0" :d="arcPath(d.status.inTotal, 'in', ARC)!" stroke="var(--info)" stroke-width="5" stroke-linecap="round" fill="none" />
+                <path v-if="d.status.outTotal > 0" :d="arcPath(d.status.outTotal, 'out', ARC)!" stroke="var(--warn)" stroke-width="5" stroke-linecap="round" fill="none" />
                 <text x="48" y="54.5" text-anchor="middle" class="pct">{{ Math.round(d.status.soc) }}%</text>
               </svg>
               <div class="flows">
@@ -145,15 +145,15 @@ h3 span { font-weight: 500; color: var(--muted); }
 .details div { display: flex; justify-content: space-between; gap: 10px; }
 .details span:first-child { color: var(--muted); }
 .details span:last-child { color: var(--text-2); text-align: right; }
-.details .tech { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: #8A919C; margin-top: 2px; }
+.details .tech { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--muted-2); margin-top: 2px; }
 .foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; min-height: 44px; padding-top: 8px; border-top: 1px solid var(--line); }
 .lock { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
 a.device { color: inherit; text-decoration: none; transition: border-color 0.15s, background-color 0.15s; }
-a.device:hover { border-color: #3A3F49; background: #1A1E24; }
+a.device:hover { border-color: var(--line-3); background: var(--hover); }
 .go { margin-left: auto; color: var(--muted); }
 a.device:hover .go { color: var(--link); }
-.add { justify-content: center; align-items: flex-start; border-style: dashed; border-color: #3A3F49; background: transparent; }
+.add { justify-content: center; align-items: flex-start; border-style: dashed; border-color: var(--line-3); background: transparent; }
 .add button { display: inline-flex; align-items: center; gap: 8px; }
 .add .note { margin: 0; line-height: 1.45; }
-.later { justify-content: center; border-style: dashed; border-color: #3A3F49; background: transparent; font-size: 14px; color: var(--muted); line-height: 1.45; }
+.later { justify-content: center; border-style: dashed; border-color: var(--line-3); background: transparent; font-size: 14px; color: var(--muted); line-height: 1.45; }
 </style>

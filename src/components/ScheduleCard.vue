@@ -325,7 +325,7 @@ const KEYS = [
 .tl { position: relative; min-width: 1050px; }
 /* Outages and now, by the clock over the 24 hour columns (the 90 px of row names left out). */
 .area { position: absolute; top: 0; bottom: 0; left: 90px; right: 0; pointer-events: none; }
-.tint { position: absolute; top: 0; bottom: 0; border-radius: 12px; background: #2A2113; }
+.tint { position: absolute; top: 0; bottom: 0; border-radius: 12px; background: var(--warn-soft); }
 /* Wider than a short outage at the day's ends, a title stays inside the day: from its start, or up to its end. */
 .otitle { position: absolute; top: 8px; display: flex; justify-content: center; font-size: 13px; font-weight: 600; color: var(--warn); white-space: nowrap; }
 /* Centred between two spacers while it fits; wider, the spacers go to nothing and it rests on the day's edge. */
@@ -333,7 +333,7 @@ const KEYS = [
 .otitle.first { justify-content: flex-start; }
 .otitle.last { flex-direction: row-reverse; justify-content: flex-start; }
 /* The day gone under a shade that fades out at now; under the hours a tab says now, kept inside the day at its ends. */
-.shade { position: absolute; top: 0; bottom: 0; left: 0; z-index: 1; border-radius: 12px 0 0 12px; background: linear-gradient(to right, rgba(14, 15, 18, 0.62) calc(100% - 28px), rgba(14, 15, 18, 0)); }
+.shade { position: absolute; top: 0; bottom: 0; left: 0; z-index: 1; border-radius: 12px 0 0 12px; background: linear-gradient(to right, var(--shade) calc(100% - 28px), transparent); }
 .now { position: absolute; bottom: 4px; z-index: 1; width: 0; }
 .now::before { content: ''; position: absolute; bottom: 100%; left: -6px; border: 6px solid transparent; border-top: 0; border-bottom-color: var(--text); }
 .now span { display: block; width: max-content; transform: translateX(-50%); padding: 3px 10px; border-radius: 9px; background: var(--text); color: var(--bg); font-size: 12px; font-weight: 700; white-space: nowrap; }
@@ -354,7 +354,7 @@ const KEYS = [
 .fact div:first-child { border-radius: 4px 0 0 4px; }
 .fact div:last-child { border-radius: 0 4px 4px 0; }
 .k-off { background: #E8743B; }
-.k-on { background: #2C4A3A; }
+.k-on { background: var(--ok-dim); }
 .k-unseen { background: repeating-linear-gradient(135deg, #6B717C 0 3px, var(--surface) 3px 7px); }
 .factsum { display: flex; flex-direction: column; gap: 6px; }
 .factsum p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--text-2); }
@@ -407,6 +407,6 @@ const KEYS = [
 .foot.warn { color: var(--warn); }
 .ask { margin: 0; max-width: 760px; font-size: 15px; color: var(--text-2); }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-.row input { width: 140px; min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid #333842; background: var(--bg); color: var(--text); font: 600 17px var(--display); }
+.row input { width: 140px; min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--bg); color: var(--text); font: 600 17px var(--display); }
 .row a { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 600; text-decoration: none; }
 </style>

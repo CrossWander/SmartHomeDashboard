@@ -237,8 +237,9 @@ figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap
 i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
 .plot { position: relative; }
 svg { display: block; touch-action: pan-y; }
-.grid line { stroke: #23272F; stroke-width: 1; }
+.grid line { stroke: var(--track); stroke-width: 1; }
 .grid line.base { stroke: #2E333C; }
+.band { fill: var(--band); } /* over the fill attribute: the theme's colour */
 .axis text { fill: var(--muted); font-size: 11px; }
 .line { fill: none; stroke-linejoin: round; stroke-linecap: round; }
 .area { opacity: 0.7; }

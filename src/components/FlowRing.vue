@@ -5,16 +5,16 @@ import type { Flow, FlowPart } from '../devices/fossibot/flow'
 
 const props = defineProps<{ flow: Flow; still?: boolean }>()
 
-const IN = '#6AA8FF'
-const OUT = '#F2B84B'
-const IDLE = '#2A2F37'
+const IN = 'var(--info)'
+const OUT = 'var(--warn)'
+const IDLE = 'var(--idle)'
 const ICON = '#6B7280'
 const CIRC = 2 * Math.PI * 62
 const dash = computed(() => `${((props.flow.soc / 100) * CIRC).toFixed(1)} ${CIRC.toFixed(1)}`)
-const ringColor = computed(() => (props.flow.soc <= 20 ? '#F2645A' : '#4CC38A'))
+const ringColor = computed(() => (props.flow.soc <= 20 ? 'var(--err)' : 'var(--ok)'))
 const line = (p: FlowPart, color: string) => ({ class: ['flow', { live: p.live }], stroke: p.live ? color : IDLE, 'stroke-width': p.live ? 2.5 : 2 })
-const inText = (p: FlowPart) => (p.live ? IN : p.on ? '#C9CED6' : '#9AA1AD')
-const outText = (p: FlowPart) => (p.live ? OUT : '#9AA1AD')
+const inText = (p: FlowPart) => (p.live ? IN : p.on ? 'var(--text-2)' : 'var(--muted)')
+const outText = (p: FlowPart) => (p.live ? OUT : 'var(--muted)')
 
 // Where each output sits: right column on a wide screen, bottom row on a phone.
 const WIDE = [
@@ -42,23 +42,23 @@ const label = computed(
       <path v-bind="line(flow.solar, IN)" d="M86 220 C150 220 175 175 216 162" fill="none" />
       <path v-for="x in outs" :key="x.w.y" v-bind="line(x.o, OUT)" :d="x.w.d" fill="none" />
 
-      <circle cx="60" cy="80" r="26" fill="#1E2229" :stroke="flow.grid.live ? '#6AA8FF66' : '#262A31'" />
+      <circle cx="60" cy="80" r="26" fill="var(--raised)" :stroke="flow.grid.live ? '#6AA8FF66' : 'var(--line)'" />
       <path d="M54 68v7M66 68v7M51 75h18v4a9 9 0 0 1-18 0zM60 88v5" :stroke="flow.grid.on ? IN : ICON" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" />
       <text x="60" y="126" text-anchor="middle" class="k">{{ flow.grid.label }}</text>
       <text x="60" y="144" text-anchor="middle" class="v" :fill="inText(flow.grid)">{{ flow.grid.text }}</text>
-      <circle cx="60" cy="220" r="26" fill="#1E2229" :stroke="flow.solar.live ? '#6AA8FF66' : '#262A31'" />
+      <circle cx="60" cy="220" r="26" fill="var(--raised)" :stroke="flow.solar.live ? '#6AA8FF66' : 'var(--line)'" />
       <circle cx="60" cy="220" r="6" :stroke="flow.solar.on ? IN : ICON" stroke-width="2" fill="none" />
       <path d="M60 205v4M60 231v4M45 220h4M71 220h4M49 209l3 3M68 228l3 3M49 231l3-3M68 212l3-3" :stroke="flow.solar.on ? IN : ICON" stroke-width="2" stroke-linecap="round" />
       <text x="60" y="266" text-anchor="middle" class="k">{{ flow.solar.label }}</text>
       <text x="60" y="284" text-anchor="middle" class="v" :fill="inText(flow.solar)">{{ flow.solar.text }}</text>
 
-      <circle cx="280" cy="150" r="62" stroke="#262A31" stroke-width="12" fill="none" />
+      <circle cx="280" cy="150" r="62" stroke="var(--line)" stroke-width="12" fill="none" />
       <circle cx="280" cy="150" r="62" :stroke="ringColor" stroke-width="12" fill="none" stroke-linecap="round" :stroke-dasharray="dash" transform="rotate(-90 280 150)" />
       <text x="280" y="156" text-anchor="middle" class="pct">{{ flow.soc }} %</text>
-      <text x="280" y="180" text-anchor="middle" class="v" fill="#9AA1AD">{{ flow.kwh }} kWh</text>
+      <text x="280" y="180" text-anchor="middle" class="v" fill="var(--muted)">{{ flow.kwh }} kWh</text>
 
       <g v-for="x in outs" :key="x.o.label">
-        <circle cx="448" :cy="x.w.y" r="22" fill="#1E2229" :stroke="x.o.live ? '#F2B84B66' : '#262A31'" />
+        <circle cx="448" :cy="x.w.y" r="22" fill="var(--raised)" :stroke="x.o.live ? '#F2B84B66' : 'var(--line)'" />
         <text x="480" :y="x.w.y - 4" class="k">{{ x.o.label }}</text>
         <text x="480" :y="x.w.y + 15" class="v" :fill="outText(x.o)" :font-weight="x.o.live ? 700 : 400">{{ x.o.text }}</text>
       </g>
@@ -71,18 +71,18 @@ const label = computed(
       <path v-bind="line(flow.grid, IN)" d="M82 62 C82 92 140 94 150 110" fill="none" />
       <path v-bind="line(flow.solar, IN)" d="M242 62 C242 92 184 94 174 110" fill="none" />
       <path v-for="x in outs" :key="x.t.x" v-bind="line(x.o, OUT)" :d="x.t.d" fill="none" />
-      <rect x="12" y="10" width="140" height="52" rx="12" fill="#1E2229" :stroke="flow.grid.live ? '#6AA8FF66' : 'none'" />
+      <rect x="12" y="10" width="140" height="52" rx="12" fill="var(--raised)" :stroke="flow.grid.live ? '#6AA8FF66' : 'none'" />
       <text x="82" y="32" text-anchor="middle" class="k">{{ flow.grid.label }}</text>
       <text x="82" y="50" text-anchor="middle" class="v" :fill="inText(flow.grid)">{{ flow.grid.text }}</text>
-      <rect x="172" y="10" width="140" height="52" rx="12" fill="#1E2229" :stroke="flow.solar.live ? '#6AA8FF66' : 'none'" />
+      <rect x="172" y="10" width="140" height="52" rx="12" fill="var(--raised)" :stroke="flow.solar.live ? '#6AA8FF66' : 'none'" />
       <text x="242" y="32" text-anchor="middle" class="k">{{ flow.solar.label }}</text>
       <text x="242" y="50" text-anchor="middle" class="v" :fill="inText(flow.solar)">{{ flow.solar.text }}</text>
-      <circle cx="162" cy="170" r="62" stroke="#262A31" stroke-width="12" fill="none" />
+      <circle cx="162" cy="170" r="62" stroke="var(--line)" stroke-width="12" fill="none" />
       <circle cx="162" cy="170" r="62" :stroke="ringColor" stroke-width="12" fill="none" stroke-linecap="round" :stroke-dasharray="dash" transform="rotate(-90 162 170)" />
       <text x="162" y="176" text-anchor="middle" class="pct">{{ flow.soc }} %</text>
-      <text x="162" y="198" text-anchor="middle" class="v" fill="#9AA1AD">{{ flow.kwh }} kWh</text>
+      <text x="162" y="198" text-anchor="middle" class="v" fill="var(--muted)">{{ flow.kwh }} kWh</text>
       <g v-for="x in outs" :key="x.o.short">
-        <rect :x="x.t.x - 50" y="290" width="100" height="58" rx="12" fill="#1E2229" :stroke="x.o.live ? '#F2B84B55' : 'none'" />
+        <rect :x="x.t.x - 50" y="290" width="100" height="58" rx="12" fill="var(--raised)" :stroke="x.o.live ? '#F2B84B55' : 'none'" />
         <text :x="x.t.x" y="313" text-anchor="middle" class="k">{{ x.o.short }}</text>
         <text :x="x.t.x" y="335" text-anchor="middle" class="v" :fill="outText(x.o)" :font-weight="x.o.live ? 700 : 400">{{ x.o.text }}</text>
       </g>
@@ -98,7 +98,7 @@ svg { display: block; width: 100%; height: auto; margin: 0 auto; font-family: in
   .wide { display: none; }
   .tall { display: block; }
 }
-.k { font-size: 13px; fill: #C9CED6; }
+.k { font-size: 13px; fill: var(--text-2); }
 .v { font-size: 13px; }
 .pct { font: 800 32px var(--display); fill: var(--text); }
 .tag { font-size: 12px; font-weight: 700; }

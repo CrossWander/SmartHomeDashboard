@@ -99,7 +99,7 @@ const battery = computed(() => {
 .field input { min-height: 40px; padding: 0 12px; font: inherit; font-size: 15px; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 9px; }
 .verdict, .hint { margin: 0; padding: 12px 14px; border-radius: 12px; font-size: 14px; line-height: 1.45; }
 .hint { background: var(--raised); border: 1px solid var(--line); color: var(--text-2); }
-.verdict.ok { background: #12201A; border: 1px solid #1E4A33; color: var(--text); }
-.verdict.warn { background: #211B11; border: 1px solid #4A3B1C; color: var(--text); }
+.verdict.ok { background: var(--ok-bg); border: 1px solid var(--ok-line); color: var(--text); }
+.verdict.warn { background: var(--warn-bg); border: 1px solid var(--warn-line); color: var(--text); }
 .faded > :not(.head) { opacity: 0.55; }
 </style>

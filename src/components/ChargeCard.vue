@@ -36,7 +36,7 @@ const pct = computed(() => `${String(props.status.soc).replace('.', ',')} %`)
 .stack { gap: 12px; }
 .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; }
 .kwh { font-size: 15px; color: var(--text-2); }
-.bar { position: relative; height: 12px; border-radius: 6px; background: #23272F; overflow: hidden; }
+.bar { position: relative; height: 12px; border-radius: 6px; background: var(--track); overflow: hidden; }
 .fill { position: absolute; inset: 0 auto 0 0; background: var(--ok); border-radius: 6px; }
 .fill.warn { background: var(--warn); }
 .mark { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--bg); }

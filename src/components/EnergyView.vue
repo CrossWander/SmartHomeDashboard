@@ -179,11 +179,11 @@ h2 { margin-bottom: 14px; }
 .stats.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .zones { margin: 14px 0 0; font-size: 14px; }
 .tariff { display: flex; align-items: center; gap: 12px; margin-top: 14px; font-size: 14px; color: var(--muted); }
-.tariff input { width: 100px; min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid #333842; background: var(--bg); color: var(--text); font: 600 17px var(--display); }
+.tariff input { width: 100px; min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--bg); color: var(--text); font: 600 17px var(--display); }
 .zone-list { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 14px 0 0; padding: 0; border: 0; font-size: 14px; color: var(--muted); }
 .zone-list legend { padding: 0; margin-bottom: 8px; }
 .zone { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.zone select, .zone input { min-height: 44px; padding: 0 10px; border-radius: 10px; border: 1px solid #333842; background: var(--bg); color: var(--text); font: 600 15px var(--display); }
+.zone select, .zone input { min-height: 44px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--bg); color: var(--text); font: 600 15px var(--display); }
 .zone input { width: 80px; }
 .zone input[aria-invalid='true'] { border-color: var(--err); }
 .x { min-width: 44px; padding: 0; }

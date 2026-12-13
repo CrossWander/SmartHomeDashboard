@@ -36,10 +36,10 @@ const bands = computed(() =>
 )
 
 // Colours of the mockup, as on the station's chart: charge white, output amber, input a filled blue area.
-const SOC: Series[] = [{ name: 'Заряд', color: '#ECEEF1', value: (p) => p.soc, width: 2.5, dot: true }]
+const SOC: Series[] = [{ name: 'Заряд', color: 'var(--text)', value: (p) => p.soc, width: 2.5, dot: true }]
 const POWER: Series[] = [
-  { name: 'Отримує', color: '#2C4A75', value: (p) => p.inW, area: true },
-  { name: 'Віддає', color: '#F2B84B', value: (p) => p.outW, width: 1.5 },
+  { name: 'Отримує', color: 'var(--in-area)', value: (p) => p.inW, area: true },
+  { name: 'Віддає', color: 'var(--warn)', value: (p) => p.outW, width: 1.5 },
 ]
 const wMax = computed(() => Math.max(100, Math.ceil(Math.max(0, ...points.value.map((p) => Math.max(p.outW, p.inW))) / 100) * 100))
 

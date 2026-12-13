@@ -11,6 +11,7 @@ import { settingsLink } from '../devices/core/transfer'
 import { renderSVG } from 'uqr'
 import ScenariosView from './ScenariosView.vue'
 import { FLOW_VIEWS, flowView } from './flowView'
+import { THEMES, theme } from './theme'
 
 defineProps<{ mode: 'simple' | 'detail' }>()
 
@@ -90,6 +91,14 @@ async function restore(e: Event) {
     </section>
 
     <section class="card stack">
+      <h2>Тема</h2>
+      <p class="muted">Світла чи темна, або як у системі телефона чи комп’ютера. Лише для цього пристрою.</p>
+      <div class="seg" role="group" aria-label="Тема">
+        <button v-for="t in THEMES" :key="t.id" type="button" :aria-pressed="theme === t.id" @click="theme = t.id">{{ t.label }}</button>
+      </div>
+    </section>
+
+    <section class="card stack">
       <h2>Схема потоків енергії</h2>
       <p class="muted">Як показати в огляді станції, звідки приходить і куди йде енергія: схемою або просто текстом. Для всіх станцій.</p>
       <div class="seg many" role="group" aria-label="Схема потоків енергії">
@@ -155,7 +164,7 @@ async function restore(e: Event) {
 h2 { font-size: 18px; }
 p { margin: 0; }
 .error { color: var(--err); }
-.name { width: 100%; max-width: 420px; min-height: 48px; padding: 0 14px; border-radius: 10px; border: 1px solid #333842; background: var(--bg); color: var(--text); font: 600 17px var(--display); }
+.name { width: 100%; max-width: 420px; min-height: 48px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--bg); color: var(--text); font: 600 17px var(--display); }
 .queue { max-width: 160px; }
 .buttons { display: flex; flex-wrap: wrap; gap: 10px; }
 /* Black on white whatever the theme: a camera reads it so. */

@@ -65,7 +65,7 @@ h3 { margin: 0; font-size: 17px; }
 p { margin: 0; }
 .steps { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 14px; font-size: 14px; color: var(--text-2); line-height: 1.45; }
 .steps input, .steps button { display: block; margin-top: 8px; }
-.token { width: 100%; max-width: 420px; min-height: 48px; padding: 0 14px; border-radius: 10px; border: 1px solid #333842; background: var(--bg); color: var(--text); font: 500 15px ui-monospace, monospace; }
+.token { width: 100%; max-width: 420px; min-height: 48px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--bg); color: var(--text); font: 500 15px ui-monospace, monospace; }
 .buttons { display: flex; flex-wrap: wrap; gap: 10px; }
 .code { font: 700 16px ui-monospace, monospace; color: var(--text); user-select: all; }
 </style>

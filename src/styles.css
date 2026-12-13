@@ -1,18 +1,68 @@
+/* The palette: a theme (or a skin later) is one block of these names. Dark is the default and the mockups' colours;
+   html[data-theme] is set by index.html and components/theme.ts. */
 :root {
   --bg: #0E1013;
   --surface: #16191E;
   --raised: #1E2229;
+  --hover: #1A1E24;
   --line: #262A31;
+  --line-2: #333842; /* fields, secondary buttons */
+  --line-3: #3A3F49; /* dashed cards, a switch that is off */
+  --track: #23272F; /* empty part of a bar, chart grid */
+  --band: #1C2027; /* «без світла» on charts */
+  --idle: #2A2F37; /* a flow line with no current */
   --text: #ECEEF1;
   --text-2: #C9CED6;
   --muted: #9AA1AD;
+  --muted-2: #8A919C;
   --ok: #4CC38A;
+  --ok-dim: #2C4A3A; /* «світло було» on the schedule */
+  --ok-bg: #12201A;
+  --ok-line: #1E4A33;
   --warn: #F2B84B;
+  --warn-bg: #211B11;
+  --warn-line: #4A3B1C;
+  --warn-soft: #2A2113;
   --err: #F2645A;
   --info: #6AA8FF;
+  --on-info: #0B1A33;
+  --in-area: #2C4A75;
   --link: #9CC4FF;
+  --shade: rgba(14, 15, 18, 0.62); /* the past on the schedule */
   --display: 'Manrope Variable', 'Inter Variable', system-ui, sans-serif;
   color-scheme: dark;
+}
+/* Status colours are darker here so text in them keeps 4.5:1 on white and on their tinted panels. */
+:root[data-theme='light'] {
+  --bg: #F3F4F6;
+  --surface: #FFFFFF;
+  --raised: #E8EBEF;
+  --hover: #F7F8FA;
+  --line: #E1E4E9;
+  --line-2: #C3C9D1;
+  --line-3: #AEB4BE;
+  --track: #E4E7EC;
+  --band: #ECEEF2;
+  --idle: #D3D8DF;
+  --text: #14171C;
+  --text-2: #3A404A;
+  --muted: #5E6570;
+  --muted-2: #6B717C;
+  --ok: #18794E;
+  --ok-dim: #9CCFB2;
+  --ok-bg: #E8F5EE;
+  --ok-line: #A9D8BE;
+  --warn: #9A5B00;
+  --warn-bg: #FDF6E7;
+  --warn-line: #EBCB8C;
+  --warn-soft: #FCEFD8;
+  --err: #C42B21;
+  --info: #1A66C7;
+  --on-info: #FFFFFF;
+  --in-area: #9CC0F0;
+  --link: #1559B3;
+  --shade: rgba(243, 244, 246, 0.62);
+  color-scheme: light;
 }
 
 * { box-sizing: border-box; }
@@ -73,14 +123,14 @@ a { color: var(--link); }
 
 /* Key for the grey "без світла" bands of LineChart. */
 .hatch-key { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; color: var(--text-2); }
-.hatch-key i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; border: 1px solid #333842; background: #1C2027; }
+.hatch-key i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; border: 1px solid var(--line-2); background: var(--band); }
 
 /* Secondary button or link-button ("Відкрити", "Запустити зараз") and the blue accent one ("Новий сценарій"). */
-.secondary { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 16px; border-radius: 10px; background: var(--raised); border: 1px solid #333842; color: var(--text); font-size: 14px; font-weight: 600; text-decoration: none; }
-.accent { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 18px; border-radius: 12px; background: var(--info); color: #0B1A33; font-size: 15px; font-weight: 700; text-decoration: none; }
+.secondary { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 16px; border-radius: 10px; background: var(--raised); border: 1px solid var(--line-2); color: var(--text); font-size: 14px; font-weight: 600; text-decoration: none; }
+.accent { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 18px; border-radius: 12px; background: var(--info); color: var(--on-info); font-size: 15px; font-weight: 700; text-decoration: none; }
 
 /* On/off switch of a scenario. */
-.switch { position: relative; flex: none; width: 52px; height: 30px; min-height: 0; padding: 0; border-radius: 15px; background: #3A3F49; }
+.switch { position: relative; flex: none; width: 52px; height: 30px; min-height: 0; padding: 0; border-radius: 15px; background: var(--line-3); }
 .switch::after { content: ''; position: absolute; top: 4px; left: 4px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: left 0.15s; }
 .switch[aria-checked='true'] { background: var(--info); }
 .switch[aria-checked='true']::after { left: 26px; }

@@ -59,8 +59,8 @@ const { returnAt, runway, head, big, grid, vs, sub, scheduled } = useRunway(prop
 .sub.lost { color: var(--warn); }
 /* 462 = the mockup's 420 px content-box basis plus its padding and border. */
 .panel { flex: 1.3 1 462px; min-width: 0; padding: 18px 20px; border-radius: 14px; }
-.panel.short { background: #211B11; border: 1px solid #4A3B1C; }
-.panel.enough { background: #12201A; border: 1px solid #1E4A33; }
+.panel.short { background: var(--warn-bg); border: 1px solid var(--warn-line); }
+.panel.enough { background: var(--ok-bg); border: 1px solid var(--ok-line); }
 .panel.ask { background: var(--raised); border: 1px solid var(--line); }
 .title { font-weight: 600; font-size: 16px; }
 .text { font-size: 14px; color: var(--text-2); margin-top: 10px; }

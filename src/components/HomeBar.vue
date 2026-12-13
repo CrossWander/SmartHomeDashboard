@@ -9,9 +9,10 @@ export const NAV = [
 </script>
 
 <script setup lang="ts">
-// The top bar of every page but the wall (mockup 1): the name, the sections, the level of detail, the account, the clock.
+// The top bar of every page but the wall (mockup 1): the name, the sections, the level of detail, the theme, the account, the clock.
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import AccountButton from './AccountButton.vue'
+import { shown, theme } from './theme'
 
 const mode = defineModel<'simple' | 'detail'>('mode', { required: true })
 defineProps<{ page: string }>()
@@ -24,6 +25,7 @@ const TIME = new Intl.DateTimeFormat('uk-UA', { hour: '2-digit', minute: '2-digi
 const DATE = new Intl.DateTimeFormat('uk-UA', { weekday: 'short', day: 'numeric', month: 'long' })
 const time = computed(() => TIME.format(now.value))
 const date = computed(() => DATE.format(now.value))
+const dark = computed(() => shown.value === 'dark') // the button offers the other one
 </script>
 
 <template>
@@ -37,10 +39,18 @@ const date = computed(() => DATE.format(now.value))
       </nav>
     </div>
     <div class="right">
-      <div class="seg" role="group" aria-label="Рівень деталізації">
-        <button type="button" :aria-pressed="mode === 'simple'" @click="mode = 'simple'">Простий</button>
-        <button type="button" :aria-pressed="mode === 'detail'" @click="mode = 'detail'">Детальний</button>
-      </div>
+      <!-- One chip, not two buttons: off is the short view, on adds every number; the name says what it adds. -->
+      <button type="button" class="chip" :aria-pressed="mode === 'detail'" @click="mode = mode === 'detail' ? 'simple' : 'detail'">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path v-if="mode === 'detail'" d="M5 12.5l4.5 4.5L19 7.5" /><path v-else d="M12 6v12M6 12h12" />
+        </svg>Деталі
+      </button>
+      <button type="button" class="theme" :aria-label="dark ? 'Світла тема' : 'Темна тема'" :title="dark ? 'Світла тема' : 'Темна тема'" @click="theme = dark ? 'light' : 'dark'">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <template v-if="dark"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></template>
+          <path v-else d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+        </svg>
+      </button>
       <div class="clock"><b>{{ time }}</b>{{ date }}</div>
       <AccountButton />
     </div>
@@ -55,7 +65,9 @@ nav { display: flex; flex-wrap: wrap; gap: 4px; }
 nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 10px; color: var(--text-2); text-decoration: none; font-size: 14px; }
 nav a[aria-current='page'] { background: var(--raised); color: var(--text); font-weight: 600; }
 .right { display: flex; align-items: center; gap: 14px; }
-.seg button { font-weight: 600; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 0 16px 0 12px; border-radius: 22px; background: transparent; color: var(--text); border: 1px solid var(--line-2); }
+.chip[aria-pressed='true'] { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); }
+.theme { display: inline-flex; align-items: center; justify-content: center; width: 44px; padding: 0; background: transparent; color: var(--text-2); border: 1px solid var(--line); border-radius: 12px; }
 .clock { text-align: right; font-size: 13px; color: var(--muted); line-height: 1.3; }
 .clock b { display: block; font-size: 16px; color: var(--text); }
 /* A phone: the account goes to the empty corner by the name, so the level and the clock stay on one line as before. */

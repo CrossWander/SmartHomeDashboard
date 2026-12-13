@@ -84,7 +84,7 @@ async function test() {
 .every { flex: 1; min-width: 0; }
 .t { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-weight: 600; font-size: 15px; }
 .val { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
-.num { width: 76px; min-height: 40px; padding: 0 10px; border-radius: 10px; border: 1px solid #333842; background: var(--bg); color: var(--text); font: 600 15px 'Inter Variable', sans-serif; }
+.num { width: 76px; min-height: 40px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--bg); color: var(--text); font: 600 15px 'Inter Variable', sans-serif; }
 .num[aria-invalid='true'] { border-color: var(--err); }
 .st { margin-top: 4px; font-size: 13px; color: var(--muted); }
 .st.bad { color: var(--err); }

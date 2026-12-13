@@ -6,7 +6,7 @@ import type { Flow } from '../devices/fossibot/flow'
 const props = defineProps<{ flow: Flow; still?: boolean }>()
 const CIRC = 2 * Math.PI * 44
 const dash = computed(() => `${((props.flow.soc / 100) * CIRC).toFixed(1)} ${CIRC.toFixed(1)}`)
-const ringColor = computed(() => (props.flow.soc <= 20 ? '#F2645A' : '#4CC38A'))
+const ringColor = computed(() => (props.flow.soc <= 20 ? 'var(--err)' : 'var(--ok)'))
 const gaining = computed(() => props.flow.net > 4)
 </script>
 
@@ -25,7 +25,7 @@ const gaining = computed(() => props.flow.net > 4)
     </div>
     <div class="station">
       <svg width="112" height="112" viewBox="0 0 112 112" role="img" :aria-label="`Заряд ${flow.soc} %`">
-        <circle cx="56" cy="56" r="44" stroke="#262A31" stroke-width="10" fill="none" />
+        <circle cx="56" cy="56" r="44" stroke="var(--line)" stroke-width="10" fill="none" />
         <circle cx="56" cy="56" r="44" :stroke="ringColor" stroke-width="10" fill="none" stroke-linecap="round" :stroke-dasharray="dash" transform="rotate(-90 56 56)" />
         <text x="56" y="62" text-anchor="middle" class="pct">{{ flow.soc }} %</text>
       </svg>
@@ -53,7 +53,7 @@ const gaining = computed(() => props.flow.net > 4)
 .chip.live { color: var(--text); border-color: #6AA8FF55; }
 .chip.live svg, .chip.live b { color: var(--info); font-weight: 700; }
 .grow { flex: 1; }
-.arrow { display: flex; flex-direction: column; align-items: center; gap: 6px; color: #2A2F37; }
+.arrow { display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--idle); }
 .arrow.in { grid-area: in; }
 .arrow.out { grid-area: out; }
 .arrow span { font-size: 13px; color: var(--muted); }
