@@ -60,7 +60,7 @@ const num = (v: number, digits?: number) => (digits === undefined ? String(v) : 
   <section v-if="attention.length" class="block" aria-labelledby="att-h">
     <h2 id="att-h">Потребує уваги · {{ attention.length }}</h2>
     <div class="list">
-      <div v-for="a in attention" :key="a.title" class="att">
+      <div v-for="(a, i) in attention" :key="i" class="att">
         <span class="mark" :class="a.tone" aria-hidden="true">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path :d="a.tone === 'err' ? 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M9 9l6 6M15 9l-6 6' : 'M12 3l10 18H2zM12 10v5M12 18v.5'" />
