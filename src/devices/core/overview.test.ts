@@ -101,6 +101,11 @@ describe('attentionList', () => {
     ])
   })
 
+  test('low charge with the grid back and charging is not a worry: no attention', () => {
+    expect(attentionList(input({ status: status({ soc: 15, gridHz: 50, acIn: 500, inTotal: 500, minutesToFull: 90 }) }))).toEqual([])
+    expect(attentionList(input({ status: status({ soc: 8, gridHz: 50, acIn: 500, inTotal: 500, minutesToFull: 90 }) }))).toEqual([])
+  })
+
   test('low charge, a lost link, and nothing when all is well', () => {
     expect(attentionList(input({ status: onBattery({ soc: 15, minutesLeft: 100 }) }))).toEqual([
       { tone: 'warn', title: 'Станція потребує уваги', text: 'Заряд 15 % — близько до порогу розряду 10 %' },

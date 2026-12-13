@@ -12,6 +12,8 @@ export const SHORT_OF_RETURN = 'Станції не вистачить до св
  */
 export function attentionOf(s: Reading, settings: StationSettings | null, nowMs: number, returnAt: Date | null = null): string | null {
   const r = runwayOf(s, nowMs)
+  // Charging (the grid back after an outage): a low charge only grows, and the sockets run from the grid.
+  if (r.kind === 'charging') return null
   const limit = settings?.dischargeLimit ?? 10
   // At the limit the station shuts its sockets: nothing is drawn, so this is checked before the run time.
   if (s.soc <= limit) return 'Заряд на порозі розряду — розетки можуть бути вимкнені'
