@@ -8,6 +8,7 @@ import HomeView from './components/HomeView.vue'
 import SiteSettingsView from './components/SiteSettingsView.vue'
 import WallView from './components/WallView.vue'
 import { useStations } from './devices/core/stations'
+import { LINK } from './devices/core/transfer'
 import { watchTitle } from './devices/core/tabTitle'
 
 type Mode = 'simple' | 'detail'
@@ -42,7 +43,8 @@ const syncHash = () => {
   if (location.hash !== h) history.replaceState(null, '', h || location.pathname + location.search)
 }
 watch(route, syncHash, { immediate: true })
-window.addEventListener('hashchange', () => (route.value = parse(location.hash)))
+// A settings link pasted into an open tab: it is taken on loading (main.ts), not lost to the home page.
+window.addEventListener('hashchange', () => (location.hash.startsWith(LINK) ? location.reload() : (route.value = parse(location.hash))))
 watch(mode, () => (route.value = parse(hashOf(route.value))))
 // Another page starts at its top, and so do the keyboard and the screen reader: on its first heading,
 // not on the page's body, where the next Tab would start from the very beginning.
