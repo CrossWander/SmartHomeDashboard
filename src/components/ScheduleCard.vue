@@ -74,6 +74,8 @@ const plans = computed(() => {
   return by === null ? [] : props.stations.map((st) => chargePlan(st, now.value, by, many.value)).filter((p): p is ChargePlan => p !== null)
 })
 const dayIdx = ref(0)
+// At midnight «Завтра» becomes today: back to the first tab, or the page would show the day after.
+watch(() => f.value.days[0]?.start, () => (dayIdx.value = 0))
 const view = computed(() => f.value.days[dayIdx.value] ?? f.value.days[0])
 const fact = computed(() => {
   const today = f.value.days[0]
