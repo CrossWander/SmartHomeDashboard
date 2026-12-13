@@ -148,6 +148,7 @@ function create() {
       list.value = list.value.filter((s) => s !== st)
       const id = st.id.value
       if (id && !demo) {
+        st.unbind() // which device it was too: added again, it is asked about afresh
         void dropStationData(id)
         dropWear(id)
         dropCapacity(id)

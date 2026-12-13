@@ -4,7 +4,7 @@
 /** house: what the user sets, from any device. record: what piles up while a station is read, sent only from there. */
 export type KeyClass = 'house' | 'record'
 
-const HOUSE = new Set(['smd-scenarios', 'smd-queue', 'smd-tariff', 'smd-tariff-zones', 'smd-station-names', 'smd-flow-view', 'smd-mode', 'smd-stations', 'smd-return'])
+const HOUSE = new Set(['smd-scenarios', 'smd-queue', 'smd-tariff', 'smd-tariff-zones', 'smd-station-names', 'smd-flow-view', 'smd-mode', 'smd-stations', 'smd-return', 'smd-station-macs'])
 const RECORD = new Set(['smd-fact-days'])
 const RECORD_PREFIX = ['smd-days:', 'smd-battery-wear:', 'smd-battery-capacity:', 'smd-own-sockets-', 'smd-own-no-sockets-']
 

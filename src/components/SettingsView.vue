@@ -7,7 +7,7 @@ import StationSettingsList from './StationSettingsList.vue'
 import ConnectionLog from './ConnectionLog.vue'
 
 const st = useStation()
-const { driver, id, settings, deviceName, state, disconnect } = st
+const { driver, id, settings, deviceName, mac, state, disconnect } = st
 // Saved on leaving the field (lazy): while it is being cleared it must not jump back to the model's name.
 const name = useStationName(deviceName, driver.model)
 
@@ -17,6 +17,9 @@ function forget() {
   if (!confirm(`Прибрати «${name.value}» з сайту разом з її історією?`)) return
   remove(st)
   location.hash = ''
+}
+function unbind() {
+  if (confirm(`Відв’язати станцію ${deviceName.value}? Сайт відключиться й наступного разу спитає, котра з ${deviceName.value} ваша.`)) st.unbind()
 }
 </script>
 
@@ -47,6 +50,17 @@ function forget() {
         </div>
         <button type="button" class="switch" role="switch" :aria-checked="st.share.value" aria-label="Не тримати станцію" @click="st.share.value = !st.share.value"></button>
       </div>
+      <div v-if="id" class="share bind">
+        <div>
+          <div v-if="mac" class="share-t">Ваша станція: <span>MAC {{ mac }}</span></div>
+          <div v-else class="share-t">MAC станції ще не відомий</div>
+          <p class="note">
+            У станцій цієї моделі однакове ім’я {{ id }}, тож сайт відрізняє вашу за MAC і до сусідської не підключиться.
+            Відв’яжіть, якщо станцію замінили або вибрали не ту: наступного разу сайт спитає ще раз.
+          </p>
+        </div>
+        <button type="button" class="ghost" @click="unbind">Відв’язати</button>
+      </div>
       <div v-if="state === 'connected' || state === 'reconnecting'"><button class="ghost" @click="disconnect()">Відключити станцію</button></div>
       <ConnectionLog />
     </section>
@@ -69,6 +83,11 @@ function forget() {
 <style scoped>
 h2 { font-size: 18px; }
 p { margin: 0; }
+.share + .share { border-top: 0; padding-top: 0; }
+/* A phone: the button under the text, not squeezing it into a column. */
+.bind { flex-wrap: wrap; }
+.bind > div { flex: 1 1 260px; }
+.bind span { white-space: nowrap; }
 .share { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 14px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .share-t { font-weight: 600; }
 .share .note { margin-top: 4px; font-size: 13px; line-height: 1.45; }

@@ -596,6 +596,99 @@ describe('the station itself, not its name: every F2400 is «POWER-0084», a nei
   })
 })
 
+describe('the station by the MAC it advertises: known on every device of the account', () => {
+  const MINE = '08:92:72:3A:22:46'
+  const keep = () => {
+    const kept = new Map<string, string>()
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => kept.get(k) ?? null,
+      setItem: (k: string, v: string) => void kept.set(k, v),
+      removeItem: (k: string) => void kept.delete(k),
+    })
+    return kept
+  }
+  const heard = (dev: string, mac: string | null) => Object.assign(fakeTransport(), { deviceId: vi.fn(() => dev), mac: vi.fn(() => mac) })
+
+  test('the MAC of the station already known: connected with no question, on a device that never confirmed it', async () => {
+    const kept = keep()
+    kept.set('smd-station-macs', JSON.stringify({ [ID]: MINE }))
+    const t = heard('new-browser-id', MINE)
+    t.answering = true
+    const st = createStation(fossibotF2400, t, { support: ok, id: ID, persist: false })
+    await st.connect()
+    expect([st.state.value, asking.value, st.mac.value]).toEqual(['connected', null, MINE])
+    expect(kept.get(`smd-ble-id:${ID}`)).toBe('new-browser-id')
+  })
+
+  test('another MAC under the same name is refused at once, both named; nothing asked, nothing read', async () => {
+    const kept = keep()
+    kept.set('smd-station-macs', JSON.stringify({ [ID]: MINE }))
+    kept.set(`smd-ble-id:${ID}`, 'mine')
+    const t = heard('mine', '1C:DB:D4:18:D8:B2') // even a device id kept here does not outweigh the MAC
+    const st = createStation(fossibotF2400, t, { support: ok, id: ID, persist: false })
+    await st.connect()
+    expect([st.state.value, asking.value]).toEqual(['idle', null])
+    expect(st.lastError.value).toMatch(/18:D8:B2.*3A:22:46/)
+    expect(t.reads).toEqual([])
+  })
+
+  test('no MAC known yet: asked by the charge, and «Так» keeps the MAC for the account', async () => {
+    const kept = keep()
+    const t = heard('mine', MINE)
+    t.answering = true
+    const st = createStation(fossibotF2400, t, { support: ok })
+    const done = st.connect()
+    await vi.advanceTimersByTimeAsync(10)
+    asking.value!.answer(true)
+    await done
+    expect(JSON.parse(kept.get('smd-station-macs')!)).toEqual({ [ID]: MINE })
+    expect(st.mac.value).toBe(MINE)
+  })
+
+  test('the device confirmed before, MAC not known yet: the MAC is taken from it with no question', async () => {
+    const kept = keep()
+    kept.set(`smd-ble-id:${ID}`, 'mine')
+    const st = createStation(fossibotF2400, heard('mine', MINE), { support: ok, id: ID, persist: false })
+    await st.connect()
+    expect([st.state.value, asking.value, st.mac.value]).toEqual(['connected', null, MINE])
+  })
+
+  test('a browser that gave no MAC falls back to the question', async () => {
+    const kept = keep()
+    kept.set('smd-station-macs', JSON.stringify({ [ID]: MINE }))
+    const t = heard('new-browser-id', null)
+    t.answering = true
+    const st = createStation(fossibotF2400, t, { support: ok, id: ID, persist: false })
+    const done = st.connect()
+    await vi.advanceTimersByTimeAsync(10)
+    expect(asking.value).not.toBeNull()
+    asking.value!.answer(false)
+    await done
+    expect(st.state.value).toBe('idle')
+  })
+
+  test('unbinding forgets the MAC and the device here and lets go: the next connect asks again and takes the new MAC', async () => {
+    const kept = keep()
+    kept.set('smd-station-macs', JSON.stringify({ [ID]: MINE, OTHER: 'AA:BB:CC:DD:EE:FF' }))
+    kept.set(`smd-ble-id:${ID}`, 'mine')
+    const t = heard('mine', MINE)
+    t.answering = true
+    const st = createStation(fossibotF2400, t, { support: ok, id: ID, persist: false })
+    await st.connect()
+    st.unbind()
+    expect([st.state.value, st.mac.value]).toEqual(['idle', null])
+    expect(JSON.parse(kept.get('smd-station-macs')!)).toEqual({ OTHER: 'AA:BB:CC:DD:EE:FF' })
+    expect(kept.has(`smd-ble-id:${ID}`)).toBe(false)
+    t.deviceId.mockReturnValue('replacement')
+    t.mac.mockReturnValue('1C:DB:D4:18:D8:B2')
+    const done = st.connect()
+    await vi.advanceTimersByTimeAsync(10)
+    asking.value!.answer(true)
+    await done
+    expect(st.mac.value).toBe('1C:DB:D4:18:D8:B2')
+  })
+})
+
 describe('sharing the link with BrightEMS', () => {
   test('reads once a minute and lets go of the station between readings; settings every fifth reading', async () => {
     const t = fakeTransport()

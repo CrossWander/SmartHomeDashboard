@@ -29,9 +29,10 @@ declare global {
   interface Navigator {
     bluetooth?: {
       requestDevice(
-        o:
+        o: (
           | { filters: ({ namePrefix: string } | { services: string[] })[]; optionalServices: string[] }
-          | { acceptAllDevices: true; optionalServices: string[] },
+          | { acceptAllDevices: true; optionalServices: string[] }
+        ) & { optionalManufacturerData?: number[] },
       ): Promise<BluetoothDevice>
       /** The devices this site was allowed before; Chrome has it only with the new permissions backend (a flag). */
       getDevices?(): Promise<BluetoothDevice[]>
@@ -48,6 +49,35 @@ const HEAR_MS = 20_000
 const errText = (e: unknown) => (e as Error)?.message || String(e)
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return Promise.race([p, new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`Тайм-аут ${ms / 1000} с`)), ms))])
+}
+// Every F2400 is «POWER-0084», but each advertises its MAC: manufacturer data 0x99, the six bytes, 0. Chrome reads the
+// first two as the «company» id, so it is 0x99 with the MAC's first byte; it hands over only the ids asked for, so all 256.
+const MAC_IDS = Array.from({ length: 256 }, (_, i) => (i << 8) | 0x99)
+const MAC_MS = 3000 // a station advertises several times a second; one not heard by then is not waited for
+type Advert = Event & { rssi?: number; manufacturerData?: Map<number, DataView> }
+function macOf(ev: Advert | undefined): string | null {
+  for (const [id, v] of ev?.manufacturerData ?? []) {
+    if ((id & 0xff) !== 0x99 || v.byteLength < 5) continue
+    return [id >> 8, ...Array.from({ length: 5 }, (_, i) => v.getUint8(i))].map((x) => x.toString(16).padStart(2, '0').toUpperCase()).join(':')
+  }
+  return null
+}
+/** The MAC the device advertises, heard within MAC_MS; null when it is not heard or the browser cannot listen. */
+async function hearMac(d: BluetoothDevice): Promise<string | null> {
+  if (!d.watchAdvertisements || d.gatt?.connected) return null // a station on a link does not advertise
+  const watch = new AbortController()
+  let onAdvert: (e: Event) => void = () => {}
+  try {
+    return await new Promise<string | null>((resolve) => {
+      setTimeout(() => resolve(null), MAC_MS)
+      onAdvert = (e) => resolve(macOf(e as Advert)) // heard without it: the browser does not hand it over, no use waiting
+      d.addEventListener('advertisementreceived', onAdvert)
+      d.watchAdvertisements!({ signal: watch.signal }).catch(() => resolve(null))
+    })
+  } finally {
+    watch.abort()
+    d.removeEventListener('advertisementreceived', onAdvert)
+  }
 }
 const hex = (b: Uint8Array) => Array.from(b.subarray(0, 8), (x) => x.toString(16).padStart(2, '0')).join(' ')
 
@@ -74,6 +104,7 @@ export function createWebBluetoothTransport(): Transport {
   let queue: Promise<unknown> = Promise.resolve()
   let logCb: (line: string) => void = () => {}
   let firstPacket = true
+  let mac: string | null = null // the picked station's, heard before connecting
   let waiting: AbortController | null = null // a resume still waiting for its station, or still connecting it
   // 'pick': the picker opened, and a link the resume already has stays for it; else the resume is dropped whole.
   const cancelWait = (reason?: 'pick') => {
@@ -144,16 +175,15 @@ export function createWebBluetoothTransport(): Transport {
   return {
     async connect(showAll = false) {
       cancelWait('pick') // the picker's station, not the awaited one
-      const picked = await navigator.bluetooth!.requestDevice(
-        showAll
-          ? { acceptAllDevices: true, optionalServices: [SERVICE_UUID] }
-          : {
-              filters: [{ namePrefix: 'POWER' }, { namePrefix: 'FOSSIBOT' }, { services: [SERVICE_UUID] }],
-              optionalServices: [SERVICE_UUID],
-            },
-      )
+      const picked = await navigator.bluetooth!.requestDevice({
+        ...(showAll
+          ? { acceptAllDevices: true as const, optionalServices: [SERVICE_UUID] }
+          : { filters: [{ namePrefix: 'POWER' }, { namePrefix: 'FOSSIBOT' }, { services: [SERVICE_UUID] }], optionalServices: [SERVICE_UUID] }),
+        optionalManufacturerData: MAC_IDS,
+      })
       take(picked)
-      logCb(`Вибрано: ${picked.name ?? 'пристрій без імені'}`)
+      mac = await hearMac(picked)
+      logCb(`Вибрано: ${picked.name ?? 'пристрій без імені'}${mac ? `, MAC ${mac}` : ' (MAC не почуто)'}`)
       try {
         await open(picked, 5)
       } catch (e) {
@@ -250,6 +280,7 @@ export function createWebBluetoothTransport(): Transport {
       }
     },
     deviceId: () => device?.id ?? null,
+    mac: () => mac,
     read(kind) {
       // GATT allows one operation at a time, so writes are chained.
       const p = queue.then(() => writer!.writeValue(readCommand(kind)))

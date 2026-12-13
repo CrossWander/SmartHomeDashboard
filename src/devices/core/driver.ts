@@ -22,6 +22,8 @@ export interface Transport {
   resume?(name: string, deviceId: string | null): Promise<Resumed>
   /** The browser's own id of the device connected last, one per device and site; absent: the link has no such id. */
   deviceId?(): string | null
+  /** The MAC the device picked last advertised, «08:92:72:3A:22:46»; null when it was not heard. */
+  mac?(): string | null
   read(kind: 'status' | 'settings'): Promise<void>
   onData(cb: (chunk: Uint8Array) => void): void
   onDisconnect(cb: () => void): void

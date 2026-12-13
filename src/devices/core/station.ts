@@ -34,6 +34,31 @@ function readDevice(id: string | null): string | null {
   }
 }
 
+// And the MAC each station advertises, once the user said it is theirs: the same on every device of the account, so a
+// phone that never asked knows the station from the neighbour's at once. By station name, in one record.
+const MACS = 'smd-station-macs'
+function readMacs(): Record<string, string> {
+  try {
+    const v = JSON.parse(localStorage.getItem(MACS) ?? 'null')
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : {}
+  } catch {
+    return {}
+  }
+}
+function keep(key: string, value: string | null) {
+  try {
+    if (value === null) localStorage.removeItem(key)
+    else localStorage.setItem(key, value)
+  } catch {
+    // asked again next time
+  }
+}
+function keepMac(id: string, mac: string | null) {
+  const { [id]: _, ...rest } = readMacs()
+  keep(MACS, JSON.stringify(mac ? { ...rest, [id]: mac } : rest))
+}
+const tail = (mac: string) => mac.slice(-8)
+
 /** «Це ваша станція?» after the picker, for a device not confirmed on this browser. One at a time: there is one picker. */
 export const asking = shallowRef<{ name: string; soc: number; inW: number; outW: number; other: boolean; answer(mine: boolean): void } | null>(null)
 function readShare(id: string | null): boolean {
@@ -81,6 +106,7 @@ export function createStation<S extends Reading, C extends StationSettings>(
   const state = ref<ConnState>(support === 'ok' ? 'idle' : 'unsupported')
   const id = ref<string | null>(o.id ?? null)
   const deviceName = ref<string | null>(id.value)
+  const mac = ref<string | null>(id.value ? (readMacs()[id.value] ?? null) : null)
   const status = shallowRef<S | null>(null)
   const settings = shallowRef<C | null>(null)
   const lastUpdate = ref<number | null>(null)
@@ -358,16 +384,18 @@ export function createStation<S extends Reading, C extends StationSettings>(
         id.value === null ? (o.bind?.(ble) ?? null) : ble === id.value ? null : `Це станція ${ble}, а не ${id.value}. Щоб читати її, додайте її як нову станцію на головній.`
       if (refused) return refuse(refused)
       const device = t.deviceId?.() ?? null
+      const heard = t.mac?.() ?? null
+      const known = readMacs()[id.value ?? ble] ?? null // read now: another device may have set it meanwhile
+      if (heard && known && heard !== known)
+        return refuse(`Це інша станція ${ble} (MAC …${tail(heard)}), а не ваша (…${tail(known)}). Виберіть у списку іншу.`)
       const kept = readDevice(id.value ?? ble)
-      if (device !== null && device !== kept) {
+      if (device !== null && device !== kept && !(heard && heard === known)) {
         const mine = await isMine(ble, kept !== null)
         if (mine !== true) return refuse(mine === null ? 'Станція не відповіла. Спробуйте ще раз.' : `Добре, це не ваша. Натисніть «Підключити станцію» й виберіть у списку іншу ${ble}.`)
-        try {
-          localStorage.setItem(deviceKey(ble), device)
-        } catch {
-          // asked again next time
-        }
       }
+      if (device !== null) keep(deviceKey(ble), device)
+      if (heard && !known) keepMac(ble, heard) // said to be theirs, or the device they said so of before
+      if (heard) mac.value = heard
       if (id.value === null) {
         id.value = ble
         load(ble)
@@ -437,7 +465,17 @@ export function createStation<S extends Reading, C extends StationSettings>(
     t.disconnect()
   }
 
-  return { driver, id, share, state, deviceName, status, settings, lastUpdate, lastError, waiting, remembers, rejected, crcIgnored, bytesIn, log, history, recent, wear, support, source, live, connect, resume, disconnect, feed }
+  /** Forgets which device is this station, the MAC for the account and the device here, and lets go: the next connect
+   *  asks again and takes the MAC it hears. For another station under the same name, or a station picked by mistake. */
+  function unbind() {
+    disconnect()
+    if (!id.value) return
+    keepMac(id.value, null)
+    keep(deviceKey(id.value), null)
+    mac.value = null
+  }
+
+  return { driver, id, share, state, deviceName, mac, unbind, status, settings, lastUpdate, lastError, waiting, remembers, rejected, crcIgnored, bytesIn, log, history, recent, wear, support, source, live, connect, resume, disconnect, feed }
 }
 
 export type Station<S extends Reading = AnyStatus, C extends StationSettings = AnySettings> = ReturnType<typeof createStation<S, C>>

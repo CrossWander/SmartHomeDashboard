@@ -5,6 +5,7 @@ describe('keyClass', () => {
   test('classes by the spec; anything else stays on the device', () => {
     expect(['smd-queue', 'smd-stations', 'smd-return'].map(keyClass)).toEqual(['house', 'house', 'house'])
     expect(['smd-days:POWER-0084', 'smd-battery-wear:POWER-0084', 'smd-own-no-sockets-fossibot', 'smd-fact-days'].map(keyClass)).toEqual(['record', 'record', 'record', 'record'])
+    expect(keyClass('smd-station-macs')).toBe('house') // which station is the user's, the same on every device
     expect(['smd-telegram', 'smd-cloud-sent', 'smd-share-link:POWER-0084', 'smd-battery-wear', 'smd-schedule', 'other'].map(keyClass)).toEqual([null, null, null, null, null, null])
   })
 })

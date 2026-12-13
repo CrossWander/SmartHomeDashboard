@@ -900,6 +900,21 @@ describe('settings: the site’s apart from the station’s', () => {
     expect(t).toMatch(/Назва станції.*Підключення.*Налаштування станції · лише перегляд/)
     expect(t).not.toMatch(/Сповіщення|Черга відключень|Схема потоків|Настінний екран|Резервна копія|Про застосунок/)
   })
+  test('a station’s «Підключення»: its MAC, and «Відв’язати» to be asked again; the MAC in «Зв’язок» too', async () => {
+    vi.stubGlobal('location', { search: '', hash: '' })
+    const st = useStation()
+    const was = st.id.value
+    st.id.value = 'POWER-0084'
+    try {
+      expect(text(await render(SettingsView, {}))).toMatch(/MAC станції ще не відомий .*однакове ім’я POWER-0084.*Відв’язати/)
+      st.mac.value = '08:92:72:3A:22:46'
+      expect(text(await render(SettingsView, {}))).toMatch(/Ваша станція: MAC 08:92:72:3A:22:46/)
+      expect(text(await render(ConnectionInfo, {}))).toMatch(/MAC 08:92:72:3A:22:46/)
+    } finally {
+      st.id.value = was
+      st.mac.value = null
+    }
+  })
 })
 
 describe('StationSettingsList', () => {

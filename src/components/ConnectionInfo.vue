@@ -3,7 +3,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useStation } from '../devices/core/stations'
 
-const { state, share, source, live, deviceName, lastUpdate, bytesIn, rejected, crcIgnored, disconnect } = useStation()
+const { state, share, source, live, deviceName, mac, lastUpdate, bytesIn, rejected, crcIgnored, disconnect } = useStation()
 
 const now = ref(Date.now())
 let tick = 0
@@ -37,6 +37,7 @@ const ago = computed(() => {
     <h2 id="link-h">Зв’язок</h2>
     <dl>
       <div><dt>Bluetooth</dt><dd>{{ deviceName ?? '—' }}</dd></div>
+      <div v-if="mac"><dt>MAC</dt><dd>{{ mac }}</dd></div>
       <div><dt>Стан</dt><dd :class="shown.tone">{{ shown.text }}</dd></div>
       <div><dt>Опитування</dt><dd>{{ share ? 'раз на хвилину, між читаннями станція вільна' : 'кожні 3 с' }}</dd></div>
       <div><dt>Читання налаштувань</dt><dd>{{ share ? 'раз на 5 хв' : 'раз на хвилину' }}</dd></div>
