@@ -129,6 +129,11 @@ describe('homeOverview', () => {
     expect(h.stats).toMatchObject({ many: false, sunW: 0, useW: 420, soc: 41, kwh: 0.84, capKwh: 2.05 }) // old numbers shown, as before
   })
 
+  test('several stations, none on line: the banner is about all of them, not the first one', () => {
+    const h = homeOverview([lounge({ state: 'idle', lastUpdate: now - 50 * MIN }), kitchen({ state: 'reconnecting', lastUpdate: now - 5 * MIN })])
+    expect(h.banner).toEqual({ tone: 'none', title: 'Жодна станція не на зв’язку', text: 'Останні дані: Вітальня — о 11:40, 41 % · Кухня — о 12:25, 78 %.' })
+  })
+
   test('no power at any station: the outage from the station that saw it first, each station’s own runway', () => {
     const h = homeOverview([lounge(), kitchen()])
     expect(h.banner).toEqual({ tone: 'off', title: 'Світла немає 2 год 14 хв — дім працює від станцій', text: 'Заряду вистачить: Вітальня — до 14:01 · Кухня — до 17:30.' })

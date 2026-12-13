@@ -147,7 +147,12 @@ export function homeOverview(list: Input[]) {
         capKwh: round(shown.reduce((a, x) => a + storedKWh(100, x.i.capacityWh), 0), 2),
       }
     : null
-  if (!many || !live.length) return { banner: homeBanner(list[0]), attention, stats }
+  if (!many || list[0].state === 'unsupported') return { banner: homeBanner(list[0]), attention, stats }
+  // Several, none on line: about all of them, each with what was seen last, not the first one alone.
+  if (!live.length) {
+    const seen = list.map((i) => `${label(i)} — ${i.status && i.lastUpdate !== null ? `${seenAt(i.lastUpdate, i.now)}, ${pct(i.status.soc)} %` : 'даних ще немає'}`)
+    return { banner: { tone: 'none' as const, title: 'Жодна станція не на зв’язку', text: `Останні дані: ${seen.join(' · ')}.` }, attention, stats }
+  }
 
   const now = live[0].now
   const gridOn = live.some((i) => i.status!.gridHz > 0)
