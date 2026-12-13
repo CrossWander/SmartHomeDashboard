@@ -92,9 +92,19 @@ const chain = computed(() => {
   const since = fact.value?.since
   return since != null && c[0]?.icon === 'off' ? [{ ...c[0], when: `зараз · з ${clock(new Date(since))}` }, ...c.slice(1)] : c
 })
-const DAY = 86_400_000
-const at = (t: number) => `${((t - view.value.start) / DAY) * 100}%`
-const nowAt = computed(() => (view.value && now.value >= view.value.start && now.value < view.value.start + DAY ? at(now.value) : null))
+// The day's end by the calendar: 23 or 25 hours on the days the clocks change.
+const dayEnd = computed(() => (view.value ? new Date(view.value.start).setDate(new Date(view.value.start).getDate() + 1) : 0))
+// Where a moment falls by the clock, not by the time gone by: the columns are the 24 hours of the clock, also on
+// the days it is moved (by elapsed time an outage at 08:00 would sit under 07:00 the day the clocks go forward).
+const pos = (t: number) => {
+  if (t <= view.value.start) return 0
+  if (t >= dayEnd.value) return 100
+  const d = new Date(t)
+  return ((d.getHours() * 60 + d.getMinutes()) / 1440) * 100
+}
+const at = (t: number) => `${pos(t)}%`
+const span = (from: number, to: number) => `${pos(to) - pos(from)}%`
+const nowAt = computed(() => (view.value && now.value >= view.value.start && now.value < dayEnd.value ? at(now.value) : null))
 
 // On a phone the day scrolls sideways: it opens at now.
 const scroller = ref<HTMLElement | null>(null)
@@ -234,8 +244,8 @@ const KEYS = [
         <div class="tl">
           <div class="area" aria-hidden="true">
             <template v-for="o in view.outages" :key="o.from">
-              <div class="tint" :style="{ left: at(o.from), width: at(view.start + o.to - o.from) }" />
-              <div class="otitle" :class="{ first: o.from <= view.start, last: o.to >= view.start + DAY }" :style="{ left: at(o.from), width: at(view.start + o.to - o.from) }">{{ o.title }}</div>
+              <div class="tint" :style="{ left: at(o.from), width: span(o.from, o.to) }" />
+              <div class="otitle" :class="{ first: o.from <= view.start, last: o.to >= dayEnd }" :style="{ left: at(o.from), width: span(o.from, o.to) }">{{ o.title }}</div>
             </template>
             <div v-if="nowAt" class="shade" :style="{ width: nowAt }" />
             <div v-if="nowAt" class="now" :class="{ start: parseFloat(nowAt) < 7, end: parseFloat(nowAt) > 93 }" :style="{ left: nowAt }">
@@ -256,7 +266,7 @@ const KEYS = [
             <template v-if="factToday">
               <div class="rl">Фактично</div>
               <div class="fact" aria-hidden="true">
-                <div v-for="g in factToday.segments" :key="g.from" :class="`k-${g.kind}`" :style="{ left: at(g.from), width: at(view.start + g.to - g.from) }" />
+                <div v-for="g in factToday.segments" :key="g.from" :class="`k-${g.kind}`" :style="{ left: at(g.from), width: span(g.from, g.to) }" />
               </div>
             </template>
             <div class="rl">Заряд, %</div>

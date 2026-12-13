@@ -708,6 +708,22 @@ describe('ScheduleCard', () => {
     expect(t).not.toMatch(/Заряду вистачить|≈/)
     expect(t).toMatch(/Станція не на зв’язку з сайтом — тому заряд далі не рахую/)
   })
+  test('the day the clocks go forward: an outage sits under its own hours, not an hour early', async () => {
+    vi.stubEnv('TZ', 'Europe/Kyiv')
+    vi.useFakeTimers({ now: new Date(2026, 2, 29, 6, 0).getTime() })
+    const sch = useSchedule()
+    sch.queue.value = '14.1'
+    await nextTick()
+    sch.days.value = { '2026-03-29': Array.from({ length: 48 }, (_, i) => !(i >= 16 && i < 24)) } // off 08:00–12:00
+    const html = await render(ScheduleCard, { stations: [] })
+    sch.queue.value = ''
+    await nextTick()
+    vi.useRealTimers()
+    vi.unstubAllEnvs()
+    const tint = html.match(/class="tint" style="left:([\d.]+)%;width:([\d.]+)%/)
+    expect(tint && [Math.round(+tint[1] * 100) / 100, Math.round(+tint[2] * 100) / 100]).toEqual([33.33, 16.67]) // 8/24 and 4/24
+  })
+
   test('a visitor with no station yet: asked to connect one, not told it is off line', async () => {
     const blank = station('idle')
     blank.deviceName.value = null
