@@ -80,6 +80,9 @@ test('a file that is not this site’s backup is turned down', () => {
     JSON.stringify({ ...ok, local: [] }),
     JSON.stringify({ ...ok, days: { 'fossibot-history': [] } }),
     JSON.stringify({ ...ok, days: { 'history:A:2026-12-09': {} } }), // a day is a list of minutes
+    JSON.stringify({ ...ok, days: { 'history:A:2026-12-09': [null] } }), // each a minute: it would hide the history for good
+    JSON.stringify({ ...ok, days: { 'history:A:2026-12-09': [{ t: 1, soc: '50', inW: 0, outW: 0 }] } }),
+    JSON.stringify({ ...ok, days: { 'raw:A:2026-12-09': [{ t: 1 }] } }),
   ])
     expect(parseBackup(bad), bad).toBeNull()
 })

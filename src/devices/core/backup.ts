@@ -12,6 +12,11 @@ const own = (k: string) => k.startsWith('smd-') && !k.startsWith('smd-cloud-')
 const carried = (k: string) => own(k) && k !== 'smd-telegram'
 const isDay = (k: string) => k.startsWith('history:') || k.startsWith('raw:')
 const isMap = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v)
+/** Every entry a minute of its kind: one broken entry would make the history unreadable for good once written back. */
+const isMinutes = (k: string, v: unknown) =>
+  Array.isArray(v) &&
+  v.every((m) => isMap(m) && num(m.t) && (k.startsWith('raw:') ? Array.isArray(m.s) : num(m.soc) && num(m.inW) && num(m.outW)))
 
 function ownKeys(): string[] {
   const keys: string[] = []
@@ -36,7 +41,7 @@ export function parseBackup(text: string): Backup | null {
       isMap(b.local) &&
       Object.entries(b.local).every(([k, v]) => own(k) && typeof v === 'string') &&
       isMap(b.days) &&
-      Object.entries(b.days).every(([k, v]) => isDay(k) && Array.isArray(v))
+      Object.entries(b.days).every(([k, v]) => isDay(k) && isMinutes(k, v))
     return ok ? b : null
   } catch {
     return null
