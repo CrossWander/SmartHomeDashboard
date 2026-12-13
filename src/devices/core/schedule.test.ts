@@ -94,6 +94,11 @@ describe('mergeDays', () => {
     expect(mergeDays(cached, { '2026-12-08': bools(TODAY) }, at(12, 0))).toEqual({ '2026-12-07': bools(ALL_ON), '2026-12-08': bools(TODAY) })
   })
 
+  test('only yesterday to the day after tomorrow: a file with more (a broken or hostile one) does not fill the browser', () => {
+    const fresh = { '2026-12-08': bools(TODAY), '2026-12-10': bools(TODAY), '2026-12-11': bools(TODAY), '2099-01-01': bools(TODAY) }
+    expect(Object.keys(mergeDays({}, fresh, at(12, 0)))).toEqual(['2026-12-08', '2026-12-10'])
+  })
+
   test('a day from today on that the fresh file no longer has was called off: not kept from the cache', () => {
     const cached = { '2026-12-07': bools(ALL_ON), '2026-12-08': bools(TODAY), '2026-12-09': bools(TODAY) }
     expect(mergeDays(cached, { '2026-12-08': bools(TODAY) }, at(12, 0))).toEqual({ '2026-12-07': bools(ALL_ON), '2026-12-08': bools(TODAY) })
