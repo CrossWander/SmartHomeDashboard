@@ -11,11 +11,12 @@ const code = chatCode()
 
 async function find() {
   busy.value = true
-  const r = await findChat(token.value.trim(), code)
+  const asked = token.value.trim() // the field may change while Telegram answers: save the token that was checked
+  const r = await findChat(asked, code)
   busy.value = false
   if ('error' in r) said.value = r.error
   else {
-    telegram.value = { token: token.value.trim(), ...r }
+    telegram.value = { token: asked, ...r }
     token.value = ''
     said.value = 'Чат знайдено — надішліть пробне, щоб перевірити.'
   }

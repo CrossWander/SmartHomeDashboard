@@ -54,9 +54,9 @@ async function call(url: string, init?: RequestInit): Promise<{ result: unknown 
   return a?.ok ? { result: a.result } : { error: why(a, r.status) }
 }
 
-/** Sends text to the chat set up; null when sent or nothing is set up, otherwise why not. */
+/** Sends text to the chat set up; null when sent, otherwise why not (the scenarios send regardless and ignore it). */
 export async function sendTelegram(text: string, tg: TelegramSetup = telegram.value): Promise<string | null> {
-  if (!tg.chat || !TOKEN.test(tg.token)) return null
+  if (!tg.chat || !TOKEN.test(tg.token)) return 'Telegram ще не налаштовано — знайдіть чат вище.'
   const r = await call(api(tg.token, 'sendMessage'), { method: 'POST', body: new URLSearchParams({ chat_id: tg.chat, text }) })
   return 'error' in r ? r.error : null
 }

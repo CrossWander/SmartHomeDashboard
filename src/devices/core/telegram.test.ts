@@ -16,10 +16,11 @@ test('sent as a plain form POST to the bot: no headers of its own, so the browse
   expect(Object.fromEntries(init.body as URLSearchParams)).toEqual({ chat_id: '42', text: 'Кухня\nЗникло світло' })
 })
 
-test('not set up: nothing is sent', async () => {
+test('not set up, or a token that is not one: nothing is sent, and it says so (not «Надіслано»)', async () => {
   const fetch = answer({ ok: true })
   vi.stubGlobal('fetch', fetch)
-  expect(await sendTelegram('x', { token: TOKEN, chat: '', name: '' })).toBeNull()
+  expect(await sendTelegram('x', { token: TOKEN, chat: '', name: '' })).toMatch(/^Telegram ще не налаштовано/)
+  expect(await sendTelegram('x', { token: 'not-a-token', chat: '42', name: 'Я' })).toMatch(/^Telegram ще не налаштовано/)
   expect(fetch).not.toHaveBeenCalled()
 })
 
