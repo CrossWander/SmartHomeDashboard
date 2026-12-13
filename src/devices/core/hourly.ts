@@ -360,19 +360,22 @@ export function houseForecast(
     .filter((r) => counted(r.now))
     .map(({ start, end, now }) => {
       const minutes = (end - start) / MIN
-      // The discharge limit, and what the outage takes at the load it will have — over the house's capacity.
-      const needWh = batteries.reduce((a, b) => a + (b.dischargeLimit / 100) * b.capacityWh + (drawW(b, start) * minutes) / 60, 0)
       const bad = shortIn(start, end)
-      const need = Math.ceil((needWh / cap) * 100)
+      // Several stations do not share their charge: a row that falls short is about the station that does, or the
+      // house's sum would say there is enough next to the ✗.
+      const who = many && bad ? [bad.b] : batteries
+      // The discharge limit, and what the outage takes at the load it will have — over their capacity.
+      const needWh = who.reduce((a, b) => a + (b.dischargeLimit / 100) * b.capacityWh + (drawW(b, start) * minutes) / 60, 0)
+      const need = Math.ceil((needWh / who.reduce((a, b) => a + b.capacityWh, 0)) * 100)
       const load = bad ? maxLoad(bad, start, end) : 0
       const on = many && bad ? ` станції «${bad.b.name}»` : ''
       // Ahead there is power to charge by then; in the one now only the load can change.
-      const charge = !now && need <= 100 ? `зарядіть до ${need} % до ${clock(new Date(start))}` : ''
+      const charge = !now && need <= 100 ? `зарядіть${many && bad ? ` станцію «${bad.b.name}»` : ''} до ${need} % до ${clock(new Date(start))}` : ''
       const keep = load >= 10 ? `тримайте${charge && !on ? '' : ' навантаження'}${on} до ${load} W` : ''
       return {
         when: now ? `зараз — до ${dayClock(new Date(end), nowMs)}` : `${dayWord(start)} ${clock(new Date(start))}–${clock(new Date(end))}`,
         need,
-        will: house(start),
+        will: many && bad ? Math.round(bad.soc[idx(start)]) : house(start),
         ok: !bad,
         tip: !bad ? '' : [charge, keep].filter(Boolean).join(' або ') || 'не вистачить навіть без навантаження',
       }

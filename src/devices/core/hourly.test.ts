@@ -92,6 +92,18 @@ describe('houseForecast', () => {
     expect(f.needs.find((n) => !n.ok)?.tip).toMatch(/тримайте навантаження станції «Кухня» до \d+ W/)
   })
 
+  test('several stations: a row that falls short gives the numbers of the station that does, not the house sum', () => {
+    const f = houseForecast(days, at(11, 50), true, [one, { ...low, name: 'Кухня' }])
+    // The house would have enough in sum (88 % and 40 %); the kitchen alone does not: its own need and charge.
+    expect(f.needs[0]).toEqual({
+      when: 'сьогодні 14:00–18:00',
+      need: 68,
+      will: 40,
+      ok: false,
+      tip: 'зарядіть станцію «Кухня» до 68 % до 14:00 або тримайте навантаження станції «Кухня» до 100 W',
+    })
+  })
+
   test('no station on line, or what one spends itself not known yet: the schedule alone, no verdict', () => {
     const none = houseForecast(days, at(11, 50), null, [])
     expect(none.charge).toBe('offline')
