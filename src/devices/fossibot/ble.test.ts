@@ -73,6 +73,20 @@ test('resume: a station that is off is waited for, and connected once it turns u
   await expect(done).resolves.toBe('connected')
 })
 
+test('resume: disconnecting while the station that turned up is still being connected stops the tries, and leaves no link', async () => {
+  const s = fakeStation({ allowed: ['POWER-0084'], connectFails: 2 })
+  const t = createWebBluetoothTransport()
+  const done = t.resume!('POWER-0084')
+  await vi.advanceTimersByTimeAsync(0)
+  s.advertise()
+  await vi.advanceTimersByTimeAsync(0) // the first try after it failed: the next waits 2 s
+  t.disconnect() // «Прибрати станцію»
+  await vi.advanceTimersByTimeAsync(30_000)
+  await expect(done).resolves.toBe('cancelled')
+  expect(s.gatt.connected).toBe(false)
+  expect(s.gatt.connect).toHaveBeenCalledTimes(2)
+})
+
 test('resume: a browser that keeps no allowed devices, or never allowed this one, or the picker opened meanwhile', async () => {
   fakeStation()
   await expect(createWebBluetoothTransport().resume!('POWER-0084')).resolves.toBe('unsupported')

@@ -63,9 +63,10 @@ export function createWebBluetoothTransport(): Transport {
   let queue: Promise<unknown> = Promise.resolve()
   let logCb: (line: string) => void = () => {}
   let firstPacket = true
-  let waiting: AbortController | null = null // a resume still waiting for its station
-  const cancelWait = () => {
-    waiting?.abort()
+  let waiting: AbortController | null = null // a resume still waiting for its station, or still connecting it
+  // 'pick': the picker opened, and a link the resume already has stays for it; else the resume is dropped whole.
+  const cancelWait = (reason?: 'pick') => {
+    waiting?.abort(reason)
     waiting = null
   }
 
@@ -82,8 +83,10 @@ export function createWebBluetoothTransport(): Transport {
 
   // A try is the whole way in — the link, the station's service, its answers: the station may drop a link it has just
   // taken («GATT Server is disconnected» while looking for the service), and that is tried again like a refused connect.
-  async function open(d: BluetoothDevice, attempts: number) {
+  // signal: a resume's; once it is aborted no further try starts, and a link it got is let go (unless for the picker).
+  async function open(d: BluetoothDevice, attempts: number, signal?: AbortSignal) {
     for (let attempt = 1; ; attempt++) {
+      if (signal?.aborted) throw new Error('скасовано')
       try {
         logCb(`Підключаюсь до ${d.name ?? 'пристрою'}${attempt > 1 ? ` (спроба ${attempt})` : ''}…`)
         const server = await withTimeout(d.gatt!.connect(), 15_000)
@@ -111,6 +114,10 @@ export function createWebBluetoothTransport(): Transport {
         await sleep(wait)
       }
     }
+    if (signal?.aborted && signal.reason !== 'pick') {
+      d.gatt?.disconnect()
+      throw new Error('скасовано')
+    }
     queue = Promise.resolve() // a write left pending on the old link must not block the new one
     firstPacket = true
     logCb('Підключено, запитую дані')
@@ -118,7 +125,7 @@ export function createWebBluetoothTransport(): Transport {
 
   return {
     async connect(showAll = false) {
-      cancelWait() // the picker's station, not the awaited one
+      cancelWait('pick') // the picker's station, not the awaited one
       device = await navigator.bluetooth!.requestDevice(
         showAll
           ? { acceptAllDevices: true, optionalServices: [SERVICE_UUID] }
@@ -152,7 +159,7 @@ export function createWebBluetoothTransport(): Transport {
       d.addEventListener('gattserverdisconnected', onGone)
       // On and near: at once.
       try {
-        await open(d, 1)
+        await open(d, 1, stop.signal)
         if (stop.signal.aborted) return 'cancelled'
         waiting = null
         return 'connected'
@@ -162,22 +169,29 @@ export function createWebBluetoothTransport(): Transport {
       }
       // Otherwise when it turns up: switched on, or brought near.
       logCb(`Чекаю станцію ${name}: підключусь, щойно вона з’явиться`)
+      const watch = new AbortController()
       const heard = await new Promise<'yes' | 'cancelled' | 'failed'>((resolve) => {
-        stop.signal.addEventListener('abort', () => resolve('cancelled'), { once: true })
+        stop.signal.addEventListener('abort', () => (watch.abort(), resolve('cancelled')), { once: true })
         d.addEventListener('advertisementreceived', () => resolve('yes'), { once: true })
         const failed = (why: string) => {
           logCb(`Браузер не чекає станцію: ${why}`)
           resolve('failed')
         }
         if (!d.watchAdvertisements) return failed('немає watchAdvertisements')
-        d.watchAdvertisements({ signal: stop.signal }).catch((e) => failed(errText(e)))
+        d.watchAdvertisements({ signal: watch.signal }).catch((e) => failed(errText(e)))
       })
       if (heard === 'cancelled') return 'cancelled'
-      waiting = null
-      stop.abort() // stops watching
-      if (heard === 'failed') throw new Error('браузер не стежить за станцією')
-      await open(d, 5)
-      return 'connected'
+      watch.abort() // stops watching
+      try {
+        if (heard === 'failed') throw new Error('браузер не стежить за станцією')
+        await open(d, 5, stop.signal)
+        return 'connected'
+      } catch (e) {
+        if (stop.signal.aborted) return 'cancelled'
+        throw e
+      } finally {
+        if (waiting === stop) waiting = null
+      }
     },
     async reconnect() {
       if (!device) throw new Error('no device picked yet')
