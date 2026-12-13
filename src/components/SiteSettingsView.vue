@@ -22,6 +22,7 @@ const scheduleNote = computed(() => {
   const { queue: q, state: s, fetched: f } = schedule
   if (!q.value) return ''
   if (s.value === 'no-queue') return `У графіку ДнЕМ немає черги ${q.value}.`
+  if (s.value === 'emergency' && f.value) return `ДТЕК оголосив екстрені відключення — на ці дні графіка немає. Перевірено о ${clock(new Date(f.value))}.`
   if (s.value === 'error')
     return f.value ? `Не вдалося оновити графік — беру збережений від ${clock(new Date(f.value))}. Спробую знову за 15 хв.` : 'Не вдалося завантажити графік. Спробую знову за 15 хв.'
   return f.value ? `Графік оновлено о ${clock(new Date(f.value))}.` : 'Завантажую графік…'

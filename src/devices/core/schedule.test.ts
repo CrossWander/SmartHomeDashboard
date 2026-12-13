@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { returnClock, returnIsScheduled, returnMoment, setReturnClock } from './powerReturn'
-import { lightAt, mergeDays, nextChanges, nextOutage, parseSchedule, plannedAt, scheduledReturn, useSchedule, validQueue } from './schedule'
+import { fileState, lightAt, mergeDays, nextChanges, nextOutage, parseSchedule, plannedAt, scheduledReturn, useSchedule, validQueue } from './schedule'
 
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
 /** The aggregator's cells for a day: "1" power, "2" none, one char per half hour. */
@@ -27,6 +27,20 @@ describe('parseSchedule', () => {
     expect(parseSchedule(json({ '2026-12-08': TODAY }), '3.1')).toEqual({})
     expect(parseSchedule(null, '14.1')).toEqual({})
     expect(parseSchedule({ regions: 'x' }, '14.1')).toEqual({})
+  })
+})
+
+describe('fileState', () => {
+  const flagged = (j: ReturnType<typeof json>, cpu: string) => ({ ...j, regions: j.regions.map((r) => (r.cpu === cpu ? { ...r, emergency: true } : r)) })
+  test('emergency outages declared for Dnipro: the schedule is off (the source leaves those days out); another region\'s do not count', () => {
+    expect(fileState(flagged(json({ '2026-12-09': TODAY }), 'dnipro-dnem'), '14.1')).toBe('emergency')
+    expect(fileState(flagged(json({}), 'dnipro-dnem'), '14.1')).toBe('emergency') // both days left out
+    expect(fileState(flagged(json({ '2026-12-09': TODAY }), 'kiivska-oblast'), '14.1')).toBe('ok')
+  })
+  test('a queue the file has with no day yet is not «no such queue»; one it lacks, or a broken file, is', () => {
+    expect(fileState(json({}), '14.1')).toBe('ok')
+    expect(fileState(json({ '2026-12-08': TODAY }), '3.1')).toBe('no-queue')
+    expect(fileState(null, '14.1')).toBe('no-queue')
   })
 })
 

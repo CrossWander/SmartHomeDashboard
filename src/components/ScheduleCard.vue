@@ -122,11 +122,12 @@ onMounted(toNow)
 // Each source on its own: a getter making a new array would fire at every reading and pull the day back under the finger.
 watch([dayIdx, () => f.value.days.length, scheduleFolded], toNow)
 
-// With no hours to show: loading, failed, or no such queue.
+// With no hours to show: loading, failed, emergency outages, or no such queue.
 const problem = computed(() => {
   if (state.value === 'no-queue') return `У графіку ДнЕМ немає черги ${queue.value}.`
   if (f.value.days.length) return ''
   if (state.value === 'error') return 'Не вдалося завантажити графік. Спробую знову за 15 хв.'
+  if (state.value === 'emergency') return 'Діють екстрені відключення — графіка зараз немає, світло можуть вимкнути будь-коли.'
   return fetched.value ? 'Графіка на сьогодні ще немає.' : 'Завантажую графік…'
 })
 
@@ -304,7 +305,9 @@ const KEYS = [
         </table>
       </div>
       <p v-if="f.charge !== 'ok'" class="why">{{ why }}</p>
-      <p v-if="noTomorrow" class="foot">Графік на завтра ДТЕК ще не опублікував — він з’явиться тут, щойно вийде.</p>
+      <!-- With today's hours shown, the emergency outages the file declares are tomorrow's. -->
+      <p v-if="noTomorrow && state === 'emergency'" class="foot warn">На завтра оголошено екстрені відключення — графіка немає, світло можуть вимкнути будь-коли.</p>
+      <p v-else-if="noTomorrow" class="foot">Графік на завтра ДТЕК ще не опублікував — він з’явиться тут, щойно вийде.</p>
       <p class="foot">{{ footnote }}</p>
     </template>
   </section>

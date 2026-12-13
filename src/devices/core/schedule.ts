@@ -22,11 +22,14 @@ export function validQueue(q: string): string | null {
   return /^\d{1,2}\.\d$/.test(v) ? v : null
 }
 
+const regionOf = (json: unknown) => {
+  const regions = (json as { regions?: unknown } | null)?.regions
+  return Array.isArray(regions) ? regions.find((r) => r?.cpu === REGION) : undefined
+}
+
 /** The queue's days from the aggregator's file: schedule[queue][date]["HH:MM"] = 1 power, 2 none. */
 export function parseSchedule(json: unknown, queue: string): ScheduleDays {
-  const regions = (json as { regions?: unknown } | null)?.regions
-  const region = Array.isArray(regions) ? regions.find((r) => r?.cpu === REGION) : undefined
-  const sch: unknown = region?.schedule?.[queue]
+  const sch: unknown = regionOf(json)?.schedule?.[queue]
   const out: ScheduleDays = {}
   if (!sch || typeof sch !== 'object') return out
   for (const [day, cells] of Object.entries(sch)) {
@@ -36,6 +39,16 @@ export function parseSchedule(json: unknown, queue: string): ScheduleDays {
     if (v.every((x) => x === 1 || x === 2)) out[day] = v.map((x) => x === 1)
   }
   return out
+}
+
+/**
+ * What the file says beside the days. no-queue: it has no such queue (one with no day yet it has). emergency: emergency
+ * outages are declared, the schedule is off — the source then leaves those days out, so they are not used either.
+ */
+export function fileState(json: unknown, queue: string): 'ok' | 'no-queue' | 'emergency' {
+  const region = regionOf(json)
+  if (!region?.schedule?.[queue]) return 'no-queue'
+  return region.emergency === true ? 'emergency' : 'ok'
 }
 
 /**
@@ -116,7 +129,7 @@ export const nextOutage = (days: ScheduleDays, nowMs: number) => nextChanges(day
 const QUEUE = 'smd-queue'
 const CACHE = 'smd-schedule'
 
-export type ScheduleState = 'off' | 'ok' | 'no-queue' | 'error'
+export type ScheduleState = 'off' | 'ok' | 'no-queue' | 'emergency' | 'error'
 let store:
   | { queue: Ref<string>; days: Ref<ScheduleDays>; fetched: Ref<number | null>; state: Ref<ScheduleState>; refresh: () => Promise<void> }
   | undefined
@@ -142,11 +155,12 @@ export function useSchedule() {
         // GitHub sometimes holds the file for 15–30 s (seen live): give up and keep the last one rather than wait.
         const res = await fetch(SCHEDULE_URL, { signal: AbortSignal.timeout(20_000) })
         if (!res.ok) throw new Error(`HTTP ${res.status}`)
-        const fresh = parseSchedule(await res.json(), q)
+        const file: unknown = await res.json()
+        const fresh = parseSchedule(file, q)
         if (q !== queue.value) return // changed while loading
         days.value = mergeDays(days.value, fresh, Date.now())
         fetched.value = Date.now()
-        state.value = Object.keys(fresh).length ? 'ok' : 'no-queue'
+        state.value = fileState(file, q)
         localStorage.setItem(CACHE, JSON.stringify({ queue: q, fetched: fetched.value, days: days.value }))
       } catch {
         state.value = 'error' // the cached days stay

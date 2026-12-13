@@ -788,6 +788,23 @@ describe('ScheduleCard', () => {
     expect(failed).toMatch(/Не вдалося завантажити графік\. Спробую знову за 15 хв\./)
     expect(unknown).toMatch(/У графіку ДнЕМ немає черги 14\.1\./)
   })
+  test('emergency outages: no «no schedule yet» but why there is none — for today, and for tomorrow under today\'s hours', async () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 8, 11, 50).getTime() })
+    const sch = useSchedule()
+    sch.queue.value = '14.1'
+    await nextTick()
+    sch.state.value = 'emergency'
+    const none = text(await render(ScheduleCard, { stations: [] }))
+    sch.days.value = { '2026-12-08': Array(48).fill(true) }
+    const today = text(await render(ScheduleCard, { stations: [] }))
+    sch.queue.value = ''
+    await nextTick()
+    vi.useRealTimers()
+    expect(none).toMatch(/Діють екстрені відключення — графіка зараз немає, світло можуть вимкнути будь-коли\./)
+    expect(none).not.toMatch(/Графіка на сьогодні ще немає/)
+    expect(today).toMatch(/На завтра оголошено екстрені відключення — графіка немає, світло можуть вимкнути будь-коли\./)
+    expect(today).not.toMatch(/ДТЕК ще не опублікував/)
+  })
 })
 
 describe('DevicePage', () => {
