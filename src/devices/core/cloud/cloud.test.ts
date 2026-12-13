@@ -152,6 +152,17 @@ describe('cloud', () => {
     expect(reload).toHaveBeenCalledTimes(1)
   })
 
+  test('opened again in the same session, new settings from the cloud reload it too: the modules must not write the old ones back', async () => {
+    local.setItem('smd-cloud-on', '1')
+    const c = await page()
+    await c.startCloud(fakeCloud({ 'smd-queue': { v: '1.2', at: 5 } }).load, deps())
+    expect(reload).toHaveBeenCalledTimes(1)
+    const again = await page() // F5, after the phone changed the queue
+    await again.startCloud(fakeCloud({ 'smd-queue': { v: '2.1', at: 9 } }).load, deps())
+    expect(local.getItem('smd-queue')).toBe('2.1')
+    expect(reload).toHaveBeenCalledTimes(2)
+  })
+
   test('a device with no station connected keeps accumulated keys to itself', async () => {
     local.setItem('smd-cloud-on', '1')
     local.setItem('smd-cloud-sent', JSON.stringify({ 'smd-days:A': { h: fnv('x'), at: 5 } }))

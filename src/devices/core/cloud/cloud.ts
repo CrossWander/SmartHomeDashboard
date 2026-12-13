@@ -4,7 +4,7 @@
 import { ref } from 'vue'
 import { dumpDays, saveHistory, type Point } from '../history'
 import { dayKeyParts, exchangeDays, type CloudDay } from './days'
-import { keyClass, planPull, planPush, type CloudKeys, type Sent } from './sync'
+import { fnv, keyClass, planPull, planPush, type CloudKeys, type Sent } from './sync'
 
 /** The cloud refused this account: the site's cloud is its owner's only. */
 export class Denied extends Error {}
@@ -39,7 +39,7 @@ type Deps = { recording: () => boolean; reload: () => void }
 const ON = 'smd-cloud-on' // this device signed in: only then is the Firebase code loaded at start
 const SENT = 'smd-cloud-sent'
 const EMAIL = 'smd-cloud-email' // this device's account, shown in the header before the cloud code has loaded
-const RELOADED = 'smd-cloud-reloaded' // sessionStorage: a reload for what came from the cloud, once a session
+const RELOADED = 'smd-cloud-reloaded' // sessionStorage: what the page reloaded for this session (reloadFor)
 const EVERY = 5 * 60_000
 const DAY = 24 * 60 * 60_000
 const OWNER_ONLY = 'Хмара цього сайту — лише для власника.'
@@ -141,7 +141,7 @@ async function start() {
     // import failed, so once the network is back the page also reloads (once a session).
     clearTimeout(retry)
     retry = setTimeout(() => void start(), EVERY)
-    if (!backend && !onlineHooked) globalThis.addEventListener?.('online', () => void reloadOnce(), { once: true })
+    if (!backend && !onlineHooked) globalThis.addEventListener?.('online', () => void reloadFor('online'), { once: true })
     onlineHooked = true
   }
 }
@@ -212,47 +212,58 @@ async function begin(user: CloudUser) {
 async function sync() {
   const a = api!
   cloud.state.value = 'syncing'
-  let changed = false // this browser got something: its modules must read it afresh
   try {
-    changed = await pullKeys(a)
+    // The modules read their keys only on loading: what came in reloads the page at once, before one of them writes
+    // its old copy back over it (and that goes up as this device's edit).
+    const took = await pullKeys(a)
     if (api !== a) return
+    if (took && reloadFor(took)) return done()
     pulled = true
     unwatch ??= a.watchLive((station, live) => liveHandler(station, live))
     // The days apart: an IndexedDB that refuses (a full disk) must not keep the settings from going up.
     let daysFailed: unknown = null
+    let gotDays = false
     try {
-      if (await swapDays(a)) changed = true
+      gotDays = await swapDays(a)
     } catch (e) {
       daysFailed = e
     }
     if (api !== a) return
-    if (changed && reloadOnce()) return done()
+    if (gotDays && reloadFor('days')) return done()
     await send()
     if (daysFailed) throw daysFailed
     done()
   } catch (e) {
     if (api !== a) return
     fail(e)
-    if (changed) reloadOnce() // keys already taken must not wait for the next visit
   }
 }
 
-/** Reloads the page, once a session, so a value that keeps coming back cannot reload it for ever. */
-function reloadOnce(): boolean {
-  if (sessionStorage.getItem(RELOADED) === '1') return false
-  sessionStorage.setItem(RELOADED, '1')
+/**
+ * Reloads the page for what came in, unless it already did this session for the same: a value that keeps coming back
+ * (a module rewriting it) cannot reload it for ever, while new settings from another device still do.
+ */
+function reloadFor(what: string): boolean {
+  let done: string[] = []
+  try {
+    done = JSON.parse(sessionStorage.getItem(RELOADED) ?? '[]')
+  } catch {
+    /* an older page's '1' */
+  }
+  if (!Array.isArray(done) || done.includes(what)) return false
+  sessionStorage.setItem(RELOADED, JSON.stringify([...done, what]))
   deps.reload()
   return true
 }
 
-/** Takes the cloud's newer keys; true when any came in. */
-async function pullKeys(a: CloudApi): Promise<boolean> {
+/** Takes the cloud's newer keys; what came in, as a mark for reloadFor ('' for nothing). */
+async function pullKeys(a: CloudApi): Promise<string> {
   const cloudKeys = await timed(a.readKeys())
-  if (api !== a) return false
+  if (api !== a) return ''
   const { apply, sent } = planPull(syncedKeys(), readSent(), cloudKeys)
   for (const [k, v] of Object.entries(apply)) localStorage.setItem(k, v)
   localStorage.setItem(SENT, JSON.stringify(sent))
-  return Object.keys(apply).length > 0
+  return Object.keys(apply).length ? `keys:${fnv(JSON.stringify(apply))}` : ''
 }
 
 /**
