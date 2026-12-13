@@ -20,13 +20,15 @@ export default defineConfig({
     vue(),
     VitePWA({
       registerType: 'autoUpdate',
+      injectRegister: 'script-defer', // the service worker's registration does not hold up the first paint
       // Fonts only for Latin and Cyrillic: the app must look the same offline. Not Firebase (170 KB gzipped): only a
       // device that signed in fetches it, and the cloud needs the network anyway.
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg}', '**/*-{latin,cyrillic}-wght-normal-*.woff2'],
         globIgnores: ['**/firebase-*.js'],
       },
-      includeAssets: ['favicon.ico', 'apple-touch-icon-180x180.png'],
+      // The globs above already take every icon: listing them again only doubled entries in the precache list.
+      includeManifestIcons: false,
       manifest: {
         name: 'Розумний дім',
         short_name: 'Розумний дім',
