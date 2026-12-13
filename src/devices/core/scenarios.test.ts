@@ -428,6 +428,20 @@ describe('useScenarios', () => {
     expect(opts).toEqual([expect.objectContaining({ tag: 'POWER-0084:r1', renotify: true })])
   })
 
+  test('a device that never changed the rules stores none: its defaults must not go to the account over another device’s rules', async () => {
+    vi.resetModules()
+    const saved: Record<string, string> = {}
+    vi.stubGlobal('localStorage', { getItem: (k: string) => saved[k] ?? null, setItem: (k: string, v: string) => (saved[k] = v) })
+    const { useScenarios: fresh } = await import('./scenarios')
+    const { rules } = fresh()
+    await nextTick()
+    expect(saved['smd-scenarios']).toBeUndefined()
+    rules.value[0].on = !rules.value[0].on
+    await nextTick()
+    vi.unstubAllGlobals()
+    expect(JSON.parse(saved['smd-scenarios'])[0].on).toBe(rules.value[0].on)
+  })
+
   test('rules keep being saved after the page that first opened them is closed', async () => {
     vi.resetModules()
     const saved: Record<string, string> = {}

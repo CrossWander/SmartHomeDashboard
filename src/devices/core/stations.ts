@@ -109,7 +109,8 @@ function create() {
     const saved = localStorage.getItem(CURRENT)
     currentId.value = list.value.some((s) => s.id.value === saved) ? saved : (list.value[0]?.id.value ?? null)
     if (!list.value.length) fresh.value = make(DRIVERS[0], null)
-    save()
+    // An empty list is not stored: synced first, it would take the stations of the account's other devices away.
+    if (list.value.length || localStorage.getItem(LIST) !== null) save()
     for (const st of list.value) void st.resume() // the stations connected before, with no picker
     // What another device of the account reads from a station on its Bluetooth.
     onLive((id, l) => list.value.find((s) => s.id.value === id)?.feed(l))

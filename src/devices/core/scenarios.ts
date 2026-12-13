@@ -351,7 +351,10 @@ export function useScenarios() {
     const firedAt = ref<PerStation>(fired && Object.values(fired).every((v) => v && typeof v === 'object') ? fired : {})
     // A scope of its own: called first from a page, the watchers must outlive that page.
     effectScope(true).run(() => {
-      watch(rules, (v) => localStorage.setItem(KEY, JSON.stringify(v)), { deep: true, immediate: true }) // immediate: the migration is saved once
+      // immediate: the migration is saved once. Nothing stored: the defaults stay unsaved until changed, so a device that
+      // never touched them does not send them to the account over another device's rules.
+      const stored = saved !== null || read(OLD) !== null
+      watch(rules, (v) => localStorage.setItem(KEY, JSON.stringify(v)), { deep: true, immediate: stored })
       watch(firedAt, (v) => localStorage.setItem(FIRED, JSON.stringify(v)), { deep: true })
     })
     store = { rules, firedAt, since: ref<PerStation>({}) } // since: for this page only, not stored

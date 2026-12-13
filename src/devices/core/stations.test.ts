@@ -67,6 +67,11 @@ test('no station yet: the page shows a new one, and connecting it puts it in the
   expect(JSON.parse(saved.get('smd-stations')!)).toEqual([{ id: 'POWER-0084', driver: 'fossibot-f2400' }])
 })
 
+test('a device with no station stores no list: an empty one would go to the account over a station device’s own', async () => {
+  await registry()
+  expect(saved.has('smd-stations')).toBe(false)
+})
+
 test('adding a station: the one picked in the browser list joins the list and is shown; it does not take the old data', async () => {
   saved.set('smd-stations', JSON.stringify([{ id: 'A', driver: 'fossibot-f2400' }]))
   const r = await registry()
