@@ -2,6 +2,7 @@
 // "Огляд дому" (mockup 1): is there power, what needs attention, the schedule, the devices. The scenarios are on the
 // site's «Налаштування»: they are settings, not something to look over.
 import { computed } from 'vue'
+import { cloud } from '../devices/core/cloud/cloud'
 import { homeOverview, useStationInputs } from '../devices/core/overview'
 import { useStation, useStations } from '../devices/core/stations'
 import ConnectionBar from './ConnectionBar.vue'
@@ -9,7 +10,7 @@ import DevicesSection from './DevicesSection.vue'
 import ScheduleCard from './ScheduleCard.vue'
 
 defineProps<{ mode: 'simple' | 'detail' }>()
-const { live } = useStation()
+const { live, id } = useStation()
 const { select } = useStations()
 // The whole house: every station counts, not only the one opened last.
 const inputs = useStationInputs()
@@ -34,6 +35,7 @@ const num = (v: number, digits?: number) => (digits === undefined ? String(v) : 
       <div>
         <h1 id="now-h">{{ banner.title }}</h1>
         <p>{{ banner.text }}</p>
+        <p v-if="id === null && cloud.state.value === 'out'">Уже додавали на іншому пристрої? Увійдіть (значок угорі праворуч) — вона з’явиться тут.</p>
       </div>
     </div>
     <div class="stats">

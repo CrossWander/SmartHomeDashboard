@@ -10,7 +10,8 @@ defineProps<{ mode: 'simple' | 'detail' }>()
 const stations = useStations()
 const inputs = useStationInputs()
 const cards = computed(() =>
-  inputs.value.map(({ st, input }) => {
+  // The new visitor's station-to-be is no device yet: «Додати станцію» stands for it.
+  inputs.value.filter(({ input }) => !input.blank).map(({ st, input }) => {
     const card = stationCard(input)
     const drawn = input.status !== null && flowView.value !== 'text'
     // The arcs already show the input and the output: the detailed rows do not say them again in words.
@@ -96,11 +97,11 @@ const ICON = {
             <svg class="go" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
           </div>
         </a>
-        <div v-if="stations.list.value.length" class="device add">
+        <div class="device add">
           <button type="button" class="ghost" :disabled="adding" @click="add">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>Додати станцію
           </button>
-          <p class="note">{{ addError || 'Ще одна станція поруч — виберіть її у списку Bluetooth. У кожної своя історія.' }}</p>
+          <p class="note">{{ addError || (cards.length ? 'Ще одна станція поруч — виберіть її у списку Bluetooth. У кожної своя історія.' : 'FOSSiBOT F2400 поруч — виберіть її у списку Bluetooth.') }}</p>
         </div>
         <div class="device later">Інвертор, батарея дому, розетки й інші пристрої з’являться тут після підключення Home Assistant — такою самою карткою.</div>
       </div>

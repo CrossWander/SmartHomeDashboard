@@ -65,6 +65,9 @@ describe('homeBanner', () => {
 
   test('no data, or the link is down: says so instead of old numbers as if current', () => {
     expect(homeBanner(input({ status: null, state: 'idle' })).title).toBe('Станцію не підключено')
+    expect(homeBanner(input({ status: null, state: 'idle', blank: true }))).toEqual({
+      tone: 'none', title: 'Станцій ще немає', text: 'Додайте станцію — тут буде видно, чи є світло і на скільки вистачить заряду.',
+    })
     expect(homeBanner(input({ state: 'reconnecting', lastUpdate: now - 5 * MIN }))).toEqual({
       tone: 'none', title: 'Немає зв’язку зі станцією', text: 'Останні дані о 12:25: заряд 41 %.',
     })

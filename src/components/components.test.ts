@@ -13,6 +13,7 @@ import ConnectionBar from './ConnectionBar.vue'
 import DetailPanel from './DetailPanel.vue'
 import DevicePage from './DevicePage.vue'
 import DeviceHeader from './DeviceHeader.vue'
+import HomeView from './HomeView.vue'
 import DevicesSection from './DevicesSection.vue'
 import EnergyFlowCard from './EnergyFlowCard.vue'
 import { flowView } from './flowView'
@@ -514,6 +515,7 @@ describe('EnergyFlowCard', () => {
   test('a station’s card in «Пристрої» draws the arcs; with «Текст», the charge as a number', async () => {
     vi.stubGlobal('location', { search: '', hash: '' })
     useStation().status.value = discharging
+    useStation().id.value = 'POWER-0084' // a station that was connected, not the new visitor's blank
     const drawn = await render(DevicesSection, { mode: 'simple' })
     expect(drawn).toMatch(/aria-label="Заряд 41 %; вхід 0 W; вихід 420 W"/)
     expect(text(drawn)).toMatch(/Вхід 0 W Вихід 420 W/)
@@ -527,6 +529,7 @@ describe('EnergyFlowCard', () => {
     const plain = await render(DevicesSection, { mode: 'simple' })
     expect(plain).not.toMatch(/aria-label="Заряд/)
     expect(plain).toMatch(/class="value"[^>]*>41 %/)
+    useStation().id.value = null
   })
 })
 
@@ -803,6 +806,7 @@ describe('ConnectionBar', () => {
     const st = useStation()
     const was = st.state.value
     st.state.value = 'idle'
+    st.id.value = 'POWER-0084'
     st.deviceName.value = 'POWER-0084'
     st.waiting.value = true
     const waiting = text(await render(ConnectionBar, {}))
@@ -812,6 +816,8 @@ describe('ConnectionBar', () => {
     st.remembers.value = null
     const plain = text(await render(ConnectionBar, {}))
     st.state.value = was
+    st.id.value = null
+    st.deviceName.value = null
     expect(waiting).toMatch(/Чекаю станцію POWER-0084 Підключусь сама, щойно ви її ввімкнете/)
     expect(waiting).not.toMatch(/Станцію не підключено|chrome:\/\/flags/)
     expect(forgets).toMatch(/Станцію не підключено/)
@@ -863,10 +869,12 @@ describe('a station live from the cloud', () => {
   const fed = () => {
     const st = useStation()
     st.lastUpdate.value = null
+    st.id.value = 'POWER-0084'
     st.feed({ t: Date.now(), s: regsFrom({ 56: 410, 39: 420 }), c: null, p: { t: Date.now() - 60_000, soc: 41, inW: 0, outW: 420, grid: false } })
     return st
   }
   const reset = (st: Station) => {
+    st.id.value = null
     st.source.value = null
     st.status.value = null
     st.lastUpdate.value = null
@@ -898,6 +906,29 @@ describe('a station live from the cloud', () => {
       st.deviceName.value = null
       reset(st)
       vi.useRealTimers()
+    }
+  })
+})
+
+describe('a new visitor, no station yet', () => {
+  test('no FOSSiBOT of their own: «Станцій ще немає», «Пристрої · 0», «Додати станцію»; signed out — sign in to bring theirs', async () => {
+    vi.stubGlobal('location', { search: '', hash: '' })
+    const st = useStation()
+    const was = st.state.value
+    st.state.value = 'idle'
+    cloud.state.value = 'out'
+    try {
+      const devices = text(await render(DevicesSection, { mode: 'simple' }))
+      expect(devices).toMatch(/Пристрої · 0/)
+      expect(devices).toMatch(/Додати станцію FOSSiBOT F2400 поруч — виберіть її у списку Bluetooth/)
+      expect(devices).not.toMatch(/Не підключено|підключіть станцію/)
+      expect(text(await render(ConnectionBar, {}))).toMatch(/Станцій ще немає .* Додати станцію/)
+      expect(text(await render(HomeView, { mode: 'simple' }))).toMatch(/Станцій ще немає Додайте станцію — .* Уже додавали на іншому пристрої\? Увійдіть \(значок угорі праворуч\) — вона з’явиться тут\./)
+      cloud.state.value = 'off'
+      expect(text(await render(HomeView, { mode: 'simple' }))).not.toMatch(/Увійдіть/)
+    } finally {
+      st.state.value = was
+      cloud.state.value = 'off'
     }
   })
 })

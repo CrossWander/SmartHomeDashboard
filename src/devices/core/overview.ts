@@ -22,6 +22,8 @@ export interface Input {
   /** When the power is due back by the schedule the user typed in. */
   returnAt: Date | null
   deviceName?: string | null
+  /** No station yet: the new visitor's one-to-be, not connected even once. */
+  blank?: boolean
   /** The name the user gave the station; the model until then. */
   name: string
   capacityWh: number
@@ -51,6 +53,8 @@ export function homeBanner(i: Input): { tone: 'off' | 'on' | 'none'; title: stri
   if (!s) {
     if (i.state === 'unsupported')
       return { tone: 'none', title: 'Цей браузер не підтримує Bluetooth', text: 'Відкрийте сайт у Chrome або Edge (комп’ютер, Android) чи в Bluefy (iPhone).' }
+    if (i.blank && i.state === 'idle')
+      return { tone: 'none', title: 'Станцій ще немає', text: 'Додайте станцію — тут буде видно, чи є світло і на скільки вистачить заряду.' }
     return {
       tone: 'none',
       title: i.state === 'connecting' || i.state === 'reconnecting' ? 'Підключення до станції…' : 'Станцію не підключено',
@@ -214,7 +218,7 @@ function useNow(ms = 30_000) {
 const inputOf = (st: Station, now: number): Input => ({
   // Live from the cloud reads as connected: the numbers are the station now, only another device holds its Bluetooth.
   status: st.status.value, settings: st.settings.value, state: st.live.value ? 'connected' : st.state.value, now, lastUpdate: st.lastUpdate.value,
-  offSince: gridSince(st.history.value, now).off, returnAt: returnMoment(now), deviceName: st.deviceName.value,
+  offSince: gridSince(st.history.value, now).off, returnAt: returnMoment(now), deviceName: st.deviceName.value, blank: st.id.value === null,
   name: stationName(st.deviceName.value, st.driver.model), capacityWh: st.driver.capacityWh,
 })
 

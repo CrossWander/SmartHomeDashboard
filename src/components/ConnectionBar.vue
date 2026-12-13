@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useStation } from '../devices/core/stations'
 
-const { state, deviceName, lastUpdate, lastError, waiting, remembers, support, connect, disconnect } = useStation()
+const { id, state, deviceName, lastUpdate, lastError, waiting, remembers, support, connect, disconnect } = useStation()
 
 const now = ref(Date.now())
 let tick = 0
@@ -31,13 +31,13 @@ const ago = computed(() => {
           <b>Чекаю станцію {{ deviceName }}</b>
           <span class="note">Підключусь сама, щойно ви її ввімкнете або піднесете ближче.</span>
         </template>
-        <b v-else>Станцію не підключено</b>
+        <b v-else>{{ id === null ? 'Станцій ще немає' : 'Станцію не підключено' }}</b>
         <span class="note">Закрийте застосунок BrightEMS — станція тримає лише одне підключення.</span>
         <span v-if="remembers === false" class="note">Щоб сайт сам підключався до станції, увімкніть у Chrome <code>chrome://flags/#enable-web-bluetooth-new-permissions-backend</code> (Enabled) і перезапустіть браузер.</span>
         <span v-if="lastError" class="error">{{ lastError }}</span>
       </div>
       <div class="actions">
-        <button @click="connect()">Підключити станцію</button>
+        <button @click="connect()">{{ id === null ? 'Додати станцію' : 'Підключити станцію' }}</button>
         <button class="ghost" title="Якщо станції немає у списку — показати всі пристрої поруч" @click="connect(true)">Не бачу станцію</button>
       </div>
     </template>
