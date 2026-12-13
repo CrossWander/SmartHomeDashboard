@@ -58,18 +58,24 @@ export async function sendTelegram(text: string, tg: TelegramSetup = telegram.va
 }
 
 type Chat = { id: number; title?: string; first_name?: string; last_name?: string; username?: string }
-type Update = Partial<Record<'message' | 'edited_message' | 'channel_post' | 'my_chat_member', { chat: Chat }>>
+type Update = Partial<Record<'message' | 'edited_message' | 'channel_post', { chat: Chat; text?: string }>>
 
-/** The chat that wrote to the bot last (or added it to a group): the user writes to the bot, then asks the site. */
-export async function findChat(token: string): Promise<{ chat: string; name: string } | { error: string }> {
+/** A one-time code for findChat: six digits, so flooding the bot with guesses within its last 100 updates is hopeless. */
+export const chatCode = () => String(100_000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900_000))
+
+/**
+ * The chat that sent the bot the code the site shows (as «/123456», so a bot in a group with privacy on gets it too).
+ * Not just the last chat to write: anyone can write to a bot, and the notifications would go to them.
+ */
+export async function findChat(token: string, code: string): Promise<{ chat: string; name: string } | { error: string }> {
   if (!TOKEN.test(token)) return { error: 'Це не схоже на токен — він виглядає як 123456789:AAH…, його дає @BotFather.' }
   const r = await call(api(token, 'getUpdates'))
   if ('error' in r) return r
   const chat = (r.result as Update[])
-    .map((u) => (u.message ?? u.edited_message ?? u.channel_post ?? u.my_chat_member)?.chat)
-    .filter((c): c is Chat => !!c)
-    .at(-1)
-  if (!chat) return { error: 'Напишіть боту будь-яке повідомлення в Telegram і натисніть ще раз.' }
+    .map((u) => u.message ?? u.edited_message ?? u.channel_post)
+    .filter((m) => !!m?.chat && typeof m.text === 'string' && m.text.includes(code))
+    .at(-1)?.chat
+  if (!chat) return { error: `Не бачу коду /${code} у повідомленнях боту — надішліть його в Telegram і натисніть ще раз.` }
   const name = chat.title ?? ([chat.first_name, chat.last_name].filter(Boolean).join(' ') || (chat.username ?? String(chat.id)))
   return { chat: String(chat.id), name }
 }

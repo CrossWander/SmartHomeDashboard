@@ -1,16 +1,17 @@
 <script setup lang="ts">
 // No props: the scenarios' notifications sent on to Telegram by the user's own bot. Set up in two steps — the bot's token,
-// then the chat that wrote to it — and kept only once both are known.
+// then the chat that sent it this card's one-time code — and kept only once both are known.
 import { ref } from 'vue'
-import { findChat, sendTelegram, telegram } from '../devices/core/telegram'
+import { chatCode, findChat, sendTelegram, telegram } from '../devices/core/telegram'
 
 const token = ref('')
 const said = ref('')
 const busy = ref(false)
+const code = chatCode()
 
 async function find() {
   busy.value = true
-  const r = await findChat(token.value.trim())
+  const r = await findChat(token.value.trim(), code)
   busy.value = false
   if ('error' in r) said.value = r.error
   else {
@@ -44,7 +45,7 @@ function off() {
         <input id="tg-token" v-model="token" class="token" type="text" autocomplete="off" spellcheck="false" placeholder="123456789:AAH…" />
       </li>
       <li>
-        Напишіть своєму боту будь-яке повідомлення, потім
+        Надішліть своєму боту повідомлення <b class="code">/{{ code }}</b> (у групі — теж), потім
         <button type="button" :disabled="busy || !token.trim()" @click="find">Знайти чат</button>
       </li>
     </ol>
@@ -66,4 +67,5 @@ p { margin: 0; }
 .steps input, .steps button { display: block; margin-top: 8px; }
 .token { width: 100%; max-width: 420px; min-height: 48px; padding: 0 14px; border-radius: 10px; border: 1px solid #333842; background: var(--bg); color: var(--text); font: 500 15px ui-monospace, monospace; }
 .buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+.code { font: 700 16px ui-monospace, monospace; color: var(--text); user-select: all; }
 </style>

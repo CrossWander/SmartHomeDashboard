@@ -787,7 +787,7 @@ describe('settings: the site’s apart from the station’s', () => {
   test('Telegram among the scenarios: the two steps until it is set up, then the chat, a test and a way out', async () => {
     vi.stubGlobal('location', { search: '', hash: '' })
     expect(text(await render(SiteSettingsView, { mode: 'simple' }))).toMatch(/Сценарії.*Telegram.*Черга відключень ДТЕК/)
-    expect(text(await render(TelegramCard, {}))).toMatch(/@BotFather, надішліть \/newbot.*Напишіть своєму боту будь-яке повідомлення, потім Знайти чат/)
+    expect(text(await render(TelegramCard, {}))).toMatch(/@BotFather, надішліть \/newbot.*Надішліть своєму боту повідомлення \/\d{6} \(у групі — теж\), потім Знайти чат/)
     telegram.value = { token: '123456:AAbb', chat: '42', name: 'Павло' }
     try {
       const t = text(await render(TelegramCard, {}))

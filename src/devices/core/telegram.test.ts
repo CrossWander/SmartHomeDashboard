@@ -35,29 +35,32 @@ test('why it was not sent, in words', async () => {
   expect(await sendTelegram('x', tg)).toMatch(/^Немає зв’язку з Telegram/)
 })
 
-test('the chat: whoever wrote to the bot last, by their name or the group’s', async () => {
+// Code scanning (CWE-287): the last chat to write to the bot could be a stranger's — only the one that sent the code counts.
+test('the chat: the one that sent the code the site shows, by its name or the group’s; a stranger writing last is not taken', async () => {
   vi.stubGlobal(
     'fetch',
     answer({
       ok: true,
       result: [
-        { update_id: 1, message: { chat: { id: 7, type: 'private', first_name: 'Хтось' } } },
-        { update_id: 2, message: { chat: { id: 42, type: 'private', first_name: 'Павло', last_name: 'Д' } } },
+        { update_id: 1, message: { chat: { id: 42, type: 'private', first_name: 'Павло', last_name: 'Д' }, text: '/482193' } },
+        { update_id: 2, message: { chat: { id: 7, type: 'private', first_name: 'Хтось' }, text: 'привіт' } },
       ],
     }),
   )
-  expect(await findChat(TOKEN)).toEqual({ chat: '42', name: 'Павло Д' })
-  vi.stubGlobal('fetch', answer({ ok: true, result: [{ update_id: 3, my_chat_member: { chat: { id: -100, type: 'group', title: 'Дім' } } }] }))
-  expect(await findChat(TOKEN)).toEqual({ chat: '-100', name: 'Дім' })
+  expect(await findChat(TOKEN, '482193')).toEqual({ chat: '42', name: 'Павло Д' })
+  vi.stubGlobal('fetch', answer({ ok: true, result: [{ update_id: 3, message: { chat: { id: -100, type: 'group', title: 'Дім' }, text: '/482193@my_bot' } }] }))
+  expect(await findChat(TOKEN, '482193')).toEqual({ chat: '-100', name: 'Дім' })
 })
 
-test('no chat yet, a wrong token, or something that is not a token at all', async () => {
+test('no code sent yet, a wrong token, or something that is not a token at all', async () => {
   vi.stubGlobal('fetch', answer({ ok: true, result: [] }))
-  expect(await findChat(TOKEN)).toEqual({ error: expect.stringMatching(/^Напишіть боту/) })
+  expect(await findChat(TOKEN, '482193')).toEqual({ error: expect.stringMatching(/^Не бачу коду \/482193/) })
+  vi.stubGlobal('fetch', answer({ ok: true, result: [{ update_id: 1, message: { chat: { id: 7, type: 'private', first_name: 'Хтось' }, text: 'привіт' } }] }))
+  expect(await findChat(TOKEN, '482193')).toEqual({ error: expect.stringMatching(/^Не бачу коду/) })
   vi.stubGlobal('fetch', answer({ ok: false, error_code: 401, description: 'Unauthorized' }, 401))
-  expect(await findChat(TOKEN)).toEqual({ error: expect.stringMatching(/^Токен не підходить/) })
+  expect(await findChat(TOKEN, '482193')).toEqual({ error: expect.stringMatching(/^Токен не підходить/) })
   const fetch = answer({ ok: true, result: [] })
   vi.stubGlobal('fetch', fetch)
-  for (const bad of ['', 'hello', '123/../x:y', '123456:abc?x=1']) expect(await findChat(bad), bad).toEqual({ error: expect.stringMatching(/^Це не схоже на токен/) })
+  for (const bad of ['', 'hello', '123/../x:y', '123456:abc?x=1']) expect(await findChat(bad, '482193'), bad).toEqual({ error: expect.stringMatching(/^Це не схоже на токен/) })
   expect(fetch).not.toHaveBeenCalled() // it goes into the address: checked first
 })
