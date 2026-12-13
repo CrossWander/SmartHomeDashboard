@@ -16,6 +16,11 @@ const MAX_MISSED = 4 // requests in a row without any answer = link lost
 const SHARE_MS = 60_000
 const SHARE_SETTINGS_EVERY = 5
 const ANSWER_MS = 8000
+// A station often refuses a connect or a reading at the first go: tried again 3 s later, up to 3 times, a new try only
+// in the minute's first 30 s — the tries end before the next reading is due.
+const SHARE_TRIES = 3
+const SHARE_RETRY_MS = 3000
+const SHARE_LAST_TRY_MS = 30_000
 const CLOUD_LIVE_MS = 3 * 60_000 // a reading from the cloud this old still counts as the station now
 const shareKey = (id: string) => `smd-share-link:${id}`
 function readShare(id: string | null): boolean {
@@ -165,6 +170,7 @@ export function createStation<S extends Reading, C extends StationSettings>(
   let missed = 0
   let cycleTimer: ReturnType<typeof setTimeout> | undefined
   let cycles = 0
+  let reading = false // a minute's tries still going: the next minute skips its reading
   let answered: ((kind: 'status' | 'settings') => void) | null = null
 
   t.onData((chunk) => {
@@ -232,17 +238,35 @@ export function createStation<S extends Reading, C extends StationSettings>(
   // One reading a minute at a steady pace: connect (the first one follows the picker's), read, let go.
   async function readCycle(linkUp = false) {
     cycleTimer = setTimeout(() => void readCycle(), SHARE_MS)
+    if (reading) return
+    reading = true
+    const start = Date.now()
+    const stopped = () => state.value === 'idle' || !share.value // disconnected or sharing turned off meanwhile
     try {
-      if (!linkUp) await t.reconnect()
-      parser = driver.parser()
-      const ok = (await ask('status')) && (cycles++ % SHARE_SETTINGS_EVERY !== 0 || (await ask('settings')))
-      if (!ok) throw new Error('станція не відповіла')
-      if (state.value === 'reconnecting') state.value = 'connected'
-    } catch (e) {
-      if (state.value === 'idle' || !share.value) return
-      state.value = 'reconnecting'
-      note(`Читання не вдалося (${(e as Error)?.message || e}) — можливо, станцію зайняв BrightEMS. Наступна спроба за хвилину`)
+      for (let attempt = 1; ; attempt++) {
+        try {
+          if (!linkUp || attempt > 1) await t.reconnect()
+          parser = driver.parser()
+          const ok = (await ask('status')) && (cycles++ % SHARE_SETTINGS_EVERY !== 0 || (await ask('settings')))
+          if (!ok) throw new Error('станція не відповіла')
+          if (state.value === 'reconnecting') state.value = 'connected'
+          return
+        } catch (e) {
+          if (stopped()) return
+          const why = (e as Error)?.message || e
+          if (attempt >= SHARE_TRIES || Date.now() - start > SHARE_LAST_TRY_MS) {
+            state.value = 'reconnecting'
+            note(`Читання не вдалося (${why}) — можливо, станцію зайняв BrightEMS. Наступна спроба за хвилину`)
+            return
+          }
+          note(`Спроба ${attempt} не вдалася (${why}), ще раз за ${SHARE_RETRY_MS / 1000} с`)
+          t.disconnect()
+          await new Promise((r) => setTimeout(r, SHARE_RETRY_MS))
+          if (stopped()) return
+        }
+      }
     } finally {
+      reading = false
       if (share.value && state.value !== 'idle') t.disconnect()
     }
   }

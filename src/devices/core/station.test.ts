@@ -539,7 +539,7 @@ describe('sharing the link with BrightEMS', () => {
     expect(t.reconnect).not.toHaveBeenCalled()
   })
 
-  test('a station busy with BrightEMS: the reading fails, the numbers are marked old, and it tries again in a minute', async () => {
+  test('a refused connect is tried again 3 s later: the reading comes in and the station stays on line', async () => {
     const t = fakeTransport()
     t.answering = true
     t.reconnect.mockRejectedValueOnce(new Error('GATT Server is disconnected'))
@@ -547,14 +547,46 @@ describe('sharing the link with BrightEMS', () => {
     st.share.value = true
     await st.connect()
     await vi.advanceTimersByTimeAsync(60_000)
+    expect(t.reconnect).toHaveBeenCalledTimes(1)
+    expect(st.state.value).toBe('connected')
+    await vi.advanceTimersByTimeAsync(3_000)
+    expect(t.reconnect).toHaveBeenCalledTimes(2)
+    expect(st.state.value).toBe('connected')
+    expect(t.reads.filter((k) => k === 'status')).toHaveLength(2)
+  })
+
+  test('a station busy with BrightEMS: three tries in the minute, then the numbers are marked old and it tries again next minute', async () => {
+    const t = fakeTransport()
+    t.answering = true
+    const busy = new Error('GATT Server is disconnected')
+    t.reconnect.mockRejectedValueOnce(busy).mockRejectedValueOnce(busy).mockRejectedValueOnce(busy)
+    const st = createStation(fossibotF2400, t, { support: ok, id: ID })
+    st.share.value = true
+    await st.connect()
+    await vi.advanceTimersByTimeAsync(60_000 + 6_000)
+    expect(t.reconnect).toHaveBeenCalledTimes(3)
     expect(st.state.value).toBe('reconnecting')
     expect(st.log.value.join('\n')).toMatch(/BrightEMS/)
-    await vi.advanceTimersByTimeAsync(60_000)
+    await vi.advanceTimersByTimeAsync(54_000)
+    expect(t.reconnect).toHaveBeenCalledTimes(4)
+    expect(st.state.value).toBe('connected')
+  })
+
+  test('tries that run past the minute skip the next reading instead of running two at once', async () => {
+    const t = fakeTransport()
+    t.answering = true
+    t.reconnect.mockImplementationOnce(() => new Promise((r) => setTimeout(r, 70_000)))
+    const st = createStation(fossibotF2400, t, { support: ok, id: ID })
+    st.share.value = true
+    await st.connect()
+    await vi.advanceTimersByTimeAsync(125_000)
+    expect(t.reconnect).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(55_000)
     expect(t.reconnect).toHaveBeenCalledTimes(2)
     expect(st.state.value).toBe('connected')
   })
 
-  test('no answer within 8 s fails the reading and lets go of the station', async () => {
+  test('no answer within 8 s is tried again; after three silent tries the reading fails and lets go of the station', async () => {
     const t = fakeTransport()
     t.answering = true
     const st = createStation(fossibotF2400, t, { support: ok, id: ID })
@@ -562,11 +594,12 @@ describe('sharing the link with BrightEMS', () => {
     await st.connect()
     await vi.advanceTimersByTimeAsync(0)
     t.answering = false
-    await vi.advanceTimersByTimeAsync(60_000 + 7_000)
+    await vi.advanceTimersByTimeAsync(60_000 + 8_000 + 3_000 + 8_000 + 3_000 + 7_000)
     expect(st.state.value).toBe('connected')
+    expect(t.reads.filter((k) => k === 'status')).toHaveLength(4)
     await vi.advanceTimersByTimeAsync(1_000)
     expect(st.state.value).toBe('reconnecting')
-    expect(t.disconnect).toHaveBeenCalledTimes(2)
+    expect(t.disconnect).toHaveBeenCalledTimes(4)
   })
 
   test('turning sharing off connects again and goes back to reading every 3 s', async () => {
