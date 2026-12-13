@@ -19,7 +19,7 @@ const gaining = computed(() => props.flow.net > 4)
         <span class="grow">{{ p.label }}</span><b>{{ p.text }}</b>
       </div>
     </div>
-    <div class="arrow in" :class="{ on: gaining }">
+    <div class="arrow in" :class="{ on: flow.inW > 0 }">
       <span>{{ gaining ? `+${flow.net} W у батарею` : `${flow.inW} W` }}</span>
       <div class="dash"></div>
     </div>

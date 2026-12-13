@@ -402,6 +402,14 @@ describe('EnergyFlowCard', () => {
     expect(t).toMatch(/Вихід 150 W/)
   })
 
+  test('«Стрічка»: the input arrow runs while power comes in, even when it all goes straight out', async () => {
+    flowView.value = 'strip'
+    const html = await render(EnergyFlowCard, { status: status({ soc: 50, dcIn: 100, inTotal: 100, outTotal: 100, acOutW: 100, outputs: on }) })
+    const arrow = (h: string) => h.match(/class="([^"]*\barrow in\b[^"]*)"/)?.[1].split(' ')
+    expect(arrow(html)).toContain('on')
+    expect(arrow(await render(EnergyFlowCard, { status: discharging }))).not.toContain('on')
+  })
+
   test('old numbers: the card says so and nothing runs', async () => {
     const html = await render(EnergyFlowCard, { status: discharging, stale: true })
     expect(text(html)).toMatch(/Немає зв’язку/)
