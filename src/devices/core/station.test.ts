@@ -687,6 +687,24 @@ describe('from the cloud', () => {
     expect(st.state.value).toBe('idle')
   })
 
+  test('a minute read here before the cloud’s newer ones (the link came back) goes in its place, not after them', async () => {
+    const t = fakeTransport()
+    t.answering = true
+    const st = createStation(fossibotF2400, t, { support: ok, id: ID })
+    await st.connect()
+    await vi.advanceTimersByTimeAsync(30_000) // readings in 12:00, the minute not finished
+    st.disconnect()
+    for (let m = 2; m <= 5; m++) {
+      vi.setSystemTime(new Date(2026, 10, 30, 12, m, 30)) // the phone has the station: its minutes come from the cloud
+      st.feed(doc(Date.now()))
+    }
+    await st.connect() // the first reading here finishes 12:00
+    await vi.advanceTimersByTimeAsync(3000)
+    const ts = st.history.value.map((p) => p.t)
+    expect(ts.length).toBeGreaterThan(4)
+    expect(ts).toEqual([...ts].sort((a, b) => a - b))
+  })
+
   test('cloud data older than 3 min is not live; an old document shows as last seen at once', async () => {
     const st = createStation(fossibotF2400, fakeTransport(), { support: ok, id: ID })
     st.feed(doc(Date.now()))

@@ -123,7 +123,9 @@ export function createStation<S extends Reading, C extends StationSettings>(
       pushPoint(key, p) // to the account with the next batch, when signed in
       pushLive(key, { t: now, s: s.raw, c: c ?? null, p }) // and at once to the devices watching it
     }
-    history.value = trimHistory([...history.value, p], now)
+    // A minute finished only when the link came back can be older than the cloud's minutes fed meanwhile: put in its place.
+    const last = history.value.at(-1)
+    history.value = trimHistory(last && p.t <= last.t ? mergePoints(history.value, [p]) : [...history.value, p], now)
     if (key) void loaded?.then(() => saveHistory(key, history.value))
     void (loaded ?? Promise.resolve()).then(() => {
       wear.value = addWear(wear.value, p)
