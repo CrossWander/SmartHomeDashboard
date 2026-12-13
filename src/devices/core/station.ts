@@ -1,5 +1,6 @@
 import { ref, shallowRef, watch } from 'vue'
 import type { AnySettings, AnyStatus } from '../drivers'
+import { pushPoint } from './cloud/cloud'
 import type { Driver, Support, Transport } from './driver'
 import { addSample, smoothed, type EtaSample } from './eta'
 import { MinuteAggregator, loadHistory, mergePoints, saveHistory, saveRaw, trimHistory, type Point } from './history'
@@ -105,7 +106,10 @@ export function createStation<S extends Reading, C extends StationSettings>(
     const changed = !!c && c.join() !== savedSettings
     if (changed) savedSettings = c.join()
     const key = id.value
-    if (persist && key) void saveRaw(key, { t: now, s: s.raw, ...(changed && { c }) })
+    if (persist && key) {
+      void saveRaw(key, { t: now, s: s.raw, ...(changed && { c }) })
+      pushPoint(key, p) // to the account with the next batch, when signed in
+    }
     history.value = trimHistory([...history.value, p], now)
     if (key) void loaded?.then(() => saveHistory(key, history.value))
     void (loaded ?? Promise.resolve()).then(() => {

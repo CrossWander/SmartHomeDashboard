@@ -28,6 +28,10 @@ vi.mock('./history', async (importOriginal) => ({
   },
 }))
 
+// The minutes handed to the account (cloud.ts batches them; cloud.test.ts checks that).
+const pushed = vi.hoisted(() => [] as [string, Point][])
+vi.mock('./cloud/cloud', () => ({ pushPoint: (id: string, p: Point) => void pushed.push([id, p]) }))
+
 /** A station stand-in; with `answering` on, every read gets its response frame back. */
 function fakeTransport() {
   let onData: (chunk: Uint8Array) => void = () => {}
@@ -69,6 +73,7 @@ afterEach(() => {
   storage.saved = []
   storage.savedIds = []
   storage.raw = []
+  pushed.length = 0
   vi.useRealTimers()
   vi.unstubAllGlobals()
 })
@@ -288,6 +293,23 @@ describe('createStation', () => {
     release([at(20), at(10)])
     await vi.advanceTimersByTimeAsync(0)
     expect(st.history.value.map((p) => p.t)).toEqual([at(10).t, at(20).t, at(30).t])
+  })
+
+  test('each recorded minute goes to the account too; the demo station’s do not', async () => {
+    const t = fakeTransport()
+    const st = createStation(fossibotF2400, t, { support: ok, id: ID })
+    await st.connect()
+    t.emit(statusFrame())
+    await vi.advanceTimersByTimeAsync(61_000)
+    t.emit(statusFrame())
+    expect(pushed).toEqual([[ID, st.history.value[0]]])
+    const d = fakeTransport()
+    const demo = createStation(fossibotF2400, d, { support: ok, persist: false })
+    await demo.connect()
+    d.emit(statusFrame())
+    await vi.advanceTimersByTimeAsync(61_000)
+    d.emit(statusFrame())
+    expect(pushed).toHaveLength(1)
   })
 
   test('the demo station neither loads nor saves history', async () => {

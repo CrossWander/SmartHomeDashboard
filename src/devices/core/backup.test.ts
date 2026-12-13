@@ -29,6 +29,13 @@ beforeEach(() => {
   })
 })
 
+test('the account bookkeeping of this device stays out of a backup, and a file with it is not this site’s', async () => {
+  saved = { 'smd-queue': '14.1', 'smd-cloud-on': '1', 'smd-cloud-sent': '{}' }
+  expect((await makeBackup(1000)).local).toEqual({ 'smd-queue': '14.1' })
+  const file = { app: 'SmartHomeDashboard', saved: 1, local: { 'smd-queue': '1', 'smd-cloud-sent': '{}' }, days: {} }
+  expect(parseBackup(JSON.stringify(file))).toBeNull()
+})
+
 test('a backup holds the site’s own settings and every stored day; restoring puts back exactly them', async () => {
   saved = { 'smd-queue': '14.1', 'smd-stations': '[{"id":"POWER-0084","driver":"fossibot"}]', 'other-site': 'x' }
   days.set('history:POWER-0084:2026-12-09', [{ t: 1, soc: 50, inW: 0, outW: 100 }])

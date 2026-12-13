@@ -5,7 +5,8 @@ import { dumpDays, replaceDays } from './history'
 const APP = 'SmartHomeDashboard'
 export type Backup = { app: typeof APP; saved: number; local: Record<string, string>; days: Record<string, unknown> }
 
-const own = (k: string) => k.startsWith('smd-')
+// Not the account bookkeeping (smd-cloud-…): it says what this device has synced, and would mislead another one.
+const own = (k: string) => k.startsWith('smd-') && !k.startsWith('smd-cloud-')
 const isDay = (k: string) => k.startsWith('history:') || k.startsWith('raw:')
 const isMap = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
