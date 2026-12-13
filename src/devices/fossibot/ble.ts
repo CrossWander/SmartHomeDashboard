@@ -41,6 +41,8 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 // Each GATT step after the link is up: Chrome on Windows can leave one unanswered for good after the station drops the
 // link mid-way, and the reads would wait on it forever while the page still says «Підключено».
 const STEP_MS = 10_000
+// How long a refused reconnect listens for the station on the air before it gives up (the next one tries again).
+const HEAR_MS = 20_000
 const errText = (e: unknown) => (e as Error)?.message || String(e)
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return Promise.race([p, new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`Тайм-аут ${ms / 1000} с`)), ms))])
@@ -207,9 +209,37 @@ export function createWebBluetoothTransport(): Transport {
       }
     },
     async reconnect() {
-      if (!device) throw new Error('no device picked yet')
-      if (device.gatt?.connected) device.gatt.disconnect()
-      await open(device, 1) // the station's own retry loop paces reconnects
+      const d = device
+      if (!d) throw new Error('no device picked yet')
+      if (d.gatt?.connected) d.gatt.disconnect()
+      try {
+        await open(d, 1) // the station's own retry loop paces reconnects
+        return
+      } catch (e) {
+        // Windows Chrome: a device refused once («Connection attempt failed») keeps being refused, minute after minute,
+        // until it is heard afresh — the picker's scan is what cleared it. So listen for it, as the picker does.
+        // Only a refused connect: a lookup that failed on a link that came up says the station is there.
+        if (!d.watchAdvertisements || !/Connection attempt failed|no longer in range/i.test(errText(e))) throw e
+        logCb(`Не вдалося (${errText(e)}) — слухаю станцію в ефірі…`)
+      }
+      cancelWait()
+      const stop = (waiting = new AbortController()) // letting go meanwhile stops it
+      const watch = new AbortController()
+      try {
+        const rssi = await new Promise<number | null>((resolve, reject) => {
+          const timer = setTimeout(() => resolve(null), HEAR_MS)
+          stop.signal.addEventListener('abort', () => (clearTimeout(timer), reject(new Error('скасовано'))), { once: true })
+          d.addEventListener('advertisementreceived', (ev) => (clearTimeout(timer), resolve((ev as (Event & { rssi?: number }) | undefined)?.rssi ?? NaN)), { once: true })
+          d.watchAdvertisements!({ signal: watch.signal }).catch((err) => (clearTimeout(timer), reject(err)))
+        })
+        if (rssi === null) throw new Error(`станцію не чути ${HEAR_MS / 1000} с`)
+        logCb(`Чую станцію${Number.isFinite(rssi) ? ` (сигнал ${rssi} dBm)` : ''}, підключаюсь`)
+        watch.abort()
+        await open(d, 1, stop.signal)
+      } finally {
+        watch.abort()
+        if (waiting === stop) waiting = null
+      }
     },
     read(kind) {
       // GATT allows one operation at a time, so writes are chained.

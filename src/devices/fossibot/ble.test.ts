@@ -197,6 +197,53 @@ test('a GATT step that never answers (Chrome on Windows after a dropped link) ti
   expect(s.gatt.connected).toBe(false)
 })
 
+test('a reconnect refused at once listens for the station on the air, as the picker does, and connects once it is heard', async () => {
+  // Windows Chrome: a device refused once keeps being refused until it is heard afresh; the picker's scan cleared it.
+  const s = fakeStation()
+  const t = createWebBluetoothTransport()
+  const first = t.connect()
+  await vi.advanceTimersByTimeAsync(2000)
+  await first
+  s.gatt.connect.mockRejectedValueOnce(new DOMException('Connection attempt failed.', 'NetworkError'))
+  const again = t.reconnect()
+  await vi.advanceTimersByTimeAsync(100)
+  expect(s.device.watchAdvertisements).toHaveBeenCalled()
+  s.advertise()
+  await vi.advanceTimersByTimeAsync(2000)
+  await expect(again).resolves.toBeUndefined()
+  expect(s.gatt.connected).toBe(true)
+})
+
+test('a station not heard on the air either: the reconnect gives up in a while, for the next one to try', async () => {
+  const s = fakeStation()
+  const t = createWebBluetoothTransport()
+  const first = t.connect()
+  await vi.advanceTimersByTimeAsync(2000)
+  await first
+  s.gatt.connect.mockRejectedValue(new DOMException('Connection attempt failed.', 'NetworkError'))
+  const again = t.reconnect()
+  const check = expect(again).rejects.toThrow('станцію не чути')
+  await vi.advanceTimersByTimeAsync(25_000)
+  await check
+})
+
+test('letting go while a reconnect listens for the station stops it: no link comes up afterwards', async () => {
+  const s = fakeStation()
+  const t = createWebBluetoothTransport()
+  const first = t.connect()
+  await vi.advanceTimersByTimeAsync(2000)
+  await first
+  s.gatt.connect.mockRejectedValueOnce(new DOMException('Connection attempt failed.', 'NetworkError'))
+  const again = t.reconnect()
+  const check = expect(again).rejects.toThrow()
+  await vi.advanceTimersByTimeAsync(100)
+  t.disconnect()
+  s.advertise()
+  await vi.advanceTimersByTimeAsync(2000)
+  await check
+  expect(s.gatt.connected).toBe(false)
+})
+
 test('picked while another station of the list reads it (the browser gives the same device): letting go leaves that link up', async () => {
   const s = fakeStation()
   s.gatt.connected = true
