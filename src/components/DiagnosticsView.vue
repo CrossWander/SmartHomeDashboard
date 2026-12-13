@@ -28,7 +28,7 @@ const FROM = new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'long', h
 
 async function download() {
   const url = URL.createObjectURL(new Blob([rawCsv(await loadRaw(id.value!))], { type: 'text/csv;charset=utf-8' }))
-  Object.assign(document.createElement('a'), { href: url, download: `fossibot-registers-${stamp(Date.now()).slice(0, 10)}.csv` }).click()
+  Object.assign(document.createElement('a'), { href: url, download: `fossibot-registers-${id.value}-${stamp(Date.now()).slice(0, 10)}.csv` }).click()
   setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 </script>

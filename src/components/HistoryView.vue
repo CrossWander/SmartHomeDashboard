@@ -12,7 +12,7 @@ import { clock, formatDuration } from '../devices/core/runway'
 import { useStation } from '../devices/core/stations'
 import LineChart, { type Series } from './LineChart.vue'
 
-const { history } = useStation()
+const { history, id } = useStation()
 
 const DAY = 24 * 3600_000
 const now = ref(Date.now())
@@ -68,7 +68,7 @@ const table = computed(() => {
 // The whole stored week, a minute per row: to look at in Excel, or to keep before the browser data is cleared.
 function download() {
   const url = URL.createObjectURL(new Blob([historyCsv(history.value)], { type: 'text/csv;charset=utf-8' }))
-  Object.assign(document.createElement('a'), { href: url, download: `fossibot-${stamp(Date.now()).slice(0, 10)}.csv` }).click()
+  Object.assign(document.createElement('a'), { href: url, download: `fossibot-${id.value ?? 'station'}-${stamp(Date.now()).slice(0, 10)}.csv` }).click()
   setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 </script>
