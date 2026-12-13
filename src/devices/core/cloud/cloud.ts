@@ -120,12 +120,15 @@ async function start() {
   if (localStorage.getItem(ON) !== '1') return
   cloud.state.value = 'syncing'
   cloud.email.value = localStorage.getItem(EMAIL) ?? ''
+  const out = () => localStorage.getItem(ON) !== '1' // signed out while the code or the session came up
   try {
     backend ??= await load!()
     const user = await backend.ready()
+    if (out()) return void (await backend.signOut())
     if (user) await begin(user)
     else forget()
   } catch (e) {
+    if (out()) return
     fail(e)
     // Opened with no network: the Firebase code did not load. Try again in 5 minutes; a browser may keep a failed
     // import failed, so once the network is back the page also reloads (once a session).
@@ -153,9 +156,9 @@ export async function signIn(): Promise<void> {
 export async function signOut(): Promise<void> {
   // What is still here goes up first, but with no network it would wait: 3 s at most.
   await Promise.race([send().catch(() => {}), new Promise((r) => setTimeout(r, 3000))])
-  await backend?.signOut()
-  forget()
+  forget() // first: a send still waiting must find itself signed out when it fails
   cloud.error.value = ''
+  await backend?.signOut()
 }
 
 /** A minute the station recorded: goes up with the next batch. */
@@ -290,12 +293,13 @@ async function send() {
 }
 
 async function push() {
-  if (!api || sending || !pulled) return // signed out, a send still waiting, or the opening sync not through yet
+  const a = api
+  if (!a || sending || !pulled) return // signed out, a send still waiting, or the opening sync not through yet
   try {
     await send()
-    done()
+    if (api === a) done()
   } catch (e) {
-    fail(e)
+    if (api === a) fail(e)
   }
 }
 

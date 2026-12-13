@@ -403,6 +403,39 @@ describe('cloud', () => {
     expect(c.cloud.state.value).toBe('out')
   })
 
+  test('signing out while a send waits for the cloud: its late failure leaves the device signed out, with no error', async () => {
+    const f = fakeCloud()
+    const c = await page()
+    await c.startCloud(f.load, deps())
+    await c.signIn()
+    f.fail.hang = true
+    local.setItem('smd-queue', '3.1')
+    await vi.advanceTimersByTimeAsync(5 * MIN)
+    const out = c.signOut()
+    await vi.advanceTimersByTimeAsync(3000)
+    await out
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(c.cloud.state.value).toBe('out')
+    expect(c.cloud.error.value).toBe('')
+  })
+
+  test('signing out while the Firebase code still loads at opening: stays signed out, the cloud too', async () => {
+    local.setItem('smd-cloud-on', '1')
+    const f = fakeCloud()
+    let loaded!: () => void
+    const slow = new Promise<void>((r) => (loaded = r))
+    const c = await page()
+    const start = c.startCloud(async () => (await slow, f.load()), deps())
+    await vi.advanceTimersByTimeAsync(0)
+    await c.signOut()
+    loaded()
+    await start
+    expect(c.cloud.state.value).toBe('out')
+    expect(local.getItem('smd-cloud-on')).toBeNull()
+    expect(local.getItem('smd-cloud-email')).toBeNull()
+    expect(f.calls.signOut).toBe(1)
+  })
+
   test('the browser’s days unreadable (a full disk): the settings still go up', async () => {
     hist.broken = true
     local.setItem('smd-tariff', '4,32')
