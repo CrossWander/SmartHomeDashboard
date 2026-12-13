@@ -41,30 +41,71 @@ function fakeStation({ connectFails = 0, serviceFails = 0, serviceAlwaysFails = 
   const heard: Record<string, () => void> = {}
   const device = {
     name: 'POWER-0084',
+    id: 'mine', // the browser's id of the user's own station
     gatt,
     addEventListener: vi.fn((type: string, cb: () => void) => (heard[type] = cb)),
     watchAdvertisements: vi.fn(async () => {}),
   }
   const requestDevice = vi.fn(async () => device)
-  const getDevices = allowed && (async () => allowed.map((name) => (name === device.name ? device : { ...device, name })))
+  // The user's own station is the last of its name; the others are other stations, a neighbour's F2400 has the same name.
+  const others: { name: string; id: string; gatt: { connected: boolean; connect: ReturnType<typeof vi.fn> } }[] = []
+  const getDevices =
+    allowed &&
+    (async () =>
+      allowed.map((name, i) => {
+        if (name === device.name && i === allowed.lastIndexOf(name)) return device
+        const other = { ...device, name, id: `other-${i}`, gatt: { connected: false, connect: vi.fn(async () => ((other.gatt.connected = true), server)), disconnect: vi.fn() } }
+        others.push(other)
+        return other
+      }))
   vi.stubGlobal('navigator', { bluetooth: { requestDevice, ...(getDevices && { getDevices }) } })
   /** The station turns up: switched on, or brought near. */
   const advertise = () => heard.advertisementreceived?.()
-  return { gatt, requestDevice, server, device, advertise }
+  return { gatt, requestDevice, server, device, advertise, others }
 }
 
 test('resume: the station the browser already allowed, found by its name and connected with no picker', async () => {
   const s = fakeStation({ allowed: ['POWER-0001', 'POWER-0084'] })
-  const done = createWebBluetoothTransport().resume!('POWER-0084')
+  const done = createWebBluetoothTransport().resume!('POWER-0084', 'mine')
   await vi.advanceTimersByTimeAsync(2000)
   await expect(done).resolves.toBe('connected')
   expect(s.requestDevice).not.toHaveBeenCalled()
   expect(s.gatt.connected).toBe(true)
 })
 
+test('resume connects the kept device, not another station with the same name; with none kept it connects nothing', async () => {
+  const s = fakeStation({ allowed: ['POWER-0084', 'POWER-0001', 'POWER-0084'] }) // a neighbour's F2400 first
+  const done = createWebBluetoothTransport().resume!('POWER-0084', 'mine')
+  await vi.advanceTimersByTimeAsync(2000)
+  await expect(done).resolves.toBe('connected')
+  expect(s.gatt.connected).toBe(true)
+  expect(s.others.every((o) => o.gatt.connect.mock.calls.length === 0)).toBe(true)
+
+  const t = createWebBluetoothTransport()
+  const lines: string[] = []
+  t.onLog?.((l) => lines.push(l))
+  fakeStation({ allowed: ['POWER-0084', 'POWER-0084'] })
+  await expect(t.resume!('POWER-0084', null)).resolves.toBe('unbound')
+  expect(lines.join('\n')).toMatch(/2 станції POWER-0084/)
+  fakeStation({ allowed: ['POWER-0001'] })
+  await expect(createWebBluetoothTransport().resume!('POWER-0084', null)).resolves.toBe('unknown')
+  fakeStation({ allowed: ['POWER-0084'] })
+  await expect(createWebBluetoothTransport().resume!('POWER-0084', 'gone')).resolves.toBe('unknown') // its permission was taken back
+})
+
+test('the device picked has the browser’s id; none before a pick', async () => {
+  fakeStation()
+  const t = createWebBluetoothTransport()
+  expect(t.deviceId!()).toBeNull()
+  const picked = t.connect()
+  await vi.advanceTimersByTimeAsync(2000)
+  await picked
+  expect(t.deviceId!()).toBe('mine')
+})
+
 test('resume: a station that is off is waited for, and connected once it turns up', async () => {
   const s = fakeStation({ allowed: ['POWER-0084'], connectFails: 1 })
-  const done = createWebBluetoothTransport().resume!('POWER-0084')
+  const done = createWebBluetoothTransport().resume!('POWER-0084', 'mine')
   await vi.advanceTimersByTimeAsync(60_000)
   expect(s.device.watchAdvertisements).toHaveBeenCalled()
   expect(s.gatt.connected).toBe(false)
@@ -76,7 +117,7 @@ test('resume: a station that is off is waited for, and connected once it turns u
 test('resume: disconnecting while the station that turned up is still being connected stops the tries, and leaves no link', async () => {
   const s = fakeStation({ allowed: ['POWER-0084'], connectFails: 2 })
   const t = createWebBluetoothTransport()
-  const done = t.resume!('POWER-0084')
+  const done = t.resume!('POWER-0084', 'mine')
   await vi.advanceTimersByTimeAsync(0)
   s.advertise()
   await vi.advanceTimersByTimeAsync(0) // the first try after it failed: the next waits 2 s
@@ -89,12 +130,12 @@ test('resume: disconnecting while the station that turned up is still being conn
 
 test('resume: a browser that keeps no allowed devices, or never allowed this one, or the picker opened meanwhile', async () => {
   fakeStation()
-  await expect(createWebBluetoothTransport().resume!('POWER-0084')).resolves.toBe('unsupported')
+  await expect(createWebBluetoothTransport().resume!('POWER-0084', 'mine')).resolves.toBe('unsupported')
   fakeStation({ allowed: ['POWER-0001'] })
-  await expect(createWebBluetoothTransport().resume!('POWER-0084')).resolves.toBe('unknown')
+  await expect(createWebBluetoothTransport().resume!('POWER-0084', 'mine')).resolves.toBe('unknown')
   const s = fakeStation({ allowed: ['POWER-0084'], connectFails: 1 })
   const t = createWebBluetoothTransport()
-  const waiting = t.resume!('POWER-0084')
+  const waiting = t.resume!('POWER-0084', 'mine')
   await vi.advanceTimersByTimeAsync(1000)
   const picked = t.connect()
   await vi.advanceTimersByTimeAsync(3000)
@@ -110,14 +151,14 @@ test('resume says in the log why it did not connect: what the browser remembers,
   fakeStation({ allowed: ['POWER-0001'] })
   let t = createWebBluetoothTransport()
   t.onLog?.((l) => lines.push(l))
-  await t.resume!('POWER-0084')
+  await t.resume!('POWER-0084', 'mine')
   expect(logged()).toMatch(/не пам’ятає станцію POWER-0084.*POWER-0001/)
 
   const s = fakeStation({ allowed: ['POWER-0084'], connectFails: 1 })
   s.device.watchAdvertisements.mockRejectedValueOnce(new DOMException('Not supported on this platform.', 'NotSupportedError'))
   t = createWebBluetoothTransport()
   t.onLog?.((l) => lines.push(l))
-  const done = t.resume!('POWER-0084')
+  const done = t.resume!('POWER-0084', 'mine')
   const check = expect(done).rejects.toThrow()
   await vi.advanceTimersByTimeAsync(20_000)
   await check

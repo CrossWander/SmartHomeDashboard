@@ -6,7 +6,9 @@ import EnergyView from './components/EnergyView.vue'
 import HomeBar, { NAV } from './components/HomeBar.vue'
 import HomeView from './components/HomeView.vue'
 import SiteSettingsView from './components/SiteSettingsView.vue'
+import StationCheck from './components/StationCheck.vue'
 import WallView from './components/WallView.vue'
+import { asking } from './devices/core/station'
 import { useStations } from './devices/core/stations'
 import { LINK } from './devices/core/transfer'
 import { watchTitle } from './devices/core/tabTitle'
@@ -105,6 +107,7 @@ const deviceTab = computed({
       </section>
       </main>
     </template>
+    <StationCheck v-if="asking" :q="asking" />
   </div>
 </template>
 

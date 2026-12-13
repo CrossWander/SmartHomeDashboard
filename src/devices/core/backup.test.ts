@@ -47,6 +47,14 @@ test('the Telegram bot key never goes into a backup, and a file cannot set it; t
   expect(saved).toEqual({ 'smd-queue': '3.1', 'smd-telegram': mine })
 })
 
+test('which Bluetooth device is the user’s station stays with this browser: its id means nothing in another one', async () => {
+  saved = { 'smd-queue': '14.1', 'smd-ble-id:POWER-0084': 'mine' }
+  expect((await makeBackup(1000)).local).toEqual({ 'smd-queue': '14.1' })
+  const file = { app: 'SmartHomeDashboard', saved: 1, local: { 'smd-queue': '3.1', 'smd-ble-id:POWER-0084': 'elsewhere' }, days: {} }
+  await restoreBackup(parseBackup(JSON.stringify(file))!)
+  expect(saved).toEqual({ 'smd-queue': '3.1', 'smd-ble-id:POWER-0084': 'mine' })
+})
+
 test('a backup holds the site’s own settings and every stored day; restoring puts back exactly them', async () => {
   saved = { 'smd-queue': '14.1', 'smd-stations': '[{"id":"POWER-0084","driver":"fossibot"}]', 'other-site': 'x' }
   days.set('history:POWER-0084:2026-12-09', [{ t: 1, soc: 50, inW: 0, outW: 100 }])

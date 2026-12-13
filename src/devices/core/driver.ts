@@ -4,7 +4,7 @@ import type { Point } from './history'
 import type { Reading, StationSettings } from './types'
 
 export type Support = 'ok' | 'no-api' | 'insecure'
-export type Resumed = 'connected' | 'unsupported' | 'unknown' | 'cancelled'
+export type Resumed = 'connected' | 'unsupported' | 'unknown' | 'unbound' | 'cancelled'
 
 /** The link to one station. It can only ask for the two readings — it never accepts arbitrary bytes. */
 export interface Transport {
@@ -14,11 +14,14 @@ export interface Transport {
   /** Connects again to the device picked earlier, without a picker. */
   reconnect(): Promise<void>
   /**
-   * Connects to the station the browser already allowed, found by its name, with no picker; while it is off or away,
+   * Connects to the station the browser already allowed, the device `deviceId`, with no picker; while it is off or away,
    * waits for it to turn up. unsupported: the browser keeps no allowed devices (Chrome: a flag); unknown: it never
-   * allowed this one; cancelled: connect or disconnect came first. Absent: the link cannot.
+   * allowed this one; unbound: no device kept yet, and the name alone tells no station (every F2400 is «POWER-0084»);
+   * cancelled: connect or disconnect came first. Absent: the link cannot.
    */
-  resume?(name: string): Promise<Resumed>
+  resume?(name: string, deviceId: string | null): Promise<Resumed>
+  /** The browser's own id of the device connected last, one per device and site; absent: the link has no such id. */
+  deviceId?(): string | null
   read(kind: 'status' | 'settings'): Promise<void>
   onData(cb: (chunk: Uint8Array) => void): void
   onDisconnect(cb: () => void): void

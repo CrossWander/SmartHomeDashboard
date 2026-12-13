@@ -23,6 +23,19 @@ const SHARE_RETRY_MS = 3000
 const SHARE_LAST_TRY_MS = 30_000
 const CLOUD_LIVE_MS = 3 * 60_000 // a reading from the cloud this old still counts as the station now
 const shareKey = (id: string) => `smd-share-link:${id}`
+// The name is not the station: every F2400 calls itself «POWER-0084», and a neighbour's shows up in the browser's list too.
+// So this browser keeps the id of the device the user said is theirs, and connects by itself only to that one.
+export const deviceKey = (id: string) => `smd-ble-id:${id}`
+function readDevice(id: string | null): string | null {
+  try {
+    return id ? localStorage.getItem(deviceKey(id)) : null
+  } catch {
+    return null
+  }
+}
+
+/** «Це ваша станція?» after the picker, for a device not confirmed on this browser. One at a time: there is one picker. */
+export const asking = shallowRef<{ name: string; soc: number; inW: number; outW: number; other: boolean; answer(mine: boolean): void } | null>(null)
 function readShare(id: string | null): boolean {
   try {
     return !!id && localStorage.getItem(shareKey(id)) === '1'
@@ -174,6 +187,8 @@ export function createStation<S extends Reading, C extends StationSettings>(
   let cycles = 0
   let reading = false // a minute's tries still going: the next minute skips its reading
   let answered: ((kind: 'status' | 'settings') => void) | null = null
+  let checking = false
+  let checked: S | null = null
 
   t.onData((chunk) => {
     bytesIn.value += chunk.length
@@ -185,6 +200,11 @@ export function createStation<S extends Reading, C extends StationSettings>(
     }
     if (parser.rejected > rejected.value) note(`Відкинуто кадр (${parser.rejected})`)
     for (const r of readings) {
+      if (checking) {
+        if ('status' in r) checked = r.status // shown in the question; nothing is recorded before the answer
+        answered?.('status' in r ? 'status' : 'settings')
+        continue
+      }
       if ('status' in r) {
         const s = r.status
         const now = Date.now()
@@ -337,6 +357,17 @@ export function createStation<S extends Reading, C extends StationSettings>(
       const refused =
         id.value === null ? (o.bind?.(ble) ?? null) : ble === id.value ? null : `Це станція ${ble}, а не ${id.value}. Щоб читати її, додайте її як нову станцію на головній.`
       if (refused) return refuse(refused)
+      const device = t.deviceId?.() ?? null
+      const kept = readDevice(id.value ?? ble)
+      if (device !== null && device !== kept) {
+        const mine = await isMine(ble, kept !== null)
+        if (mine !== true) return refuse(mine === null ? 'Станція не відповіла. Спробуйте ще раз.' : `Добре, це не ваша. Натисніть «Підключити станцію» й виберіть у списку іншу ${ble}.`)
+        try {
+          localStorage.setItem(deviceKey(ble), device)
+        } catch {
+          // asked again next time
+        }
+      }
       if (id.value === null) {
         id.value = ble
         load(ble)
@@ -346,6 +377,21 @@ export function createStation<S extends Reading, C extends StationSettings>(
     } catch (e) {
       state.value = 'idle'
       lastError.value = explainConnectError(e)
+    }
+  }
+
+  /** Reads the charge, then asks; null: the device did not answer. */
+  async function isMine(ble: string, other: boolean): Promise<boolean | null> {
+    checking = true
+    parser = driver.parser()
+    try {
+      if (!(await ask('status')) || !checked) return null
+      const s = checked
+      return await new Promise<boolean>((answer) => (asking.value = { name: ble, soc: s.soc, inW: s.inTotal, outW: s.outTotal, other, answer }))
+    } finally {
+      checking = false
+      checked = null
+      asking.value = null
     }
   }
 
@@ -364,10 +410,12 @@ export function createStation<S extends Reading, C extends StationSettings>(
     if (state.value !== 'idle' || !id.value || !t.resume) return
     waiting.value = true
     try {
-      const r = await t.resume(id.value)
+      const r = await t.resume(id.value, readDevice(id.value))
       remembers.value = r !== 'unsupported'
       if (r === 'connected' && state.value === 'idle') begin(id.value)
       if (r === 'unknown') lastError.value = 'Браузер не пам’ятає цю станцію — натисніть «Підключити станцію» і виберіть її ще раз.'
+      if (r === 'unbound')
+        lastError.value = `Натисніть «Підключити станцію» й виберіть свою: у станцій цієї моделі однакове ім’я ${id.value}, тож сайт тепер запам’ятовує саму станцію.`
     } catch (e) {
       const why = `Автопідключення не вдалося: ${(e as Error)?.message || e}`
       note(why)

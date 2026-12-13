@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { bluetoothSupport } from '../fossibot/ble'
 import { fossibotF2400 } from '../fossibot/driver'
 import type { Transport } from './driver'
-import { createStation, explainConnectError } from './station'
+import { asking, createStation, explainConnectError } from './station'
 import { frame, regsFrom } from '../fossibot/fixtures'
 import type { Point, RawMinute } from './history'
 import type { Live } from './cloud/cloud'
@@ -92,7 +92,7 @@ describe('resume', () => {
     const done = st.resume()
     expect(st.waiting.value).toBe(true) // «Чекаю станцію»
     await done
-    expect(t.resume).toHaveBeenCalledWith(ID)
+    expect(t.resume).toHaveBeenCalledWith(ID, null)
     expect([st.state.value, st.waiting.value, st.remembers.value]).toEqual(['connected', false, true])
     await vi.advanceTimersByTimeAsync(10)
     expect(st.status.value).not.toBeNull()
@@ -502,6 +502,97 @@ describe('createStation', () => {
     await vi.advanceTimersByTimeAsync(120_000)
     expect(t.reads.length).toBe(reads)
     expect(t.reconnect).not.toHaveBeenCalled()
+  })
+})
+
+describe('the station itself, not its name: every F2400 is «POWER-0084», a neighbour’s too', () => {
+  const keep = () => {
+    const kept = new Map<string, string>()
+    vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) })
+    return kept
+  }
+  /** The browser's id of the device picked: one per device and site. */
+  const withDevice = (dev: string) => Object.assign(fakeTransport(), { deviceId: vi.fn(() => dev) })
+
+  test('a device not confirmed on this browser: its charge is asked about, nothing is recorded until «Так», then it is kept', async () => {
+    const kept = keep()
+    const t = withDevice('mine')
+    t.answering = true
+    const st = createStation(fossibotF2400, t, { support: ok })
+    const done = st.connect()
+    await vi.advanceTimersByTimeAsync(10)
+    expect(asking.value).toMatchObject({ name: ID, soc: 41, other: false })
+    expect([st.state.value, st.id.value, st.status.value]).toEqual(['connecting', null, null])
+    await vi.advanceTimersByTimeAsync(120_000) // the user looks at the station's screen
+    expect([storage.savedIds, storage.raw, lived]).toEqual([[], [], []])
+    asking.value!.answer(true)
+    await done
+    expect(asking.value).toBeNull()
+    expect([st.state.value, st.id.value]).toEqual(['connected', ID])
+    expect(kept.get(`smd-ble-id:${ID}`)).toBe('mine')
+    await vi.advanceTimersByTimeAsync(10)
+    expect(st.status.value?.soc).toBe(41)
+  })
+
+  test('«Ні, інша»: let go, nothing kept, a new station stays new and says to pick another', async () => {
+    const kept = keep()
+    const t = withDevice('neighbour')
+    t.answering = true
+    const st = createStation(fossibotF2400, t, { support: ok })
+    const done = st.connect()
+    await vi.advanceTimersByTimeAsync(10)
+    asking.value!.answer(false)
+    await done
+    expect([st.state.value, st.id.value, st.status.value, asking.value]).toEqual(['idle', null, null, null])
+    expect(st.lastError.value).toMatch(/виберіть .*іншу/)
+    expect(t.disconnect).toHaveBeenCalled()
+    expect([...kept.keys()]).toEqual([])
+    expect(storage.loads).toEqual([])
+  })
+
+  test('the device confirmed before is taken at once; another with the same name is asked about again, and kept off', async () => {
+    const kept = keep()
+    kept.set(`smd-ble-id:${ID}`, 'mine')
+    const t = withDevice('mine')
+    t.answering = true
+    const st = createStation(fossibotF2400, t, { support: ok, id: ID, persist: false })
+    await st.connect()
+    expect([st.state.value, asking.value]).toEqual(['connected', null])
+    st.disconnect()
+    t.deviceId.mockReturnValue('neighbour')
+    const done = st.connect()
+    await vi.advanceTimersByTimeAsync(10)
+    expect(asking.value).toMatchObject({ name: ID, other: true })
+    asking.value!.answer(false)
+    await done
+    expect(st.state.value).toBe('idle')
+    expect(kept.get(`smd-ble-id:${ID}`)).toBe('mine')
+  })
+
+  test('a device that does not answer is not asked about: it is let go with a reason', async () => {
+    keep()
+    const t = withDevice('mine') // not answering
+    const st = createStation(fossibotF2400, t, { support: ok })
+    const done = st.connect()
+    await vi.advanceTimersByTimeAsync(9000)
+    await done
+    expect([st.state.value, st.id.value, asking.value]).toEqual(['idle', null, null])
+    expect(st.lastError.value).toMatch(/не відповіла/)
+  })
+
+  test('opening the site connects only to the kept device; with none kept it connects nothing and asks to pick', async () => {
+    const kept = keep()
+    const t = Object.assign(withDevice('mine'), { resume: vi.fn(async () => 'unbound' as const) })
+    const st = createStation(fossibotF2400, t, { support: ok, id: ID, persist: false })
+    await st.resume()
+    expect(t.resume).toHaveBeenLastCalledWith(ID, null)
+    expect(st.state.value).toBe('idle')
+    expect(st.lastError.value).toMatch(/однакове ім’я/)
+    kept.set(`smd-ble-id:${ID}`, 'mine')
+    t.resume.mockResolvedValueOnce('connected' as never)
+    await st.resume()
+    expect(t.resume).toHaveBeenLastCalledWith(ID, 'mine')
+    expect(st.state.value).toBe('connected')
   })
 })
 

@@ -33,6 +33,7 @@ import TelegramCard from './TelegramCard.vue'
 import AccountButton from './AccountButton.vue'
 import HomeBar from './HomeBar.vue'
 import { shown } from './theme'
+import StationCheck from './StationCheck.vue'
 import { cloud } from '../devices/core/cloud/cloud'
 import DiagnosticsView from './DiagnosticsView.vue'
 import { persisted } from '../devices/core/persist'
@@ -796,6 +797,18 @@ describe('DevicePage', () => {
     expect(html).toMatch(/<a class="back" href="#" aria-label="Назад — Огляд"[^>]*>.*Огляд<\/a>/s)
     expect(html).not.toMatch(/aria-label="Шлях"/) // no crumbs: the top menu says where you are
     expect(html).not.toMatch(/Рівень деталізації/)
+  })
+})
+
+describe('StationCheck', () => {
+  const q = { name: 'POWER-0084', soc: 94.9, inW: 451, outW: 0, other: false, answer: () => {} }
+  test('asks whether the station picked is the user’s, by the charge on its screen; says why it asks', async () => {
+    const t = text(await render(StationCheck, { q }))
+    expect(t).toMatch(/Це ваша станція\?/)
+    expect(t).toMatch(/однакове ім’я POWER-0084/)
+    expect(t).toMatch(/95 % · отримує 451 W · віддає 0 W/)
+    expect(t).toMatch(/Так, це моя.*Ні, інша/)
+    expect(text(await render(StationCheck, { q: { ...q, other: true } }))).toMatch(/не та POWER-0084 ?, що підключалась тут раніше/)
   })
 })
 

@@ -19,6 +19,8 @@ declare global {
     getPrimaryService(uuid: string): Promise<BluetoothRemoteGATTService>
   }
   interface BluetoothDevice extends EventTarget {
+    /** The browser's own, one per device and site, the same in later visits. */
+    readonly id: string
     readonly name?: string
     readonly gatt?: BluetoothRemoteGATTServer
     /** Chrome with the new permissions backend: fires «advertisementreceived» while the device is on and near. */
@@ -160,11 +162,17 @@ export function createWebBluetoothTransport(): Transport {
       }
       return picked.name ?? 'FOSSiBOT'
     },
-    async resume(name): Promise<Resumed> {
+    async resume(name, deviceId): Promise<Resumed> {
       const bt = globalThis.navigator?.bluetooth
       if (!bt?.getDevices) return 'unsupported'
       const kept = await bt.getDevices()
-      const d = kept.find((x) => x.name === name)
+      // By the device, not the name: every F2400 is «POWER-0084», and the browser may keep a neighbour's from the list.
+      const same = kept.filter((x) => x.name === name).length
+      if (!deviceId && same) {
+        logCb(`Браузер пам’ятає ${same > 1 ? `${same} ${same < 5 ? 'станції' : 'станцій'} ${name}` : `станцію ${name}`}, а котра ваша — ще не сказано: виберіть її у списку`)
+        return 'unbound'
+      }
+      const d = kept.find((x) => x.id === deviceId)
       if (!d) {
         logCb(`Браузер не пам’ятає станцію ${name}${kept.length ? ` (пам’ятає: ${kept.map((x) => x.name ?? '?').join(', ')})` : ''}`)
         return 'unknown'
@@ -241,6 +249,7 @@ export function createWebBluetoothTransport(): Transport {
         if (waiting === stop) waiting = null
       }
     },
+    deviceId: () => device?.id ?? null,
     read(kind) {
       // GATT allows one operation at a time, so writes are chained.
       const p = queue.then(() => writer!.writeValue(readCommand(kind)))

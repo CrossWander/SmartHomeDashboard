@@ -9,7 +9,8 @@ export type Backup = { app: typeof APP; saved: number; local: Record<string, str
 const own = (k: string) => k.startsWith('smd-') && !k.startsWith('smd-cloud-')
 // Nor the Telegram bot's key, either way: a file must not hand it out, and a file handed over must not point the
 // notifications at someone else's bot. This device keeps its own; an older file with the key restores without it.
-const carried = (k: string) => own(k) && k !== 'smd-telegram'
+// Nor which Bluetooth device is the station (smd-ble-id:…): the browser's own id, meaningless in another browser.
+const carried = (k: string) => own(k) && k !== 'smd-telegram' && !k.startsWith('smd-ble-id:')
 const isDay = (k: string) => k.startsWith('history:') || k.startsWith('raw:')
 const isMap = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 /** Every entry a minute of its kind: one broken entry would make the history unreadable for good once written back. */
