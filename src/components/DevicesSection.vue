@@ -101,7 +101,7 @@ const ICON = {
           <button type="button" class="ghost" :disabled="adding" @click="add">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>Додати станцію
           </button>
-          <p class="note">{{ addError || (cards.length ? 'Ще одна станція поруч — виберіть її у списку Bluetooth. У кожної своя історія.' : 'FOSSiBOT F2400 поруч — виберіть її у списку Bluetooth.') }}</p>
+          <p class="note">{{ addError || (cards.length ? 'Ще одна станція поруч — виберіть її у списку Bluetooth. У кожної своя історія.' : 'Станція поруч — виберіть її у списку Bluetooth.') }}</p>
         </div>
         <div class="device later">Інвертор, батарея дому, розетки й інші пристрої з’являться тут після підключення Home Assistant — такою самою карткою.</div>
       </div>

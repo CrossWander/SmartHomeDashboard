@@ -920,7 +920,7 @@ describe('a new visitor, no station yet', () => {
     try {
       const devices = text(await render(DevicesSection, { mode: 'simple' }))
       expect(devices).toMatch(/Пристрої · 0/)
-      expect(devices).toMatch(/Додати станцію FOSSiBOT F2400 поруч — виберіть її у списку Bluetooth/)
+      expect(devices).toMatch(/Додати станцію Станція поруч — виберіть її у списку Bluetooth\./)
       expect(devices).not.toMatch(/Не підключено|підключіть станцію/)
       expect(text(await render(ConnectionBar, {}))).toMatch(/Станцій ще немає .* Додати станцію/)
       expect(text(await render(HomeView, { mode: 'simple' }))).toMatch(/Станцій ще немає Додайте станцію — .* Уже додавали на іншому пристрої\? Увійдіть \(значок угорі праворуч\) — вона з’явиться тут\./)
