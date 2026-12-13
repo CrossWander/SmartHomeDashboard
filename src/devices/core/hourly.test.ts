@@ -80,6 +80,9 @@ describe('houseForecast', () => {
     const f = houseForecast(days, at(11, 50), true, [one, { ...low, name: 'Кухня' }])
     expect(f.days[0].hours[14].soc).toBe(64) // 88 % and 40 % of the same capacity
     expect(f.verdict?.text).toMatch(/^близько 16:05 Кухня розрядиться до 10 % і вимкне розетки/)
+    // A name is not declined: «станції «Кухня»», not «на Кухня».
+    expect(f.verdict?.text).toMatch(/тримайте навантаження станції «Кухня» до \d+ W\.$/)
+    expect(f.needs.find((n) => !n.ok)?.tip).toMatch(/тримайте навантаження станції «Кухня» до \d+ W/)
   })
 
   test('no station on line, or what one spends itself not known yet: the schedule alone, no verdict', () => {

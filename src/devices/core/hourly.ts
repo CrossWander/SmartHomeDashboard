@@ -332,7 +332,8 @@ export function houseForecast(
     } else {
       const b = bad.b
       const maxLoadW = maxLoad(bad, start, end)
-      const fix = maxLoadW >= 10 ? `Щоб вистачило, тримайте навантаження${many ? ` на ${b.name}` : ''} до ${maxLoadW} W.` : 'Навіть без навантаження не вистачить.'
+      // The name is the user's and is not declined: «станції «Кухня»».
+      const fix = maxLoadW >= 10 ? `Щоб вистачило, тримайте навантаження${many ? ` станції «${b.name}»` : ''} до ${maxLoadW} W.` : 'Навіть без навантаження не вистачить.'
       verdict = {
         ok: false,
         head: 'Заряду не вистачить:',
@@ -361,10 +362,10 @@ export function houseForecast(
       const bad = shortIn(start, end)
       const need = Math.ceil((needWh / cap) * 100)
       const load = bad ? maxLoad(bad, start, end) : 0
-      const on = many && bad ? ` на ${bad.b.name}` : ''
+      const on = many && bad ? ` станції «${bad.b.name}»` : ''
       // Ahead there is power to charge by then; in the one now only the load can change.
       const charge = !now && need <= 100 ? `зарядіть до ${need} % до ${clock(new Date(start))}` : ''
-      const keep = load >= 10 ? `тримайте${charge ? '' : ' навантаження'}${on} до ${load} W` : ''
+      const keep = load >= 10 ? `тримайте${charge && !on ? '' : ' навантаження'}${on} до ${load} W` : ''
       return {
         when: now ? `зараз — до ${dayClock(new Date(end), nowMs)}` : `${dayWord(start)} ${clock(new Date(start))}–${clock(new Date(end))}`,
         need,
