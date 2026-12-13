@@ -58,6 +58,11 @@ describe('actualDay', () => {
     expect(f.segments.map((x) => x.kind)).toEqual(['on', 'off', 'on', 'off', 'on', 'off'])
   })
 
+  test('one reading a minute: a minute is recorded only when the next reading comes, so the newest is up to 3 min old and still seen', () => {
+    const f = actualDay([day(OFF)], D, NOW + M + 20_000, scheduled)! // newest minute 20:34, now 20:36:20
+    expect(f.segments.filter((x) => x.kind === 'unseen')).toEqual([])
+  })
+
   test('the house has power while any station sees the grid; too little recorded today: nothing to compare', () => {
     const f = actualDay([day([[600, 700]]), day([])], D, NOW, scheduled)!
     expect(f.segments).toEqual([{ from: D, to: NOW, kind: 'on' }])

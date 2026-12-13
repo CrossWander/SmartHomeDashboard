@@ -45,9 +45,10 @@ export function actualDay(histories: Point[][], dayStart: number, nowMs: number,
         light[i] = (i < ix(p.t) ? prev!.grid! : p.grid) || (light[i] ?? false)
       }
     })
-    // The latest reading likewise up to now: the next one is not due yet.
+    // The latest reading likewise up to now: the next one is not due yet. A minute is recorded once the next reading
+    // comes, so the newest is a minute older still.
     const last = points.at(-1)
-    if (last?.grid !== undefined && nowMs - last.t <= SKIP)
+    if (last?.grid !== undefined && nowMs - last.t <= SKIP + MIN)
       for (let i = Math.max(0, ix(last.t) + 1); i < n; i++) {
         seen[i] = true
         light[i] = last.grid || (light[i] ?? false)
