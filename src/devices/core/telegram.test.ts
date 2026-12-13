@@ -64,3 +64,16 @@ test('no code sent yet, a wrong token, or something that is not a token at all',
   for (const bad of ['', 'hello', '123/../x:y', '123456:abc?x=1']) expect(await findChat(bad, '482193'), bad).toEqual({ error: expect.stringMatching(/^Це не схоже на токен/) })
   expect(fetch).not.toHaveBeenCalled() // it goes into the address: checked first
 })
+
+test('set up in another window of the site: taken over here, where the notifications may be sent from', async () => {
+  vi.resetModules()
+  const saved: Record<string, string> = {}
+  let onStorage: ((e: { key: string | null }) => void) | undefined
+  vi.stubGlobal('localStorage', { getItem: (k: string) => saved[k] ?? null, setItem: (k: string, v: string) => (saved[k] = v) })
+  vi.stubGlobal('addEventListener', (type: string, cb: typeof onStorage) => type === 'storage' && (onStorage = cb))
+  const { telegram } = await import('./telegram')
+  expect(telegram.value.chat).toBe('')
+  saved['smd-telegram'] = JSON.stringify({ token: TOKEN, chat: '42', name: 'Павло' }) // written by the other window
+  onStorage?.({ key: 'smd-telegram' })
+  expect(telegram.value).toEqual({ token: TOKEN, chat: '42', name: 'Павло' })
+})

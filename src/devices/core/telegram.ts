@@ -26,6 +26,10 @@ watch(telegram, (v) => {
     // Storage off or full: it lasts this visit.
   }
 })
+// Set up in another window of the site: only one of them sends (see scenarios.ts), and it may be the other one.
+globalThis.addEventListener?.('storage', (e) => {
+  if (e.key === KEY) telegram.value = read()
+})
 
 // The token goes into the address: only what a token looks like ("123456:AA…").
 const TOKEN = /^\d+:[\w-]+$/
