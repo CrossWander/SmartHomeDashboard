@@ -708,6 +708,15 @@ describe('ScheduleCard', () => {
     expect(t).not.toMatch(/Заряду вистачить|≈/)
     expect(t).toMatch(/Станція не на зв’язку з сайтом — тому заряд далі не рахую/)
   })
+  test('a visitor with no station yet: asked to connect one, not told it is off line', async () => {
+    const blank = station('idle')
+    blank.deviceName.value = null
+    for (const t of [text(await card([])), text(await card([blank]))]) {
+      expect(t).toMatch(/О 13:00 світло зникне на 6 год 30 хв\./)
+      expect(t).toMatch(/Підключіть станцію — і тут буде її заряд по годинах\./)
+      expect(t).not.toMatch(/не на зв’язку/)
+    }
+  })
   test('nothing without a queue; on «Огляд» a field for it in its place', async () => {
     expect(await render(ScheduleCard, { stations: [] })).not.toMatch(/Світло і заряд|Графік відключень/)
     const html = await render(ScheduleCard, { stations: [], askQueue: true })

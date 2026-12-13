@@ -116,8 +116,12 @@ const problem = computed(() => {
   return fetched.value ? 'Графіка на сьогодні ще немає.' : 'Завантажую графік…'
 })
 
+// No station connected here ever (a new visitor who typed the queue): there is none to be off line.
+const noStation = computed(() => !props.stations.some((st) => st.deviceName.value))
 const why = computed(() =>
-  f.value.charge === 'offline'
+  noStation.value
+    ? 'Підключіть станцію — і тут буде її заряд по годинах.'
+    : f.value.charge === 'offline'
     ? `${many.value ? 'Жодна станція не на зв’язку' : 'Станція не на зв’язку'} з сайтом — тому заряд далі не рахую. Підключіть її, і він з’явиться тут.`
     : 'Ще не знаю, скільки станція бере сама, — заряд далі порахую після першого відключення, яке побачить сайт.',
 )
