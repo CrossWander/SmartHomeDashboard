@@ -72,7 +72,7 @@ const wMax = computed(() => Math.max(100, Math.ceil(Math.max(0, ...points.value.
           <span><i class="sq" style="background: #2C4A75"></i>вхід, W</span>
           <span><i class="sq off"></i>без світла</span>
         </div>
-        <div class="seg small" role="group" aria-label="Період">
+        <div class="seg small many" role="group" aria-label="Період">
           <button v-for="r in RANGES" :key="r.id" :aria-pressed="range === r.id" @click="range = r.id">{{ r.label }}</button>
         </div>
       </div>

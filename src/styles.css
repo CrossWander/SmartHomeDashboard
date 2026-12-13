@@ -59,6 +59,9 @@ a { color: var(--link); }
 .seg { display: inline-flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); }
 .seg button { min-height: 38px; padding: 0 14px; border-radius: 9px; background: transparent; color: var(--text-2); font-size: 14px; }
 .seg button[aria-pressed="true"] { background: var(--text); color: var(--bg); }
+/* Many options: wraps on a narrow phone instead of pushing the page sideways (4–5 of them at 320 px). */
+.seg.many { flex-wrap: wrap; max-width: 100%; }
+.seg.many button { flex: 1 1 auto; } /* wrapped rows fill the width evenly; in one row nothing changes */
 
 .card { padding: 22px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); }
 .label { font-size: 14px; color: var(--muted); }

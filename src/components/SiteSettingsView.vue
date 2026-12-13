@@ -92,7 +92,7 @@ async function restore(e: Event) {
     <section class="card stack">
       <h2>Схема потоків енергії</h2>
       <p class="muted">Як показати в огляді станції, звідки приходить і куди йде енергія: схемою або просто текстом. Для всіх станцій.</p>
-      <div class="seg" role="group" aria-label="Схема потоків енергії">
+      <div class="seg many" role="group" aria-label="Схема потоків енергії">
         <button v-for="v in FLOW_VIEWS" :key="v.id" type="button" :aria-pressed="flowView === v.id" @click="flowView = v.id">{{ v.label }}</button>
       </div>
     </section>

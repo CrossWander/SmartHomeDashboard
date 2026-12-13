@@ -27,9 +27,10 @@ const full = computed(() => {
 
 <style scoped>
 .rows { font-size: 14px; }
-.rows div { display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+/* A value that does not fit beside its label goes under it, to the right: at 320 px rather than pushing the page sideways. */
+.rows div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .rows div:last-child { border-bottom: 0; }
 .rows span { color: var(--text-2); }
-.rows b { white-space: nowrap; }
+.rows b { margin-left: auto; text-align: right; }
 p { margin: 0; font-size: 14px; }
 </style>
