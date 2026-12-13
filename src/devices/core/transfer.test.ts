@@ -35,6 +35,12 @@ test('a settings link carries the settings and nothing else, and reads back the 
   })
 })
 
+test('the names go without the station this device connected last: the other device would start with it in its list', async () => {
+  saved = { 'smd-station-names': JSON.stringify({ last: 'POWER-0084', names: { 'POWER-0084': 'Кухня' } }) }
+  const s = await readSettingsLink(hashOf(await settingsLink('https://x.github.io/SmartHomeDashboard/')))
+  expect(JSON.parse(s!['smd-station-names'])).toEqual({ names: { 'POWER-0084': 'Кухня' } })
+})
+
 test('applying puts in the other device’s settings: one it has not set is unset here too, history stays', () => {
   saved = { 'smd-tariff': '4.32', 'smd-queue': '3.2', 'smd-days:POWER-0084': '{}' }
   applySettings({ 'smd-queue': '17.1' })

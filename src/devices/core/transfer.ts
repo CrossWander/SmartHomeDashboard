@@ -11,6 +11,16 @@ const fromB64url = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').repl
 /** This device's settings as a link to `base` (the site's address). Compressed: a shorter link is an easier QR code. */
 export async function settingsLink(base: string): Promise<string> {
   const s = Object.fromEntries(SETTINGS.flatMap((k) => (localStorage.getItem(k) === null ? [] : [[k, localStorage.getItem(k)!]])))
+  // The names, not the station this device connected last: a device with no list yet would start with it in its own.
+  try {
+    const n = JSON.parse(s['smd-station-names'] ?? 'null')
+    if (n && typeof n === 'object' && 'last' in n) {
+      delete n.last
+      s['smd-station-names'] = JSON.stringify(n)
+    }
+  } catch {
+    /* sent as it is */
+  }
   const packed = await new Response(new Response(JSON.stringify(s)).body!.pipeThrough(new CompressionStream('deflate'))).arrayBuffer()
   return `${base}${LINK}${toB64url(new Uint8Array(packed))}`
 }
