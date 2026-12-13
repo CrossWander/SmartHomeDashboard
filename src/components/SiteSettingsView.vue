@@ -9,6 +9,7 @@ import { clock } from '../devices/core/runway'
 import { useSchedule, validQueue } from '../devices/core/schedule'
 import { settingsLink } from '../devices/core/transfer'
 import { renderSVG } from 'uqr'
+import CloudCard from './CloudCard.vue'
 import ScenariosView from './ScenariosView.vue'
 import { FLOW_VIEWS, flowView } from './flowView'
 
@@ -122,6 +123,8 @@ async function restore(e: Event) {
         опубліковано; поки що — між браузерами цього комп’ютера.
       </p>
     </section>
+
+    <CloudCard />
 
     <section class="card stack">
       <h2>Резервна копія</h2>

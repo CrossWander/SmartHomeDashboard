@@ -27,6 +27,8 @@ import ScenarioList from './ScenarioList.vue'
 import SettingsView from './SettingsView.vue'
 import SiteSettingsView from './SiteSettingsView.vue'
 import TelegramCard from './TelegramCard.vue'
+import CloudCard from './CloudCard.vue'
+import { cloud } from '../devices/core/cloud/cloud'
 import DiagnosticsView from './DiagnosticsView.vue'
 import { persisted } from '../devices/core/persist'
 import { telegram } from '../devices/core/telegram'
@@ -709,6 +711,33 @@ describe('settings: the site’s apart from the station’s', () => {
       expect(t).not.toMatch(/BotFather|123456:AAbb/) // the token is not shown again
     } finally {
       telegram.value = { token: '', chat: '', name: '' }
+    }
+  })
+  test('«Хмара»: none without Firebase keys; signed out, signed in and failing each say what to do', async () => {
+    vi.stubGlobal('location', { search: '', hash: '' })
+    try {
+      cloud.state.value = 'off'
+      expect(text(await render(CloudCard, {}))).not.toMatch(/Хмара/)
+      cloud.state.value = 'out'
+      expect(text(await render(SiteSettingsView, { mode: 'simple' }))).toMatch(/Перенести на інший пристрій.*Хмара.*Резервна копія/)
+      expect(text(await render(CloudCard, {}))).toMatch(/Хмара Увійдіть через Google — налаштування, історія й підсумки за місяці збережуться у вашому акаунті: браузер їх не зітре, а на іншому пристрої вони з’являться після входу\. Увійти через Google/)
+      cloud.error.value = 'Хмара цього сайту — лише для власника.'
+      expect(text(await render(CloudCard, {}))).toMatch(/Хмара Хмара цього сайту — лише для власника\. Увійдіть через Google/)
+      cloud.state.value = 'on'
+      cloud.error.value = ''
+      cloud.email.value = 'me@example.com'
+      cloud.synced.value = new Date(2026, 11, 13, 10, 5).getTime()
+      const on = text(await render(CloudCard, {}))
+      expect(on).toMatch(/Зберігається в акаунті me@example\.com\. Остання синхронізація о 10:05\. Вийти Дані на цьому пристрої лишаться\./)
+      expect(on).not.toMatch(/Увійти/)
+      cloud.state.value = 'error'
+      cloud.error.value = 'Немає інтернету — синхронізую, коли з’явиться.'
+      expect(text(await render(CloudCard, {}))).toMatch(/Хмара Немає інтернету — синхронізую, коли з’явиться\. Вийти/)
+    } finally {
+      cloud.state.value = 'off'
+      cloud.error.value = ''
+      cloud.email.value = ''
+      cloud.synced.value = null
     }
   })
   test('a station’s «Налаштування»: only what is its own', async () => {
