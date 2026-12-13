@@ -38,6 +38,7 @@ import { telegram } from '../devices/core/telegram'
 import StationAbout from './StationAbout.vue'
 import StationSettingsList from './StationSettingsList.vue'
 import StationView from './StationView.vue'
+import ConnectionInfo from './ConnectionInfo.vue'
 
 const render = (c: Component, props: Record<string, unknown>) => renderToString(createSSRApp({ render: () => h(c, props) }))
 const text = (html: string) => html.replace(/<!--.*?-->/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
@@ -933,6 +934,15 @@ describe('«Діагностика»: whether the browser keeps the recordings',
   })
 })
 
+test('«Зв’язок» with the station not held: read once a minute, not every 3 s', async () => {
+  const st = useStation()
+  st.share.value = true
+  const t = text(await render(ConnectionInfo, {}))
+  st.share.value = false
+  expect(t).toMatch(/Опитування раз на хвилину, між читаннями станція вільна/)
+  expect(t).toMatch(/Читання налаштувань раз на 5 хв/)
+})
+
 describe('a station live from the cloud', () => {
   const fed = () => {
     const st = useStation()
@@ -949,6 +959,15 @@ describe('a station live from the cloud', () => {
     st.history.value = []
     st.recent.value = []
   }
+
+  test('«Зв’язок» says the numbers come through the cloud, not «не підключено»', async () => {
+    const st = fed()
+    try {
+      expect(text(await render(ConnectionInfo, {}))).toMatch(/Стан через інший пристрій, із хмари/)
+    } finally {
+      reset(st)
+    }
+  })
 
   test('the device cards count it as current, not as last seen', async () => {
     const st = fed()

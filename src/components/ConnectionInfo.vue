@@ -3,7 +3,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useStation } from '../devices/core/stations'
 
-const { state, deviceName, lastUpdate, bytesIn, rejected, crcIgnored, disconnect } = useStation()
+const { state, share, source, live, deviceName, lastUpdate, bytesIn, rejected, crcIgnored, disconnect } = useStation()
 
 const now = ref(Date.now())
 let tick = 0
@@ -18,6 +18,13 @@ const STATE = {
   reconnecting: { text: 'зв’язок втрачено, перепідключаюсь', tone: 'warn' },
 } as const
 
+// Bluetooth here not in use while another device sends the station's numbers through the account: that is the link.
+const shown = computed(() =>
+  source.value === 'cloud' && live.value && (state.value === 'idle' || state.value === 'unsupported')
+    ? { text: 'через інший пристрій, із хмари', tone: 'ok' }
+    : STATE[state.value],
+)
+
 const ago = computed(() => {
   if (lastUpdate.value === null) return 'ще не було'
   const s = Math.max(0, Math.round((now.value - lastUpdate.value) / 1000))
@@ -30,9 +37,9 @@ const ago = computed(() => {
     <h2 id="link-h">Зв’язок</h2>
     <dl>
       <div><dt>Bluetooth</dt><dd>{{ deviceName ?? '—' }}</dd></div>
-      <div><dt>Стан</dt><dd :class="STATE[state].tone">{{ STATE[state].text }}</dd></div>
-      <div><dt>Опитування</dt><dd>кожні 3 с</dd></div>
-      <div><dt>Читання налаштувань</dt><dd>раз на хвилину</dd></div>
+      <div><dt>Стан</dt><dd :class="shown.tone">{{ shown.text }}</dd></div>
+      <div><dt>Опитування</dt><dd>{{ share ? 'раз на хвилину, між читаннями станція вільна' : 'кожні 3 с' }}</dd></div>
+      <div><dt>Читання налаштувань</dt><dd>{{ share ? 'раз на 5 хв' : 'раз на хвилину' }}</dd></div>
       <div><dt>Остання відповідь</dt><dd>{{ ago }}</dd></div>
       <div><dt>Отримано</dt><dd>{{ bytesIn.toLocaleString('uk-UA') }} байт</dd></div>
       <div><dt>Відкинуто кадрів</dt><dd>{{ rejected }}</dd></div>
