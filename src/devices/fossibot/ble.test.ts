@@ -12,11 +12,16 @@ afterEach(() => {
  * A fake station: GATT connect fails `connectFails` times, service lookup fails `serviceFails` times. allowed: the
  * devices the browser keeps (getDevices); undefined, a browser without it.
  */
-function fakeStation({ connectFails = 0, serviceFails = 0, serviceAlwaysFails = false, allowed = undefined as string[] | undefined } = {}) {
+function fakeStation({ connectFails = 0, serviceFails = 0, serviceAlwaysFails = false, dropsAfterConnect = 0, allowed = undefined as string[] | undefined } = {}) {
   const char = { addEventListener: vi.fn(), startNotifications: vi.fn(async () => char), writeValue: vi.fn(async () => {}) }
   let svcCalls = 0
+  let drops = 0
   const server = {
     getPrimaryService: vi.fn(async () => {
+      if (drops++ < dropsAfterConnect) {
+        gatt.connected = false // the station let go of the link it had just taken
+        throw new DOMException('GATT Server is disconnected. Cannot retrieve services.', 'NetworkError')
+      }
       if (serviceAlwaysFails || svcCalls++ < serviceFails) throw new DOMException('No Services found', 'NotFoundError')
       return { getCharacteristic: async () => char }
     }),
@@ -122,11 +127,20 @@ test('"No Services found" right after connecting is retried', async () => {
   expect(s.server.getPrimaryService).toHaveBeenCalledTimes(3)
 })
 
+test('the station dropping the link right after connecting is a failed try, tried again like a refused connect', async () => {
+  const s = fakeStation({ dropsAfterConnect: 2 })
+  const done = createWebBluetoothTransport().connect()
+  await vi.advanceTimersByTimeAsync(10_000)
+  await expect(done).resolves.toBe('POWER-0084')
+  expect(s.gatt.connect).toHaveBeenCalledTimes(3)
+  expect(s.gatt.connected).toBe(true)
+})
+
 test('a connect that keeps failing after the GATT link is up releases the link', async () => {
   const s = fakeStation({ serviceAlwaysFails: true })
   const done = createWebBluetoothTransport().connect()
   const check = expect(done).rejects.toThrow('No Services found')
-  await vi.advanceTimersByTimeAsync(10_000)
+  await vi.advanceTimersByTimeAsync(30_000)
   await check
   expect(s.gatt.disconnect).toHaveBeenCalled()
   expect(s.gatt.connected).toBe(false)

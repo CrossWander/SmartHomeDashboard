@@ -80,39 +80,36 @@ export function createWebBluetoothTransport(): Transport {
   }
   const onGone = () => goneCb()
 
+  // A try is the whole way in — the link, the station's service, its answers: the station may drop a link it has just
+  // taken («GATT Server is disconnected» while looking for the service), and that is tried again like a refused connect.
   async function open(d: BluetoothDevice, attempts: number) {
-    let server: BluetoothRemoteGATTServer | undefined
-    for (let attempt = 1; !server; attempt++) {
+    for (let attempt = 1; ; attempt++) {
       try {
         logCb(`Підключаюсь до ${d.name ?? 'пристрою'}${attempt > 1 ? ` (спроба ${attempt})` : ''}…`)
-        server = await withTimeout(d.gatt!.connect(), 15_000)
+        const server = await withTimeout(d.gatt!.connect(), 15_000)
+        await sleep(500)
+        let service: BluetoothRemoteGATTService | undefined
+        for (let i = 1; !service; i++) {
+          try {
+            service = await server.getPrimaryService(SERVICE_UUID)
+          } catch (e) {
+            if (i >= 3 || !d.gatt?.connected) throw e
+            logCb(`Сервіс станції не знайдено (${errText(e)}), повтор…`)
+            await sleep(800)
+          }
+        }
+        writer = await service.getCharacteristic(WRITE_UUID)
+        const notify = await service.getCharacteristic(NOTIFY_UUID)
+        notify.addEventListener('characteristicvaluechanged', onNotify)
+        await notify.startNotifications()
+        break
       } catch (e) {
-        d.gatt?.disconnect() // drop the half-open attempt before the next one
+        d.gatt?.disconnect() // drop the half-open try: it frees the station's only Bluetooth slot
         if (attempt >= attempts || /Тайм-аут/.test(errText(e))) throw e
         const wait = CONNECT_WAIT_MS[Math.min(attempt, CONNECT_WAIT_MS.length) - 1]
         logCb(`Не вдалося: ${errText(e)}. Повтор через ${wait / 1000} с`)
         await sleep(wait)
       }
-    }
-    try {
-      await sleep(500)
-      let service: BluetoothRemoteGATTService | undefined
-      for (let attempt = 1; !service; attempt++) {
-        try {
-          service = await server.getPrimaryService(SERVICE_UUID)
-        } catch (e) {
-          if (attempt >= 3 || !d.gatt?.connected) throw e
-          logCb(`Сервіс станції не знайдено (${errText(e)}), повтор…`)
-          await sleep(800)
-        }
-      }
-      writer = await service.getCharacteristic(WRITE_UUID)
-      const notify = await service.getCharacteristic(NOTIFY_UUID)
-      notify.addEventListener('characteristicvaluechanged', onNotify)
-      await notify.startNotifications()
-    } catch (e) {
-      d.gatt?.disconnect() // free the station's only Bluetooth slot (BrightEMS), on connect and reconnect alike
-      throw e
     }
     queue = Promise.resolve() // a write left pending on the old link must not block the new one
     firstPacket = true
