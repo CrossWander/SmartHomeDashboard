@@ -148,6 +148,16 @@ const bandRects = computed(() => {
 const last = computed(() => props.points.at(-1) ?? null)
 const hovered = computed(() => (props.hover === null ? null : props.points.find((p) => p.t === props.hover) ?? null))
 const num = (v: number) => String(v).replace('.', ',')
+// What a screen reader hears instead of the picture: each line from its lowest to its highest value, and its last one.
+const summary = computed(() => {
+  const span = `${props.label} за ${formatDuration(Math.round((props.to - props.from) / 60_000))}`
+  if (!props.points.length) return span
+  const line = (s: Series) => {
+    const v = props.points.map(s.value)
+    return `${s.name} від ${num(Math.min(...v))} до ${num(Math.max(...v))} ${props.unit}, останнє значення ${num(v.at(-1)!)} ${props.unit}`
+  }
+  return `${span}: ${props.series.map(line).join('; ')}`
+})
 // Beside the point when there is room. On a narrow chart neither side has room for its 150 px:
 // then it moves down from the top to the first height where it covers none of the hovered dots.
 const tipStyle = computed(() => {
@@ -189,7 +199,7 @@ function onMove(e: PointerEvent) {
       </span>
     </figcaption>
     <div ref="wrap" class="plot">
-      <svg :width="width" :height="H" role="img" :aria-label="`${label} за ${formatDuration(Math.round((to - from) / 60_000))}`" @pointerdown="onMove" @pointermove="onMove" @pointerleave="onLeave">
+      <svg :width="width" :height="H" role="img" :aria-label="summary" @pointerdown="onMove" @pointermove="onMove" @pointerleave="onLeave">
         <rect v-for="(b, i) in bandRects" :key="i" class="band" :x="b.x" :y="PAD.t" :width="b.w" :height="bottom - PAD.t" fill="#1C2027" />
         <g class="grid">
           <line v-for="v in yTicks" :key="v" :class="{ base: v === 0 }" :x1="PAD.l" :x2="width - PAD.r" :y1="y(v)" :y2="y(v)" />

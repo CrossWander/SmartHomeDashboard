@@ -222,6 +222,18 @@ describe('LineChart', () => {
     expect(html.match(/class="dot-last"/g)).toHaveLength(1)
   })
 
+  test('a screen reader hears what is drawn: each line from its lowest to its highest value, and its last one', async () => {
+    const points = [{ t: to - 3 * H, soc: 80.5, inW: 0, outW: 150 }, { t: to - 2 * H, soc: 41, inW: 1100, outW: 0 }, { t: to - H, soc: 60, inW: 300, outW: 42 }]
+    const series = [
+      { name: 'Отримує', color: '#2C4A75', value: (p: { inW: number }) => p.inW, area: true },
+      { name: 'Віддає', color: '#F2B84B', value: (p: { outW: number }) => p.outW },
+    ]
+    const charge = await render(LineChart, { ...base, points, from: to - 24 * H, to })
+    const power = await render(LineChart, { ...base, label: 'Потужність, W', unit: 'W', series, yMax: 1100, points, from: to - 24 * H, to })
+    expect(charge).toMatch(/<svg[^>]*role="img"[^>]*aria-label="Заряд, % за 24 год: Заряд від 41 до 80,5 %, останнє значення 60 %"/)
+    expect(power).toMatch(/aria-label="Потужність, W за 24 год: Отримує від 0 до 1100 W, останнє значення 300 W; Віддає від 0 до 150 W, останнє значення 42 W"/)
+  })
+
   test('a week is labelled by weekday and date, not by hours', async () => {
     const points = [{ t: to - H, soc: 50, inW: 0, outW: 0 }]
     const t = text(await render(LineChart, { ...base, points, from: to - 6 * 24 * H, to }))
