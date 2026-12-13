@@ -13,7 +13,7 @@ afterEach(() => {
  * devices the browser keeps (getDevices); undefined, a browser without it.
  */
 function fakeStation({ connectFails = 0, serviceFails = 0, serviceAlwaysFails = false, dropsAfterConnect = 0, allowed = undefined as string[] | undefined } = {}) {
-  const char = { addEventListener: vi.fn(), startNotifications: vi.fn(async () => char), writeValue: vi.fn(async () => {}) }
+  const char = { addEventListener: vi.fn(), removeEventListener: vi.fn(), startNotifications: vi.fn(async () => char), writeValue: vi.fn(async () => {}) }
   let svcCalls = 0
   let drops = 0
   const server = {
@@ -172,6 +172,33 @@ test('a reconnect that fails after the GATT link is up releases the link too', a
   await vi.advanceTimersByTimeAsync(5000)
   await check
   expect(s.gatt.connected).toBe(false)
+})
+
+test('picked while another station of the list reads it (the browser gives the same device): letting go leaves that link up', async () => {
+  const s = fakeStation()
+  s.gatt.connected = true
+  const t = createWebBluetoothTransport()
+  const done = t.connect()
+  await vi.advanceTimersByTimeAsync(2000)
+  await done
+  t.disconnect() // refused: the station is in the list already
+  expect(s.gatt.disconnect).not.toHaveBeenCalled()
+  expect(s.gatt.connected).toBe(true)
+})
+
+test('only its own device dropping the link counts as lost', async () => {
+  const s = fakeStation()
+  const t = createWebBluetoothTransport()
+  const gone = vi.fn()
+  t.onDisconnect(gone)
+  const done = t.connect()
+  await vi.advanceTimersByTimeAsync(2000)
+  await done
+  const onGone = s.device.addEventListener.mock.calls.find(([type]) => type === 'gattserverdisconnected')![1] as (e: object) => void
+  onGone({ target: { name: 'POWER-0001' } }) // a device this transport picked before and let go
+  expect(gone).not.toHaveBeenCalled()
+  onGone({ target: s.device })
+  expect(gone).toHaveBeenCalledTimes(1)
 })
 
 test('"show all devices" asks the browser for every device, still only our service', async () => {

@@ -57,7 +57,11 @@ export function bluetoothSupport(): Support {
 
 export function createWebBluetoothTransport(): Transport {
   let device: BluetoothDevice | undefined
+  // The browser gives one device object per station: picked while another station of the list reads it, the link is
+  // that station's, and letting go here must not drop it.
+  let borrowed = false
   let writer: BluetoothRemoteGATTCharacteristic | undefined
+  let notifier: BluetoothRemoteGATTCharacteristic | undefined
   let dataCb: (chunk: Uint8Array) => void = () => {}
   let goneCb: () => void = () => {}
   let queue: Promise<unknown> = Promise.resolve()
@@ -79,7 +83,14 @@ export function createWebBluetoothTransport(): Transport {
     firstPacket = false
     dataCb(bytes)
   }
-  const onGone = () => goneCb()
+  const onGone = (e: Event) => e.target === device && goneCb() // not a device picked before and let go
+  /** This transport's station from now on: the last one's drops are not heard any more. */
+  const take = (d: BluetoothDevice) => {
+    if (device !== d) device?.removeEventListener('gattserverdisconnected', onGone)
+    device = d
+    borrowed = !!d.gatt?.connected
+    d.addEventListener('gattserverdisconnected', onGone)
+  }
 
   // A try is the whole way in — the link, the station's service, its answers: the station may drop a link it has just
   // taken («GATT Server is disconnected» while looking for the service), and that is tried again like a refused connect.
@@ -102,7 +113,7 @@ export function createWebBluetoothTransport(): Transport {
           }
         }
         writer = await service.getCharacteristic(WRITE_UUID)
-        const notify = await service.getCharacteristic(NOTIFY_UUID)
+        const notify = (notifier = await service.getCharacteristic(NOTIFY_UUID))
         notify.addEventListener('characteristicvaluechanged', onNotify)
         await notify.startNotifications()
         break
@@ -126,7 +137,7 @@ export function createWebBluetoothTransport(): Transport {
   return {
     async connect(showAll = false) {
       cancelWait('pick') // the picker's station, not the awaited one
-      device = await navigator.bluetooth!.requestDevice(
+      const picked = await navigator.bluetooth!.requestDevice(
         showAll
           ? { acceptAllDevices: true, optionalServices: [SERVICE_UUID] }
           : {
@@ -134,15 +145,15 @@ export function createWebBluetoothTransport(): Transport {
               optionalServices: [SERVICE_UUID],
             },
       )
-      logCb(`Вибрано: ${device.name ?? 'пристрій без імені'}`)
-      device.addEventListener('gattserverdisconnected', onGone)
+      take(picked)
+      logCb(`Вибрано: ${picked.name ?? 'пристрій без імені'}`)
       try {
-        await open(device, 5)
+        await open(picked, 5)
       } catch (e) {
         logCb(`Помилка: ${errText(e)}`)
         throw e
       }
-      return device.name ?? 'FOSSiBOT'
+      return picked.name ?? 'FOSSiBOT'
     },
     async resume(name): Promise<Resumed> {
       const bt = globalThis.navigator?.bluetooth
@@ -155,8 +166,7 @@ export function createWebBluetoothTransport(): Transport {
       }
       cancelWait()
       const stop = (waiting = new AbortController())
-      device = d
-      d.addEventListener('gattserverdisconnected', onGone)
+      take(d)
       // On and near: at once.
       try {
         await open(d, 1, stop.signal)
@@ -212,7 +222,8 @@ export function createWebBluetoothTransport(): Transport {
     },
     disconnect() {
       cancelWait()
-      device?.gatt?.disconnect()
+      notifier?.removeEventListener('characteristicvaluechanged', onNotify) // a borrowed link keeps notifying its station
+      if (!borrowed) device?.gatt?.disconnect()
     },
     onLog(cb) {
       logCb = cb
