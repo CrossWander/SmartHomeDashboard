@@ -23,9 +23,11 @@ const { drawLine, idleHint } = useDrawLines(props)
 const state = computed(() => {
   const f = flow.value
   if (props.stale) return { text: 'Немає зв’язку', tone: 'muted' }
-  if (f.net < -4) return { text: 'Від батареї', tone: 'warn' }
+  // Says the same as the heading: a few watts from the battery are still «Від батареї», and the sun carrying the load is not «Без навантаження».
+  if (f.net < -4 || runway.value.kind === 'discharging') return { text: 'Від батареї', tone: 'warn' }
   if (f.net > 4) return { text: props.status.balancing ? 'Вирівнює комірки' : 'Заряджається', tone: 'info' }
-  return f.grid.on ? { text: 'Від мережі', tone: 'ok' } : { text: 'Без навантаження', tone: 'muted' }
+  if (f.grid.on) return { text: 'Від мережі', tone: 'ok' }
+  return f.solar.on && f.outW > 0 ? { text: 'Від сонця', tone: 'ok' } : { text: 'Без навантаження', tone: 'muted' }
 })
 const battery = computed(() => {
   const n = flow.value.net

@@ -373,6 +373,16 @@ describe('EnergyFlowCard', () => {
     expect(text(await render(EnergyFlowCard, { status: { ...discharging, dcIn: 20, inTotal: 20 } }))).toMatch(/Прилади беруть 420 W/)
   })
 
+  test('the badge agrees with the heading: a few watts from the battery, and the sun covering the whole load', async () => {
+    const usb = text(await render(EnergyFlowCard, { status: status({ soc: 50, outTotal: 3, usbA: [3, 0], outputs: on, minutesLeft: 600 }) }))
+    expect(usb).toMatch(/Заряду вистачить до/)
+    expect(usb).toMatch(/Від батареї/)
+    expect(usb).not.toMatch(/Без навантаження/)
+    const sun = text(await render(EnergyFlowCard, { status: status({ soc: 50, dcIn: 100, inTotal: 100, outTotal: 100, acOutW: 100, outputs: on }) }))
+    expect(sun).toMatch(/Від сонця/)
+    expect(sun).not.toMatch(/Без навантаження/)
+  })
+
   test('only live flows run: the grid line runs while charging, not while the grid is off', async () => {
     const run = (html: string) => (html.match(/class="flow[^"]*live/g) ?? []).length
     expect(run(await render(EnergyFlowCard, { status: discharging }))).toBe(4) // sockets and USB, wide and narrow drawing
