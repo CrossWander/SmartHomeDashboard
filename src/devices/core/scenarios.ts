@@ -137,7 +137,10 @@ export function checkCondition(c: Condition, x: Ctx): { ok: boolean | null; why:
         : { ok: false, why: `розетки нічого не беруть ${mins(idle)}, спрацює після ${c.min} хв` }
     }
     case 'charged': {
-      const limit = x.settings?.chargeLimit ?? 100
+      // The limit comes with the settings, read a minute or so after the status: until then it cannot be told, or a
+      // station full at its limit would seem below 100 % and «get charged» at every opening.
+      if (!x.settings) return { ok: null, why: `заряд ${pct(s.soc)} %, межа ще невідома` }
+      const limit = x.settings.chargeLimit ?? 100
       return s.soc >= limit ? { ok: true, why: `заряджено до ${pct(limit)} %` } : { ok: false, why: `заряд ${pct(s.soc)} %, межа ${pct(limit)} %` }
     }
     case 'fault': {

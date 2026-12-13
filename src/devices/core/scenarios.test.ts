@@ -84,6 +84,8 @@ describe('checkCondition', () => {
   test('charged to the limit, and the link lost for N minutes', () => {
     expect(checkCondition({ kind: 'charged' }, ctx({ status: status({ soc: 100 }) })).ok).toBe(true)
     expect(checkCondition({ kind: 'charged' }, ctx()).ok).toBe(false)
+    // The limit not read yet (the first minute after opening): cannot be told, not «below 100 %» that then flips to true.
+    expect(checkCondition({ kind: 'charged' }, ctx({ status: status({ soc: 80 }), settings: null })).ok).toBeNull()
     expect(checkCondition({ kind: 'linkLost', min: 10 }, ctx({ state: 'reconnecting', lastUpdate: now - 12 * MIN })).ok).toBe(true)
     expect(checkCondition({ kind: 'linkLost', min: 10 }, ctx({ state: 'reconnecting', lastUpdate: now - 5 * MIN })).ok).toBe(false)
     expect(checkCondition({ kind: 'linkLost', min: 10 }, ctx()).why).toBe('станція на зв’язку')
