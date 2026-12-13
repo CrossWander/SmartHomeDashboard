@@ -305,7 +305,9 @@ export async function loadHistory(id: string, adopt = false): Promise<Point[]> {
     const keys = [...allKeys.filter((k) => k.startsWith(HISTORY(id))), ...old]
     const stored = await Promise.all(keys.map((k) => req(store.get(k) as IDBRequest<Point[] | undefined>)))
     const all = mergePoints([], stored.flatMap((v) => v ?? []))
-    const kept = trimHistory(all, all.at(-1)?.t ?? 0)
+    // A week back from the newest minute (a station not read for days keeps its last week), but not from one dated
+    // ahead of now (a device whose clock ran ahead): it would take the real days with it.
+    const kept = trimHistory(all, Math.min(all.at(-1)?.t ?? 0, Date.now()))
     const days = new Map<string, Point[]>()
     for (const p of kept) {
       const k = dayKey(p.t, HISTORY(id))

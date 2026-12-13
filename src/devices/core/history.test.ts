@@ -396,6 +396,21 @@ describe('IndexedDB storage', () => {
     expect([...idb.data.keys()].sort()).toEqual(['history:A:2026-11-29', 'history:A:2026-11-30'])
   })
 
+  test('one minute dated days ahead (a device whose clock ran ahead) does not cost the real days', async () => {
+    vi.useFakeTimers({ now: at(12, 0), toFake: ['Date'] })
+    const { loadHistory } = await storage()
+    const idb = fakeIndexedDB(false)
+    vi.stubGlobal('indexedDB', idb)
+    const y13 = pt(at(13, 0) - day)
+    const ahead = pt(at(10, 0) + 10 * day)
+    idb.data.set('history:A:2026-11-29', [y13])
+    idb.data.set('history:A:2026-12-10', [ahead])
+    const got = await loadHistory('A')
+    vi.useRealTimers()
+    expect(got).toEqual([y13, ahead])
+    expect(idb.data.has('history:A:2026-11-29')).toBe(true)
+  })
+
   test('the first station takes the history and raw days stored before stations had names, the old single store too', async () => {
     const { loadHistory, loadRaw } = await storage()
     const idb = fakeIndexedDB(false)
