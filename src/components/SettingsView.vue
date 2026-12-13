@@ -27,8 +27,10 @@ function unbind() {
   <div class="stack">
     <section class="card stack">
       <h2><label for="station-name">Назва станції</label></h2>
-      <input id="station-name" v-model.lazy="name" class="name" type="text" maxlength="40" :placeholder="driver.model" />
-      <p class="note">
+      <!-- Names are kept by the station's Bluetooth name: before the first connect there is none to keep one under. -->
+      <input id="station-name" v-model.lazy="name" class="name" type="text" maxlength="40" :placeholder="driver.model" :disabled="!id" />
+      <p v-if="!id" class="note">Назву можна дати після першого підключення станції.</p>
+      <p v-else class="note">
         Так станцію підписано на сайті й у сповіщеннях. Сама станція модель не повідомляє — лише Bluetooth-ім’я{{ deviceName ? ` ${deviceName}` : '' }}.
         Порожнє поле — знову «{{ driver.model }}».
       </p>

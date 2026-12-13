@@ -894,6 +894,19 @@ describe('settings: the site’s apart from the station’s', () => {
       cloud.synced.value = null
     }
   })
+  test('a station never connected: its name cannot be typed yet, and it says why (it was lost before)', async () => {
+    vi.stubGlobal('location', { search: '', hash: '' })
+    const st = useStation()
+    const was = st.id.value
+    st.id.value = null
+    try {
+      const html = await render(SettingsView, {})
+      expect(html).toMatch(/<input id="station-name"[^>]*disabled/)
+      expect(text(html)).toMatch(/Назву можна дати після першого підключення станції/)
+    } finally {
+      st.id.value = was
+    }
+  })
   test('a station’s «Налаштування»: only what is its own', async () => {
     vi.stubGlobal('location', { search: '', hash: '' })
     const t = text(await render(SettingsView, {}))
