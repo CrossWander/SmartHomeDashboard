@@ -101,5 +101,5 @@ const battery = computed(() => {
 .hint { background: var(--raised); border: 1px solid var(--line); color: var(--text-2); }
 .verdict.ok { background: var(--ok-bg); border: 1px solid var(--ok-line); color: var(--text); }
 .verdict.warn { background: var(--warn-bg); border: 1px solid var(--warn-line); color: var(--text); }
-.faded > :not(.head) { opacity: 0.55; }
+.faded > :not(.head) { filter: var(--stale); }
 </style>

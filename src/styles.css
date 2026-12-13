@@ -29,6 +29,8 @@
   --in-area: #2C4A75;
   --link: #9CC4FF;
   --shade: rgba(14, 15, 18, 0.62); /* the past on the schedule */
+  /* Old numbers: grey, not faded — fading dropped the small text under 4.5:1. The words say how old they are. */
+  --stale: grayscale(1);
   --display: 'Manrope Variable', 'Inter Variable', system-ui, sans-serif;
   color-scheme: dark;
 }

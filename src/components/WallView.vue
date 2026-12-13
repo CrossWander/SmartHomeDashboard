@@ -141,7 +141,7 @@ h1 { font-size: clamp(28px, 6.5vmin, 64px); font-weight: 800; line-height: 1.15;
 .meter.low i { background: var(--err); }
 .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: clamp(20px, 5vmin, 56px); }
 .cols .v { font-size: clamp(56px, 12vmin, 140px); }
-.cols .faded { opacity: 0.55; }
+.cols .faded { filter: var(--stale); }
 .when { margin-top: clamp(8px, 1.6vmin, 16px); font-size: clamp(18px, 3.6vmin, 36px); font-weight: 600; color: var(--text-2); }
 .flow { margin: 0; font-size: clamp(16px, 3vmin, 30px); color: var(--text-2); line-height: 1.4; }
 footer { font-size: 13px; }

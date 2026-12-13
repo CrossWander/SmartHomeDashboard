@@ -80,7 +80,7 @@ const instant = computed(() => (status.value ? forecastDraw(status.value, driver
 <style scoped>
 .detail { gap: 18px; }
 .empty p { margin: 12px 0 0; }
-.dim { opacity: 0.55; }
+.dim { filter: var(--stale); }
 .warn { color: var(--warn); }
 /* Table on the left, link info on the right; they stack once the row gets too narrow. */
 .columns { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; }

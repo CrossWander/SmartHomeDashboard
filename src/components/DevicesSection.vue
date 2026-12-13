@@ -136,7 +136,7 @@ h3 span { font-weight: 500; color: var(--muted); }
 .mini { display: flex; align-items: center; gap: 16px; }
 .mini svg { flex: none; width: 96px; height: 96px; }
 .mini .pct { font: 800 18px var(--display); fill: var(--text); }
-.mini.faded svg { opacity: 0.55; }
+.mini.faded svg { filter: var(--stale); }
 .flows { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
 .flows b { display: block; font: 700 20px var(--display); color: var(--text-2); }
 .flows .in b { color: var(--info); }
