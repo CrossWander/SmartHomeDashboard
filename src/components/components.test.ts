@@ -7,8 +7,9 @@ import { rememberReturn } from '../devices/core/runway'
 import { ownSamples } from '../devices/core/ownDraw'
 import { useSchedule } from '../devices/core/schedule'
 import type { Station } from '../devices/core/station'
-import { useStation } from '../devices/core/stations'
+import { useStation, useStations } from '../devices/core/stations'
 import ChargeCard from './ChargeCard.vue'
+import EnergyView from './EnergyView.vue'
 import ConnectionBar from './ConnectionBar.vue'
 import DetailPanel from './DetailPanel.vue'
 import DevicePage from './DevicePage.vue'
@@ -919,6 +920,29 @@ describe('ConnectionBar', () => {
     expect(forgets).toMatch(/Станцію не підключено/)
     expect(forgets).toMatch(/chrome:\/\/flags\/#enable-web-bluetooth-new-permissions-backend/)
     expect(plain).not.toMatch(/chrome:\/\/flags/)
+  })
+})
+
+describe('EnergyView', () => {
+  test('with several stations it names the one whose figures it shows; with one it does not', async () => {
+    const { list } = useStations()
+    const st = useStation()
+    const was = list.value
+    st.id.value = 'POWER-0084'
+    st.deviceName.value = 'POWER-0084'
+    vi.stubGlobal('localStorage', { getItem: (k: string) => (k === 'smd-station-names' ? JSON.stringify({ names: { 'POWER-0084': 'Вітальня' } }) : null), setItem: () => {} })
+    try {
+      list.value = [st]
+      const one = text(await render(EnergyView, {}))
+      list.value = [st, { ...st, id: ref('POWER-0099'), deviceName: ref('POWER-0099') }]
+      const two = text(await render(EnergyView, {}))
+      expect(one).toMatch(/Енергія сьогодні Віддала/)
+      expect(two).toMatch(/Енергія сьогодні · Вітальня Віддала/)
+    } finally {
+      list.value = was
+      st.id.value = null
+      st.deviceName.value = null
+    }
   })
 })
 

@@ -7,6 +7,7 @@ import { costCard, gridKWh, parseTariff, tariff, zones } from '../devices/core/c
 import { dailyEnergy } from '../devices/core/history'
 import { lossCard, losses, overall } from '../devices/core/losses'
 import { loadDays, monthRows } from '../devices/core/months'
+import { stationLabels, useStationInputs } from '../devices/core/overview'
 import { formatDuration } from '../devices/core/runway'
 import { useStation } from '../devices/core/stations'
 import OutagesCard, { day } from './OutagesCard.vue'
@@ -39,11 +40,17 @@ const name = (t: number) => {
   const w = day(t, now.value)
   return w[0].toUpperCase() + w.slice(1)
 }
+// Several stations: the figures are the shown one's, so it is named, as «Огляд» names them.
+const inputs = useStationInputs()
+const who = computed(() => {
+  const list = inputs.value.map((x) => x.input)
+  return list.length > 1 ? stationLabels(list)[inputs.value.findIndex((x) => x.st === useStation())] : null
+})
 </script>
 
 <template>
   <section class="card" aria-labelledby="en-h">
-    <h2 id="en-h">Енергія сьогодні</h2>
+    <h2 id="en-h">Енергія сьогодні{{ who ? ` · ${who}` : '' }}</h2>
     <div class="stats">
       <div><div class="k">Віддала станція</div><div class="v">{{ kwh(today.outKWh) }}</div><div class="n">приладам, що від неї живляться</div></div>
       <div><div class="k">Прийняла</div><div class="v">{{ kwh(today.inKWh) }}</div><div class="n">від мережі й сонця</div></div>
