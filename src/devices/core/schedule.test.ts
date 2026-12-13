@@ -93,6 +93,11 @@ describe('mergeDays', () => {
     const cached = { '2026-12-06': bools(ALL_ON), '2026-12-07': bools(ALL_ON), '2026-12-08': bools(ALL_ON) }
     expect(mergeDays(cached, { '2026-12-08': bools(TODAY) }, at(12, 0))).toEqual({ '2026-12-07': bools(ALL_ON), '2026-12-08': bools(TODAY) })
   })
+
+  test('a day from today on that the fresh file no longer has was called off: not kept from the cache', () => {
+    const cached = { '2026-12-07': bools(ALL_ON), '2026-12-08': bools(TODAY), '2026-12-09': bools(TODAY) }
+    expect(mergeDays(cached, { '2026-12-08': bools(TODAY) }, at(12, 0))).toEqual({ '2026-12-07': bools(ALL_ON), '2026-12-08': bools(TODAY) })
+  })
 })
 
 describe('validQueue', () => {

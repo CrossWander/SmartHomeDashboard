@@ -75,11 +75,15 @@ export function plannedAt(days: ScheduleDays, t: number): boolean | null {
   return now === null || soon === null ? null : !now || !soon
 }
 
-/** The cached days with the fresh ones over them; days before yesterday are dropped. */
+/**
+ * The fresh days, and yesterday from the cache (the file has it no more). A day from today on that the file dropped was
+ * called off, so it is not kept either.
+ */
 export function mergeDays(cached: ScheduleDays, fresh: ScheduleDays, nowMs: number): ScheduleDays {
   const now = new Date(nowMs)
   const from = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1))
-  return Object.fromEntries(Object.entries({ ...cached, ...fresh }).filter(([d]) => d >= from))
+  const today = dayKey(now)
+  return Object.fromEntries(Object.entries({ ...cached, ...fresh }).filter(([d]) => d >= from && (d < today || d in fresh)))
 }
 
 export type Change = { at: Date; on: boolean; until: Date | null }
