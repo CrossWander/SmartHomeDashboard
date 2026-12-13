@@ -25,10 +25,12 @@ export interface Flow {
   outW: number
 }
 
-export function flowOf(s: Status): Flow {
+/** limit: the charge limit, %; at it with the grid on, what comes in over what goes out is the station's own, not the battery's. */
+export function flowOf(s: Status, limit = 100): Flow {
   const ac = acOutW(s)
   const usb = Math.round([...s.usbA, ...s.usbC].reduce((a, b) => a + b, 0))
   const gridOn = s.gridHz > 0 || s.acIn > 0
+  const full = s.gridHz > 0 && s.soc >= limit && !s.balancing
   const offOn = (v: boolean) => (v ? 'увімкнено' : 'вимкнено')
   return {
     grid: { label: 'Мережа', short: 'Мережа', on: gridOn, text: s.acIn > 0 ? `${s.acIn} W` : gridOn ? 'є' : 'немає', live: s.acIn > 0 },
@@ -40,7 +42,7 @@ export function flowOf(s: Status): Flow {
     ],
     soc: Math.round(s.soc),
     kwh: storedKWh(s.soc, CAPACITY_WH).toFixed(2).replace('.', ','),
-    net: s.inTotal - s.outTotal,
+    net: full ? 0 : s.inTotal - s.outTotal,
     inW: s.inTotal,
     outW: s.outTotal,
   }

@@ -8,7 +8,9 @@ export type Runway =
 const MIN = 60_000
 
 export function runwayOf(s: Reading, nowMs: number): Runway {
-  if (s.minutesLeft > 0 && s.outTotal > s.inTotal)
+  // Nothing in and no grid: the battery feeds the station itself (sockets on with nothing plugged in), however little goes out.
+  const drains = s.outTotal > s.inTotal || (s.inTotal === 0 && s.gridHz === 0 && s.acIn === 0 && s.minutesLeft < 0xffff)
+  if (s.minutesLeft > 0 && drains)
     return { kind: 'discharging', minutesLeft: s.minutesLeft, until: new Date(nowMs + s.minutesLeft * MIN) }
   if (s.minutesToFull > 0 && s.inTotal > s.outTotal)
     return { kind: 'charging', minutesToFull: s.minutesToFull, fullAt: new Date(nowMs + s.minutesToFull * MIN), ...(s.balancing && { balancing: true }) }

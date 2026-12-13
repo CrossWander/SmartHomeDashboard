@@ -17,6 +17,12 @@ describe('runwayOf', () => {
     expect(runwayOf(status({ minutesLeft: 0, minutesToFull: 0, inTotal: 0, outTotal: 0 }), now)).toEqual({ kind: 'idle' })
   })
 
+  test('no grid, sockets on with nothing plugged in: the station drains itself, with its own time left', () => {
+    expect(runwayOf(status({ inTotal: 0, outTotal: 0, gridHz: 0, minutesLeft: 2100 }), now)).toMatchObject({ kind: 'discharging', minutesLeft: 2100 })
+    expect(runwayOf(status({ inTotal: 0, outTotal: 0, gridHz: 50, minutesLeft: 2100 }), now)).toEqual({ kind: 'idle' })
+    expect(runwayOf(status({ inTotal: 0, outTotal: 0, gridHz: 0, minutesLeft: 0xffff }), now)).toEqual({ kind: 'idle' })
+  })
+
   test('charging: full at now + minutesToFull', () => {
     const r = runwayOf(status({ inTotal: 500, outTotal: 0, minutesToFull: 90 }), now)
     expect(r).toEqual({ kind: 'charging', minutesToFull: 90, fullAt: new Date(at(14, 0)) })

@@ -28,6 +28,14 @@ describe('flowOf', () => {
     expect(flowOf(status({ soc: 100, gridHz: 50, acIn: 0 })).grid).toMatchObject({ on: true, text: 'є', live: false })
   })
 
+  test('grid on and the battery full: what the station takes over the sockets is not the battery gaining', () => {
+    const s = status({ soc: 100, gridHz: 50, acIn: 160, inTotal: 160, outTotal: 150 })
+    expect(flowOf(s).net).toBe(0)
+    expect(flowOf({ ...s, soc: 80 }, 80).net).toBe(0)
+    expect(flowOf({ ...s, soc: 79.5 }, 80).net).toBe(10)
+    expect(flowOf({ ...s, balancing: true }).net).toBe(10)
+  })
+
   test('solar in watts when it gives any', () => {
     expect(flowOf(status({ dcIn: 180, inTotal: 180 })).solar).toMatchObject({ on: true, text: '180 W', live: true })
   })

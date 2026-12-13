@@ -16,7 +16,7 @@ import { useRunway } from './useRunway'
 // stale: the numbers are old (no link) — the card dims and nothing runs. asOf: when they were read. limit: the charge limit, %.
 // draw: what the battery really gives over the last 30 minutes, when it is counted; instant: the same now, from the station's forecast.
 const props = defineProps<{ status: Status; stale?: boolean; asOf?: number | null; limit?: number; draw?: BatteryDraw | null; instant?: BatteryDraw | null }>()
-const flow = computed(() => flowOf(props.status))
+const flow = computed(() => flowOf(props.status, props.limit))
 const { returnAt, runway, head, grid, vs, sub, scheduled } = useRunway(props)
 const { drawLine, idleHint } = useDrawLines(props)
 
@@ -30,7 +30,8 @@ const state = computed(() => {
 const battery = computed(() => {
   const n = flow.value.net
   // What the appliances take, not the battery's loss: next to «З батареї йде» the two would read as one number.
-  return n < -4 ? `Прилади беруть ${props.status.outTotal} W` : n > 4 ? `Батарея отримує ${n} W` : 'Батарея не заряджається й не розряджається'
+  // Draining with nothing plugged in: the station feeds itself, and «не розряджається» would be wrong.
+  return n < -4 || runway.value.kind === 'discharging' ? `Прилади беруть ${props.status.outTotal} W` : n > 4 ? `Батарея отримує ${n} W` : 'Батарея не заряджається й не розряджається'
 })
 </script>
 
