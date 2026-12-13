@@ -615,6 +615,12 @@ describe('ScheduleCard', () => {
     // Only today is published: why there is no «Завтра».
     expect(t).toMatch(/Графік на завтра ДТЕК ще не опублікував — він з’явиться тут, щойно вийде\./)
   })
+  test('the station read every other minute (not held, a tab in the background): each hour still shows its charge', async () => {
+    const st = station()
+    const from = new Date(2026, 11, 8, 7, 1).getTime()
+    st.history.value = Array.from({ length: 145 }, (_, i) => ({ t: from + i * 120_000, soc: 55, inW: 0, outW: 50, grid: true }))
+    expect(text(await card([st]))).toMatch(/Заряд, % (— ){7}55 55 55 55 55 —/) // 0:00–6:00 not recorded; 7:00–11:00 from 7:01, 8:59/9:01…
+  })
   test('what the stations saw today against the schedule: a row under the light, said under the hours; folded, since when', async () => {
     ownSamples('card-test', true).value = Array(10).fill(45)
     const st = station()

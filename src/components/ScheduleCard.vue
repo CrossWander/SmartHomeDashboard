@@ -47,13 +47,15 @@ const nowLabel = computed(() => {
   return `востаннє ${new Date(seen).toDateString() === new Date(now.value).toDateString() ? clock(new Date(seen)) : when(seen, now.value)}`
 })
 // The house's charge at a past minute, from the stations' recorded minutes; null when none of them was recorded then.
+// A station read once a minute, not held (a background tab's timers wake once a minute), lands a minute or two off.
+const NEAR = [0, -1, 1, -2, 2].map((k) => k * 60_000)
 const recorded = computed(() => {
   const maps = props.stations.map((st) => ({ cap: st.driver.capacityWh, soc: new Map(st.history.value.map((p) => [p.t, p.soc])) }))
   return (t: number) => {
     let wh = 0
     let cap = 0
     for (const m of maps) {
-      const s = m.soc.get(t)
+      const s = NEAR.map((d) => m.soc.get(t + d)).find((v) => v !== undefined)
       if (s !== undefined) (wh += s * m.cap), (cap += m.cap)
     }
     return cap ? Math.round(wh / cap) : null
