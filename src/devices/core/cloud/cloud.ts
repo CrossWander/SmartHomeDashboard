@@ -1,0 +1,292 @@
+// The account: signing in, and keeping this browser and the cloud in step. On opening the site — take what the cloud
+// has newer and swap the missing minutes of history; every 5 minutes and when the page is hidden — send what changed
+// here and the minutes recorded since. The cloud itself is behind CloudBackend (firebase.ts), loaded only once signed in.
+import { ref } from 'vue'
+import { dumpDays, saveHistory, type Point } from '../history'
+import { dayKeyParts, exchangeDays, type CloudDay } from './days'
+import { keyClass, planPull, planPush, type CloudKeys, type Sent } from './sync'
+
+/** The cloud refused this account: the site's cloud is its owner's only. */
+export class Denied extends Error {}
+
+export interface CloudApi {
+  readKeys(): Promise<CloudKeys>
+  writeKey(key: string, v: string, at: number): Promise<void>
+  /** The days of history from `fromDay` ("YYYY-MM-DD") on. */
+  readDays(fromDay: string): Promise<CloudDay[]>
+  /** Adds minutes to a day (made if missing); a minute already there is not doubled. */
+  addPoints(key: string, points: Point[]): Promise<void>
+}
+export type CloudUser = { uid: string; email: string }
+export interface CloudBackend {
+  /** Who is signed in on this browser, once that is known. */
+  ready(): Promise<CloudUser | null>
+  /** null: the sign-in window was closed. */
+  signIn(): Promise<CloudUser | null>
+  signOut(): Promise<void>
+  api(uid: string): CloudApi
+}
+
+type Deps = { recording: () => boolean; reload: () => void }
+
+const ON = 'smd-cloud-on' // this device signed in: only then is the Firebase code loaded at start
+const SENT = 'smd-cloud-sent'
+const RELOADED = 'smd-cloud-reloaded' // sessionStorage: a reload for what came from the cloud, once a session
+const EVERY = 5 * 60_000
+const DAY = 24 * 60 * 60_000
+const OWNER_ONLY = 'Хмара цього сайту — лише для власника.'
+
+export const cloud = {
+  /** off: no Firebase keys for this site; out: not signed in. */
+  state: ref<'off' | 'out' | 'syncing' | 'on' | 'error'>('off'),
+  email: ref(''),
+  synced: ref<number | null>(null),
+  error: ref(''),
+}
+
+let load: (() => Promise<CloudBackend>) | null = null
+let deps: Deps = { recording: () => false, reload: () => {} }
+let backend: CloudBackend | null = null
+let api: CloudApi | null = null
+// The opening sync took the cloud's keys. Until then this device sends no keys of its own — a fresh one would push its
+// defaults over the account — and the timer retries the sync whole.
+let pulled = false
+let timer: ReturnType<typeof setInterval> | undefined
+let retry: ReturnType<typeof setTimeout> | undefined // the start, when the Firebase code or the session did not come up
+let queue = new Map<string, Point[]>() // minutes recorded since the last batch, by day key
+let sending = false // one send at a time: with no network a write waits, and the next tick must not pile on another
+let hideHooked = false
+let onlineHooked = false
+
+const WAIT = 30_000
+/** With no network Firestore keeps a write and never answers, and a read may wait too: past 30 s it counts as failed. */
+function timed<T>(p: Promise<T>): Promise<T> {
+  let t: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<never>((_, reject) => (t = setTimeout(() => reject(new Error('no answer from the cloud')), WAIT)))
+  return Promise.race([p, late]).finally(() => clearTimeout(t))
+}
+
+const pad = (n: number) => String(n).padStart(2, '0')
+const dayOf = (t: number) => {
+  const d = new Date(t)
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+function syncedKeys(): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i)
+    if (k && keyClass(k)) out[k] = localStorage.getItem(k)!
+  }
+  return out
+}
+function readSent(): Sent {
+  try {
+    return JSON.parse(localStorage.getItem(SENT) ?? '{}') ?? {}
+  } catch {
+    return {}
+  }
+}
+
+export async function startCloud(loader: (() => Promise<CloudBackend>) | null, d: Deps): Promise<void> {
+  load = loader
+  deps = d
+  if (!load) return void (cloud.state.value = 'off')
+  cloud.state.value = 'out'
+  await start()
+}
+
+async function start() {
+  if (localStorage.getItem(ON) !== '1') return
+  try {
+    backend ??= await load!()
+    const user = await backend.ready()
+    if (user) await begin(user)
+    else forget()
+  } catch (e) {
+    fail(e)
+    // Opened with no network: the Firebase code did not load. Try again in 5 minutes; a browser may keep a failed
+    // import failed, so once the network is back the page also reloads (once a session).
+    clearTimeout(retry)
+    retry = setTimeout(() => void start(), EVERY)
+    if (!backend && !onlineHooked) globalThis.addEventListener?.('online', () => void reloadOnce(), { once: true })
+    onlineHooked = true
+  }
+}
+
+export async function signIn(): Promise<void> {
+  if (!load) return
+  cloud.error.value = ''
+  try {
+    backend ??= await load()
+    const user = await backend.signIn()
+    if (!user) return
+    localStorage.setItem(ON, '1')
+    await begin(user)
+  } catch {
+    cloud.error.value = 'Не вдалося увійти — спробуйте ще раз.'
+  }
+}
+
+export async function signOut(): Promise<void> {
+  // What is still here goes up first, but with no network it would wait: 3 s at most.
+  await Promise.race([send().catch(() => {}), new Promise((r) => setTimeout(r, 3000))])
+  await backend?.signOut()
+  forget()
+  cloud.error.value = ''
+}
+
+/** A minute the station recorded: goes up with the next batch. */
+export function pushPoint(station: string, p: Point): void {
+  if (!api) return
+  const key = `history:${station}:${dayOf(p.t)}`
+  queue.set(key, [...(queue.get(key) ?? []), p])
+}
+
+async function begin(user: CloudUser) {
+  cloud.email.value = user.email
+  api = backend!.api(user.uid)
+  clearTimeout(retry)
+  clearInterval(timer)
+  timer = setInterval(() => void (pulled ? push() : sync()), EVERY)
+  if (!hideHooked) globalThis.addEventListener?.('pagehide', () => void push())
+  hideHooked = true
+  await sync()
+}
+
+// Every step checks `api` is still the one it started with: signing out meanwhile must not write anything after.
+async function sync() {
+  const a = api!
+  cloud.state.value = 'syncing'
+  let changed = false // this browser got something: its modules must read it afresh
+  try {
+    changed = await pullKeys(a)
+    if (api !== a) return
+    pulled = true
+    // The days apart: an IndexedDB that refuses (a full disk) must not keep the settings from going up.
+    let daysFailed: unknown = null
+    try {
+      if (await swapDays(a)) changed = true
+    } catch (e) {
+      daysFailed = e
+    }
+    if (api !== a) return
+    if (changed && reloadOnce()) return done()
+    await send()
+    if (daysFailed) throw daysFailed
+    done()
+  } catch (e) {
+    if (api !== a) return
+    fail(e)
+    if (changed) reloadOnce() // keys already taken must not wait for the next visit
+  }
+}
+
+/** Reloads the page, once a session, so a value that keeps coming back cannot reload it for ever. */
+function reloadOnce(): boolean {
+  if (sessionStorage.getItem(RELOADED) === '1') return false
+  sessionStorage.setItem(RELOADED, '1')
+  deps.reload()
+  return true
+}
+
+/** Takes the cloud's newer keys; true when any came in. */
+async function pullKeys(a: CloudApi): Promise<boolean> {
+  const cloudKeys = await timed(a.readKeys())
+  if (api !== a) return false
+  const { apply, sent } = planPull(syncedKeys(), readSent(), cloudKeys)
+  for (const [k, v] of Object.entries(apply)) localStorage.setItem(k, v)
+  localStorage.setItem(SENT, JSON.stringify(sent))
+  return Object.keys(apply).length > 0
+}
+
+/**
+ * Swaps the week's missing minutes of history; true when this browser got any. A week back to this minute, not to the
+ * day's start: the browser drops older minutes on loading, and taking them again would reload the site every visit.
+ */
+async function swapDays(a: CloudApi): Promise<boolean> {
+  const since = Date.now() - 7 * DAY
+  const from = dayOf(since)
+  const recent = (points: Point[]) => points.filter((p) => p.t >= since)
+  const here: Record<string, Point[]> = {}
+  for (const [k, v] of Object.entries(await dumpDays('history:'))) {
+    const parts = dayKeyParts(k)
+    if (parts && parts.day >= from) here[k] = recent(v as Point[])
+  }
+  const there = (await timed(a.readDays(from))).map((d) => ({ ...d, points: recent(d.points) }))
+  if (api !== a) return false
+  return exchangeDays(
+    here,
+    there,
+    (key, points) => saveHistory(dayKeyParts(key)!.station, points),
+    (key, points) => timed(a.addPoints(key, points)),
+  )
+}
+
+/** The keys changed here (only once the cloud's were taken), then the minutes queued; a failed batch goes back in the queue. */
+async function send() {
+  const a = api
+  if (!a || sending) return
+  sending = true
+  try {
+    if (pulled) {
+      const { write, sent } = planPush(syncedKeys(), readSent(), deps.recording(), Date.now())
+      for (const w of write) await timed(a.writeKey(w.key, w.v, w.at))
+      if (api === a) localStorage.setItem(SENT, JSON.stringify(sent))
+    }
+    const batch = queue
+    queue = new Map()
+    for (const [key, points] of batch) {
+      try {
+        await timed(a.addPoints(key, points))
+        batch.delete(key)
+      } catch (e) {
+        if (api === a) for (const [k, ps] of batch) queue.set(k, [...ps, ...(queue.get(k) ?? [])])
+        throw e
+      }
+    }
+  } finally {
+    sending = false
+  }
+}
+
+async function push() {
+  if (!api || sending || !pulled) return // signed out, a send still waiting, or the opening sync not through yet
+  try {
+    await send()
+    done()
+  } catch (e) {
+    fail(e)
+  }
+}
+
+function done() {
+  cloud.state.value = 'on'
+  cloud.error.value = ''
+  cloud.synced.value = Date.now()
+}
+
+function fail(e: unknown) {
+  if (e instanceof Denied) {
+    void backend?.signOut()
+    forget()
+    cloud.error.value = OWNER_ONLY
+    return
+  }
+  cloud.state.value = 'error'
+  cloud.error.value =
+    globalThis.navigator?.onLine === false ? 'Немає інтернету — синхронізую, коли з’явиться.' : 'Не вдалося синхронізуватися з хмарою — спробую знову за 5 хв.'
+}
+
+/** This device stops syncing; what it keeps stays. */
+function forget() {
+  clearInterval(timer)
+  clearTimeout(retry)
+  api = null
+  pulled = false
+  queue = new Map()
+  localStorage.removeItem(ON)
+  localStorage.removeItem(SENT)
+  cloud.state.value = 'out'
+  cloud.email.value = ''
+}

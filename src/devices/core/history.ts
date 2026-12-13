@@ -379,11 +379,12 @@ export async function dropStationData(id: string): Promise<void> {
   }
 }
 
-/** Every station's stored days, history and raw, by key: for a backup. */
-export async function dumpDays(): Promise<Record<string, unknown>> {
+/** Every station's stored days, history and raw, by key: for a backup. only: just the keys with this prefix (the cloud
+ *  needs the history, not the week of raw registers). */
+export async function dumpDays(only?: 'history:'): Promise<Record<string, unknown>> {
   try {
     const store = (await db()).transaction('kv', 'readonly').objectStore('kv')
-    const keys = ((await req(store.getAllKeys())) as string[]).filter((k) => k.startsWith('history:') || k.startsWith('raw:'))
+    const keys = ((await req(store.getAllKeys())) as string[]).filter((k) => (only ? k.startsWith(only) : k.startsWith('history:') || k.startsWith('raw:')))
     return Object.fromEntries(await Promise.all(keys.map(async (k) => [k, await req(store.get(k))])))
   } catch (e) {
     dbp = undefined // a closed connection: the next try opens a fresh one
