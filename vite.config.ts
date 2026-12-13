@@ -1,12 +1,43 @@
+import { createHash } from 'node:crypto'
 import { defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
 import { VitePWA } from 'vite-plugin-pwa'
 
 const base = '/SmartHomeDashboard/'
 
+// What the built site may load. Firebase: the Google sign-in (gapi script, the auth domain's frame, the token servers)
+// and Firestore; the schedule from raw.githubusercontent.com; Telegram's API. Styles inline too: Vue writes static
+// markup with style attributes in one go, and a style cannot run code.
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self' https://apis.google.com", // + the hashes of index.html's inline scripts
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "font-src 'self' data:",
+  "connect-src 'self' https://raw.githubusercontent.com https://api.telegram.org https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com",
+  'frame-src https://*.firebaseapp.com',
+  "worker-src 'self'",
+  "manifest-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+]
+
 export default defineConfig({
   base,
   plugins: [
+    // GitHub Pages sets no headers: the policy goes in a meta tag, first in <head> so it covers the theme script. Only in
+    // the build: the dev server's client needs its websocket. The inline scripts' hashes are taken here, so an edit keeps
+    // them allowed.
+    {
+      name: 'csp',
+      apply: 'build',
+      transformIndexHtml(html) {
+        const hashes = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`)
+        const policy = CSP.map((d) => (d.startsWith('script-src') ? [d, ...hashes].join(' ') : d)).join('; ')
+        return html.replace('<meta charset="utf-8">', `$&\n<meta http-equiv="Content-Security-Policy" content="${policy}">`)
+      },
+    },
     // The station store and its Bluetooth listeners live once per page: a hot module swap starts a
     // second set while the old one keeps recording, so any code edit reloads the whole page instead.
     {
