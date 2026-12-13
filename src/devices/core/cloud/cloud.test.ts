@@ -284,6 +284,21 @@ describe('cloud', () => {
     expect(local.getItem('smd-cloud-on')).toBeNull()
   })
 
+  test('a failed sign-in or sync says the cloud’s reason', async () => {
+    const f = fakeCloud()
+    const refused = Object.assign(new Error('x'), { code: 'auth/unauthorized-domain' })
+    const c = await page()
+    await c.startCloud(async () => ({ ...(await f.load()), signIn: async () => Promise.reject(refused) }), deps())
+    await c.signIn()
+    expect(c.cloud.error.value).toBe('Не вдалося увійти — спробуйте ще раз. Причина: auth/unauthorized-domain')
+    const g = fakeCloud()
+    g.fail.read = Object.assign(new Error('x'), { code: 'unavailable' })
+    const d = await page()
+    await d.startCloud(g.load, deps())
+    await d.signIn()
+    expect(d.cloud.error.value).toBe('Не вдалося синхронізуватися з хмарою — спробую знову за 5 хв. Причина: unavailable')
+  })
+
   // Found in review: a device whose first sync never came through must not push its defaults over the account.
   test('a fresh device whose first sync failed sends no settings, not when hidden, not on signing out', async () => {
     local.setItem('smd-stations', '[]')

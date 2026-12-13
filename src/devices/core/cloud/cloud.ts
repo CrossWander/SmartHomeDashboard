@@ -43,6 +43,11 @@ const RELOADED = 'smd-cloud-reloaded' // sessionStorage: a reload for what came 
 const EVERY = 5 * 60_000
 const DAY = 24 * 60 * 60_000
 const OWNER_ONLY = 'Хмара цього сайту — лише для власника.'
+/** The cloud's own word for what went wrong («auth/unauthorized-domain»), after the text: tells a setup slip at once. */
+const why = (e: unknown) => {
+  const code = (e as { code?: unknown })?.code
+  return typeof code === 'string' ? ` Причина: ${code}` : ''
+}
 
 export const cloud = {
   /** off: no Firebase keys for this site; out: not signed in. */
@@ -138,8 +143,8 @@ export async function signIn(): Promise<void> {
     if (!user) return
     localStorage.setItem(ON, '1')
     await begin(user)
-  } catch {
-    cloud.error.value = 'Не вдалося увійти — спробуйте ще раз.'
+  } catch (e) {
+    cloud.error.value = `Не вдалося увійти — спробуйте ще раз.${why(e)}`
   }
 }
 
@@ -307,7 +312,7 @@ function fail(e: unknown) {
   }
   cloud.state.value = 'error'
   cloud.error.value =
-    globalThis.navigator?.onLine === false ? 'Немає інтернету — синхронізую, коли з’явиться.' : 'Не вдалося синхронізуватися з хмарою — спробую знову за 5 хв.'
+    globalThis.navigator?.onLine === false ? 'Немає інтернету — синхронізую, коли з’явиться.' : `Не вдалося синхронізуватися з хмарою — спробую знову за 5 хв.${why(e)}`
 }
 
 /** This device stops syncing; what it keeps stays. */
