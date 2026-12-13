@@ -340,7 +340,8 @@ function withSaved(saved: unknown): Rule[] {
       id: b.id,
       on: typeof s?.on === 'boolean' ? s.on : b.on,
       when: c && typeof c === 'object' && c.kind === b.when[0].kind ? [c] : JSON.parse(JSON.stringify(b.when)),
-      everyMin: s?.everyMin !== undefined ? s.everyMin : b.everyMin,
+      // Not a number of minutes ('' or below 0 from a file or the cloud) would mean no pause at all: the rule's own then.
+      everyMin: typeof s?.everyMin === 'number' && s.everyMin >= 0 ? s.everyMin : b.everyMin,
     }
   })
 }
