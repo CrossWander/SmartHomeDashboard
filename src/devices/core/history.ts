@@ -339,9 +339,15 @@ export async function saveHistory(id: string, points: Point[]): Promise<void> {
     const from = new Date(last.t).setHours(0, 0, 0, 0)
     const today = points.filter((p) => p.t >= from)
     const key = dayKey(last.t, HISTORY(id))
-    const store = (await db()).transaction('kv', 'readwrite').objectStore('kv')
+    const tx = (await db()).transaction('kv', 'readwrite')
+    const store = tx.objectStore('kv')
     const stored = (await req(store.get(key) as IDBRequest<Point[] | undefined>)) ?? []
     store.put(mergePoints(stored, today), key)
+    // Done once written: a reload right after (the cloud's minutes) must not drop it, and a dropped one is a failure.
+    await new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve()
+      tx.onerror = tx.onabort = () => reject(tx.error)
+    })
   } catch {
     dbp = undefined // storage full, private mode or a closed connection: try afresh next minute
   }

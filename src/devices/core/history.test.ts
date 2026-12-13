@@ -311,7 +311,7 @@ describe('IndexedDB storage', () => {
     const db = (closed: boolean) => ({
       transaction: () => {
         if (closed) throw new DOMException('The database connection is closing.', 'InvalidStateError')
-        const tx: { oncomplete?: () => void; objectStore: () => unknown } = {
+        const tx: { oncomplete?: () => void; onabort?: () => void; objectStore: () => unknown } = {
           objectStore: () => ({
             get: (k: string) => {
               const r: Req = {}
@@ -325,7 +325,8 @@ describe('IndexedDB storage', () => {
             delete: (k: string) => data.delete(k),
           }),
         }
-        setTimeout(() => tx.oncomplete?.()) // after every request: they settle in microtasks
+        // After every request: they settle in microtasks. abort: the browser drops the next transaction (a full disk).
+        setTimeout(() => (idb.abort ? ((idb.abort = false), tx.onabort?.()) : tx.oncomplete?.()))
         return tx
       },
     })
@@ -333,6 +334,7 @@ describe('IndexedDB storage', () => {
       data,
       puts,
       opens: 0,
+      abort: false,
       open: () => {
         const r: Req = {}
         const conn = db(closedFirst && idb.opens === 0)
@@ -351,6 +353,16 @@ describe('IndexedDB storage', () => {
     await saveHistory('A', [pt(2)])
     expect(idb.opens).toBe(2)
     expect(await loadHistory('A')).toEqual([pt(2)])
+  })
+
+  test('a save the browser aborts is not taken for done: it is waited for, and the next one opens the database afresh', async () => {
+    const { saveHistory } = await storage()
+    const idb = fakeIndexedDB(false)
+    vi.stubGlobal('indexedDB', idb)
+    idb.abort = true
+    await saveHistory('A', [pt(at(10, 0))])
+    await saveHistory('A', [pt(at(10, 1))])
+    expect(idb.opens).toBe(2)
   })
 
   test('saving keeps minutes another window (or a failed load) left in storage', async () => {
