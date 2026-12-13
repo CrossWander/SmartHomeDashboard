@@ -174,6 +174,29 @@ test('a reconnect that fails after the GATT link is up releases the link too', a
   expect(s.gatt.connected).toBe(false)
 })
 
+test('a GATT step that never answers (Chrome on Windows after a dropped link) times out instead of hanging the reads for good', async () => {
+  const s = fakeStation()
+  const t = createWebBluetoothTransport()
+  const first = t.connect()
+  await vi.advanceTimersByTimeAsync(2000)
+  await first
+  s.server.getPrimaryService.mockReturnValue(new Promise(() => {}))
+  const again = t.reconnect()
+  const check = expect(again).rejects.toThrow('Тайм-аут')
+  await vi.advanceTimersByTimeAsync(30_000)
+  await check
+  expect(s.gatt.connected).toBe(false)
+  // The same for turning notifications on.
+  s.server.getPrimaryService.mockReset()
+  const stuck = { addEventListener: vi.fn(), removeEventListener: vi.fn(), startNotifications: vi.fn(() => new Promise(() => {})), writeValue: vi.fn() }
+  s.server.getPrimaryService.mockResolvedValue({ getCharacteristic: async () => stuck } as never)
+  const third = t.reconnect()
+  const check3 = expect(third).rejects.toThrow('Тайм-аут')
+  await vi.advanceTimersByTimeAsync(30_000)
+  await check3
+  expect(s.gatt.connected).toBe(false)
+})
+
 test('picked while another station of the list reads it (the browser gives the same device): letting go leaves that link up', async () => {
   const s = fakeStation()
   s.gatt.connected = true

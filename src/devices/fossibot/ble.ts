@@ -38,6 +38,9 @@ declare global {
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+// Each GATT step after the link is up: Chrome on Windows can leave one unanswered for good after the station drops the
+// link mid-way, and the reads would wait on it forever while the page still says «Підключено».
+const STEP_MS = 10_000
 const errText = (e: unknown) => (e as Error)?.message || String(e)
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return Promise.race([p, new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`Тайм-аут ${ms / 1000} с`)), ms))])
@@ -105,17 +108,17 @@ export function createWebBluetoothTransport(): Transport {
         let service: BluetoothRemoteGATTService | undefined
         for (let i = 1; !service; i++) {
           try {
-            service = await server.getPrimaryService(SERVICE_UUID)
+            service = await withTimeout(server.getPrimaryService(SERVICE_UUID), STEP_MS)
           } catch (e) {
-            if (i >= 3 || !d.gatt?.connected) throw e
+            if (i >= 3 || !d.gatt?.connected || /Тайм-аут/.test(errText(e))) throw e
             logCb(`Сервіс станції не знайдено (${errText(e)}), повтор…`)
             await sleep(800)
           }
         }
-        writer = await service.getCharacteristic(WRITE_UUID)
-        const notify = (notifier = await service.getCharacteristic(NOTIFY_UUID))
+        writer = await withTimeout(service.getCharacteristic(WRITE_UUID), STEP_MS)
+        const notify = (notifier = await withTimeout(service.getCharacteristic(NOTIFY_UUID), STEP_MS))
         notify.addEventListener('characteristicvaluechanged', onNotify)
-        await notify.startNotifications()
+        await withTimeout(notify.startNotifications(), STEP_MS)
         break
       } catch (e) {
         d.gatt?.disconnect() // drop the half-open try: it frees the station's only Bluetooth slot
