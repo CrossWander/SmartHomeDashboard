@@ -436,6 +436,19 @@ describe('cloud', () => {
     expect(f.calls.signOut).toBe(1)
   })
 
+  test('the sign-in button under the pointer fetches the Firebase code ahead, once: the click opens the window at once', async () => {
+    const f = fakeCloud()
+    const c = await page()
+    await c.startCloud(f.load, deps())
+    c.warmUp()
+    c.warmUp()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(f.calls.load).toBe(1)
+    await c.signIn()
+    expect(f.calls.load).toBe(1)
+    expect(c.cloud.state.value).toBe('on')
+  })
+
   test('the browser’s days unreadable (a full disk): the settings still go up', async () => {
     hist.broken = true
     local.setItem('smd-tariff', '4,32')

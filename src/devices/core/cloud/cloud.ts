@@ -62,6 +62,13 @@ export const cloud = {
 let load: (() => Promise<CloudBackend>) | null = null
 let deps: Deps = { recording: () => false, reload: () => {} }
 let backend: CloudBackend | null = null
+let loading: Promise<CloudBackend> | null = null
+/** The Firebase code, fetched once; a fetch that failed is tried afresh next time. */
+const getBackend = () =>
+  (loading ??= load!().catch((e) => {
+    loading = null
+    throw e
+  }))
 let api: CloudApi | null = null
 // The opening sync took the cloud's keys. Until then this device sends no keys of its own — a fresh one would push its
 // defaults over the account — and the timer retries the sync whole.
@@ -122,7 +129,7 @@ async function start() {
   cloud.email.value = localStorage.getItem(EMAIL) ?? ''
   const out = () => localStorage.getItem(ON) !== '1' // signed out while the code or the session came up
   try {
-    backend ??= await load!()
+    backend ??= await getBackend()
     const user = await backend.ready()
     if (out()) return void (await backend.signOut())
     if (user) await begin(user)
@@ -143,7 +150,7 @@ export async function signIn(): Promise<void> {
   if (!load) return
   cloud.error.value = ''
   try {
-    backend ??= await load()
+    backend ??= await getBackend()
     const user = await backend.signIn()
     if (!user) return
     localStorage.setItem(ON, '1')
@@ -151,6 +158,12 @@ export async function signIn(): Promise<void> {
   } catch (e) {
     cloud.error.value = `Не вдалося увійти — спробуйте ще раз.${why(e)}`
   }
+}
+
+/** The sign-in button under the pointer or in focus: the Firebase code comes now, so the click opens Google's window at
+ *  once — a browser blocks a window opened seconds after the click (a slow tablet's first sign-in). */
+export function warmUp(): void {
+  if (load && !backend) getBackend().then((b) => void (backend ??= b), () => {})
 }
 
 export async function signOut(): Promise<void> {

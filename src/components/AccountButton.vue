@@ -2,7 +2,7 @@
 // No props: the Google account the site keeps its settings and history in (cloud.ts), in the header's right corner. Not
 // shown when the site was built without the Firebase keys. The menu is a native popover: Esc and a click outside close it.
 import { computed, ref } from 'vue'
-import { cloud, signIn, signOut } from '../devices/core/cloud/cloud'
+import { cloud, signIn, signOut, warmUp } from '../devices/core/cloud/cloud'
 import { clock } from '../devices/core/runway'
 
 const { state, email, error, synced } = cloud
@@ -18,9 +18,9 @@ const close = () => (open.value = false)
 
 <template>
   <template v-if="state === 'out'">
-    <button v-if="!error" type="button" class="ghost who round" aria-label="Увійти" :title="TITLE" @click="signIn"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></svg></button>
+    <button v-if="!error" type="button" class="ghost who round" aria-label="Увійти" :title="TITLE" @pointerenter="warmUp" @pointerdown="warmUp" @focus="warmUp" @click="signIn"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></svg></button>
     <template v-else>
-      <button type="button" class="ghost who round" aria-label="Увійти" :title="TITLE" popovertarget="account-menu" @click="toggle"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></svg><span class="dot error" /></button>
+      <button type="button" class="ghost who round" aria-label="Увійти" :title="TITLE" popovertarget="account-menu" @pointerenter="warmUp" @pointerdown="warmUp" @focus="warmUp" @click="toggle"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></svg><span class="dot error" /></button>
       <div id="account-menu" popover class="menu" :class="{ open }">
         <p class="warn" role="status">{{ error }}</p>
         <button type="button" popovertarget="account-menu" popovertargetaction="hide" @click="close(), signIn()">Увійти через Google</button>
