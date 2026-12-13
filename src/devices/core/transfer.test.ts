@@ -61,6 +61,14 @@ test('the question says what the link replaces here, and what it unsets because 
   )
 })
 
+test('station names that differ only by the old «last» field kept here are not «замінить»: the link never carries it', () => {
+  const names = { names: { 'POWER-0084': 'Вітальня' } }
+  const get = (k: string) => (k === 'smd-station-names' ? JSON.stringify({ ...names, last: 'POWER-0084' }) : null)
+  expect(settingsQuestion({ 'smd-station-names': JSON.stringify(names) }, get)).toBe(
+    'Застосувати налаштування з іншого пристрою?\nТут уже такі самі — нічого не зміниться.\nІсторія лишиться.',
+  )
+})
+
 test('a broken link, or one with anything but the settings, is refused', async () => {
   expect(await readSettingsLink('#settings=not-a-link')).toBeNull()
   saved = { 'smd-queue': '17.1' }

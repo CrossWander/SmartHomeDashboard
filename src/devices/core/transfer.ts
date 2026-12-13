@@ -18,19 +18,26 @@ export type Settings = Record<string, string>
 const toB64url = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 const fromB64url = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))
 
+// The names, not the station this device connected last: a device with no list yet would start with it in its own.
+// So the link never carries «last»; what is kept here is compared without it too.
+function withoutLast(names: string | null): string | null {
+  try {
+    const n = JSON.parse(names ?? 'null')
+    if (n && typeof n === 'object' && 'last' in n) {
+      delete n.last
+      return JSON.stringify(n)
+    }
+  } catch {
+    /* as it is */
+  }
+  return names
+}
+const NAMES = 'smd-station-names'
+
 /** This device's settings as a link to `base` (the site's address). Compressed: a shorter link is an easier QR code. */
 export async function settingsLink(base: string): Promise<string> {
   const s = Object.fromEntries(SETTINGS.flatMap((k) => (localStorage.getItem(k) === null ? [] : [[k, localStorage.getItem(k)!]])))
-  // The names, not the station this device connected last: a device with no list yet would start with it in its own.
-  try {
-    const n = JSON.parse(s['smd-station-names'] ?? 'null')
-    if (n && typeof n === 'object' && 'last' in n) {
-      delete n.last
-      s['smd-station-names'] = JSON.stringify(n)
-    }
-  } catch {
-    /* sent as it is */
-  }
+  if (NAMES in s) s[NAMES] = withoutLast(s[NAMES])!
   const packed = await new Response(new Response(JSON.stringify(s)).body!.pipeThrough(new CompressionStream('deflate'))).arrayBuffer()
   return `${base}${LINK}${toB64url(new Uint8Array(packed))}`
 }
@@ -70,7 +77,8 @@ export async function readSettingsLink(hash: string): Promise<Settings | null> {
 /** The question before applying a link: what it replaces here, and what it unsets because the other device never set it. */
 export function settingsQuestion(s: Settings, get: (key: string) => string | null): string {
   const list = (keys: string[]) => keys.map((k) => WHAT[k]).join(', ')
-  const replaced = SETTINGS.filter((k) => k in s && s[k] !== get(k))
+  const here = (k: string) => (k === NAMES ? withoutLast(get(k)) : get(k))
+  const replaced = SETTINGS.filter((k) => k in s && s[k] !== here(k))
   const unset = SETTINGS.filter((k) => !(k in s) && get(k) !== null)
   const what = [
     ...(replaced.length ? [`Замінить: ${list(replaced)}.`] : []),
