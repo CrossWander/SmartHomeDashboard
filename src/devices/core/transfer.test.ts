@@ -1,5 +1,5 @@
 import { beforeEach, expect, test, vi } from 'vitest'
-import { applySettings, readSettingsLink, settingsLink } from './transfer'
+import { applySettings, readSettingsLink, settingsLink, settingsQuestion } from './transfer'
 
 let saved: Record<string, string>
 beforeEach(() => {
@@ -45,6 +45,20 @@ test('applying puts in the other device’s settings: one it has not set is unse
   saved = { 'smd-tariff': '4.32', 'smd-queue': '3.2', 'smd-days:POWER-0084': '{}' }
   applySettings({ 'smd-queue': '17.1' })
   expect(saved).toEqual({ 'smd-queue': '17.1', 'smd-days:POWER-0084': '{}' })
+})
+
+test('the question says what the link replaces here, and what it unsets because the other device never set it', () => {
+  const here: Record<string, string> = { 'smd-scenarios': '{"rules":[]}', 'smd-queue': '3.2', 'smd-tariff': '4.32', 'smd-mode': 'detail', 'smd-days:POWER-0084': '{}' }
+  const get = (k: string) => here[k] ?? null
+  expect(settingsQuestion({ 'smd-queue': '17.1', 'smd-tariff-zones': '[]', 'smd-mode': 'detail' }, get)).toBe(
+    'Застосувати налаштування з іншого пристрою?\n' +
+      'Замінить: чергу, зони тарифу.\n' +
+      'Скине до початкових, як на тому пристрої: сценарії, тариф.\n' +
+      'Історія лишиться.',
+  )
+  expect(settingsQuestion({ 'smd-scenarios': '{"rules":[]}', 'smd-queue': '3.2', 'smd-tariff': '4.32', 'smd-mode': 'detail' }, get)).toBe(
+    'Застосувати налаштування з іншого пристрою?\nТут уже такі самі — нічого не зміниться.\nІсторія лишиться.',
+  )
 })
 
 test('a broken link, or one with anything but the settings, is refused', async () => {

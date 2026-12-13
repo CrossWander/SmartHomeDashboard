@@ -2,7 +2,17 @@
 // tariff, station names, flow view and mode on the phone as on the computer. The data rides after «#», so it never
 // reaches the server.
 export const LINK = '#settings='
-const SETTINGS = ['smd-scenarios', 'smd-queue', 'smd-tariff', 'smd-tariff-zones', 'smd-station-names', 'smd-flow-view', 'smd-mode']
+// Each setting with what the question before applying calls it.
+const WHAT: Record<string, string> = {
+  'smd-scenarios': 'сценарії',
+  'smd-queue': 'чергу',
+  'smd-tariff': 'тариф',
+  'smd-tariff-zones': 'зони тарифу',
+  'smd-station-names': 'назви станцій',
+  'smd-flow-view': 'вигляд схеми',
+  'smd-mode': 'режим',
+}
+const SETTINGS = Object.keys(WHAT)
 export type Settings = Record<string, string>
 
 const toB64url = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
@@ -55,6 +65,18 @@ export async function readSettingsLink(hash: string): Promise<Settings | null> {
   } catch {
     return null
   }
+}
+
+/** The question before applying a link: what it replaces here, and what it unsets because the other device never set it. */
+export function settingsQuestion(s: Settings, get: (key: string) => string | null): string {
+  const list = (keys: string[]) => keys.map((k) => WHAT[k]).join(', ')
+  const replaced = SETTINGS.filter((k) => k in s && s[k] !== get(k))
+  const unset = SETTINGS.filter((k) => !(k in s) && get(k) !== null)
+  const what = [
+    ...(replaced.length ? [`Замінить: ${list(replaced)}.`] : []),
+    ...(unset.length ? [`Скине до початкових, як на тому пристрої: ${list(unset)}.`] : []),
+  ]
+  return ['Застосувати налаштування з іншого пристрою?', ...(what.length ? what : ['Тут уже такі самі — нічого не зміниться.']), 'Історія лишиться.'].join('\n')
 }
 
 /** This device's settings become the link's: one the other device has not set is unset here too. */

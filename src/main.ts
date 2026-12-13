@@ -5,7 +5,7 @@ import { loadFirebase } from './devices/core/cloud/config'
 import { watchNewBuild } from './devices/core/newBuild'
 import { keepData } from './devices/core/persist'
 import { useStations } from './devices/core/stations'
-import { LINK, applySettings, readSettingsLink } from './devices/core/transfer'
+import { LINK, applySettings, readSettingsLink, settingsQuestion } from './devices/core/transfer'
 import '@fontsource-variable/inter/wght.css'
 import '@fontsource-variable/manrope/wght.css'
 import './styles.css'
@@ -14,7 +14,7 @@ import './styles.css'
 async function takeSettings() {
   const s = await readSettingsLink(location.hash)
   if (!s) alert('Посилання з налаштуваннями пошкоджене — нічого не змінено.')
-  else if (confirm('Застосувати налаштування з іншого пристрою? Замінить сценарії, чергу, тариф, назви станцій, вигляд схеми й режим. Історія лишиться.'))
+  else if (confirm(settingsQuestion(s, (k) => localStorage.getItem(k))))
     applySettings(s)
   history.replaceState(null, '', `${location.pathname}${location.search}#site`)
   location.reload()
