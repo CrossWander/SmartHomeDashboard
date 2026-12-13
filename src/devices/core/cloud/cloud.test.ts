@@ -257,6 +257,20 @@ describe('cloud', () => {
     expect(f.calls.addPoints.at(-1)).toEqual(['history:A:2026-12-11', [p(at(10, 9))]])
   })
 
+  test('a minutes exchange that failed at opening is tried again in 5 min, not only at the next visit', async () => {
+    local.setItem('smd-cloud-on', '1')
+    hist.days = { 'history:A:2026-12-11': [p(at(10, 0))] }
+    const f = fakeCloud()
+    f.fail.add = new Error('unavailable')
+    const c = await page()
+    await c.startCloud(f.load, deps())
+    expect(c.cloud.state.value).toBe('error')
+    delete f.fail.add
+    await vi.advanceTimersByTimeAsync(5 * MIN)
+    expect(f.calls.addPoints).toEqual([['history:A:2026-12-11', [p(at(10, 0))]]])
+    expect(c.cloud.state.value).toBe('on')
+  })
+
   test('a batch that failed goes again with the next one', async () => {
     const f = fakeCloud()
     const c = await page()

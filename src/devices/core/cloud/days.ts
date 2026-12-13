@@ -16,22 +16,26 @@ export function diffDay(local: Point[], cloud: Point[]): { toLocal: Point[]; toC
   return { toLocal: cloud.filter((p) => !here.has(p.t)), toCloud: local.filter((p) => !there.has(p.t)) }
 }
 
-/** Swaps the missing minutes of every day on either side; true when the browser got any. */
+/**
+ * Swaps the missing minutes of every day on either side. changed: the browser got any. error: the first day that failed
+ * to go up — the others still went, and what came down is kept.
+ */
 export async function exchangeDays(
   local: Record<string, Point[]>,
   cloud: CloudDay[],
   save: (key: string, points: Point[]) => Promise<void>,
   send: (key: string, points: Point[]) => Promise<void>,
-): Promise<boolean> {
+): Promise<{ changed: boolean; error: unknown }> {
   const there = new Map(cloud.map((d) => [d.key, d.points]))
   let changed = false
+  let error: unknown = null
   for (const key of new Set([...Object.keys(local), ...there.keys()])) {
     const { toLocal, toCloud } = diffDay(local[key] ?? [], there.get(key) ?? [])
-    if (toCloud.length) await send(key, toCloud)
     if (toLocal.length) {
       await save(key, toLocal)
       changed = true
     }
+    if (toCloud.length) await send(key, toCloud).catch((e) => void (error ??= e))
   }
-  return changed
+  return { changed, error }
 }

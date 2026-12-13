@@ -73,6 +73,7 @@ let api: CloudApi | null = null
 // The opening sync took the cloud's keys. Until then this device sends no keys of its own — a fresh one would push its
 // defaults over the account — and the timer retries the sync whole.
 let pulled = false
+let daysOwed = false // the last minutes exchange failed: the timer runs the whole sync again, not just a push
 let timer: ReturnType<typeof setInterval> | undefined
 let retry: ReturnType<typeof setTimeout> | undefined // the start, when the Firebase code or the session did not come up
 let queue = new Map<string, Point[]>() // minutes recorded since the last batch, by day key
@@ -202,7 +203,7 @@ async function begin(user: CloudUser) {
   api = backend!.api(user.uid)
   clearTimeout(retry)
   clearInterval(timer)
-  timer = setInterval(() => void (pulled ? push() : sync()), EVERY)
+  timer = setInterval(() => void (pulled && !daysOwed ? push() : sync()), EVERY)
   if (!hideHooked) globalThis.addEventListener?.('pagehide', () => void push())
   hideHooked = true
   await sync()
@@ -228,17 +229,17 @@ async function sync() {
       }
     })
     // The days apart: an IndexedDB that refuses (a full disk) must not keep the settings from going up.
-    let daysFailed: unknown = null
-    let gotDays = false
+    let days: { changed: boolean; error: unknown } = { changed: false, error: null }
     try {
-      gotDays = await swapDays(a)
+      days = await swapDays(a)
     } catch (e) {
-      daysFailed = e
+      days.error = e
     }
     if (api !== a) return
-    if (gotDays && reloadFor('days')) return done()
+    if (days.changed && reloadFor('days')) return done()
+    daysOwed = days.error !== null
     await send()
-    if (daysFailed) throw daysFailed
+    if (days.error) throw days.error
     done()
   } catch (e) {
     if (api !== a) return
@@ -274,10 +275,10 @@ async function pullKeys(a: CloudApi): Promise<string> {
 }
 
 /**
- * Swaps the week's missing minutes of history; true when this browser got any. A week back to this minute, not to the
+ * Swaps the week's missing minutes of history: whether this browser got any, and the first day that failed to go up. A week back to this minute, not to the
  * day's start: the browser drops older minutes on loading, and taking them again would reload the site every visit.
  */
-async function swapDays(a: CloudApi): Promise<boolean> {
+async function swapDays(a: CloudApi): Promise<{ changed: boolean; error: unknown }> {
   const since = Date.now() - 7 * DAY
   const from = dayOf(since)
   const recent = (points: Point[]) => points.filter((p) => isPoint(p) && p.t >= since)
@@ -287,7 +288,7 @@ async function swapDays(a: CloudApi): Promise<boolean> {
     if (parts && parts.day >= from) here[k] = recent(v as Point[])
   }
   const there = (await timed(a.readDays(from))).map((d) => ({ ...d, points: recent(d.points) }))
-  if (api !== a) return false
+  if (api !== a) return { changed: false, error: null }
   return exchangeDays(
     here,
     there,
@@ -360,6 +361,7 @@ function forget() {
   unwatch = null
   api = null
   pulled = false
+  daysOwed = false
   queue = new Map()
   localStorage.removeItem(ON)
   localStorage.removeItem(SENT)
