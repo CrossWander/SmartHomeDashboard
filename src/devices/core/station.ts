@@ -35,7 +35,7 @@ export function explainConnectError(e: unknown): string | null {
   if (name === 'SecurityError' || /permission|denied|disabled|blocked/i.test(msg))
     return 'Браузеру не дозволено Bluetooth — увімкніть дозвіл у налаштуваннях сайту або телефону.'
   if (name === 'NetworkError' || /gatt|connect|тайм-аут/i.test(msg))
-    return 'Станція не відповіла. Закрийте BrightEMS, підійдіть ближче й спробуйте ще раз.'
+    return 'Станція не відповіла. Закрийте застосунок станції, підійдіть ближче й спробуйте ще раз.'
   return `Не вдалося підключитися: ${msg}`
 }
 

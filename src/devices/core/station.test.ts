@@ -608,12 +608,12 @@ describe('explainConnectError', () => {
   test('denied scan permission is explained', () => {
     expect(explainConnectError(err('User denied the browser permission to scan for Bluetooth devices.', 'NotFoundError'))).toMatch(/дозвол/)
   })
-  test('station not answering points at BrightEMS', () => {
-    expect(explainConnectError(err('GATT Server is disconnected. Cannot perform GATT operations.', 'NetworkError'))).toMatch(/BrightEMS/)
+  test('station not answering points at the station app', () => {
+    expect(explainConnectError(err('GATT Server is disconnected. Cannot perform GATT operations.', 'NetworkError'))).toMatch(/Станція не відповіла\. Закрийте застосунок станції, підійдіть ближче/)
   })
   test('a cancelled pairing or a timeout is a station that did not answer, not a closed picker', () => {
-    expect(explainConnectError(err('Authentication canceled.', 'NetworkError'))).toMatch(/BrightEMS/)
-    expect(explainConnectError(new Error('Тайм-аут 15 с'))).toMatch(/BrightEMS/)
+    expect(explainConnectError(err('Authentication canceled.', 'NetworkError'))).toMatch(/Станція не відповіла\. Закрийте застосунок станції, підійдіть ближче/)
+    expect(explainConnectError(new Error('Тайм-аут 15 с'))).toMatch(/Станція не відповіла\. Закрийте застосунок станції, підійдіть ближче/)
   })
   test('anything else keeps the browser text', () => {
     expect(explainConnectError(new Error('boom'))).toMatch(/boom/)
