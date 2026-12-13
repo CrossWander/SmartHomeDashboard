@@ -134,4 +134,9 @@ table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14p
 th, td { text-align: right; padding: 4px 8px; border-bottom: 1px solid var(--line); }
 th:first-child, td:first-child { text-align: left; }
 th { color: var(--muted); font-weight: 500; }
+/* Below 360 px the four columns fit the card with 4 px padding, and «100 %» stays on one line. */
+@media (max-width: 359px) {
+  th, td { padding: 4px; }
+  td { white-space: nowrap; }
+}
 </style>
