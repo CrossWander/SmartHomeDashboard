@@ -161,10 +161,13 @@ export function stamp(t: number): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
+/** A number cell, or empty: stored days can come from a restored file, and text there could be an Excel formula. */
+const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? String(v) : '')
+
 /** The minutes as CSV for Excel set to Ukrainian: ";" between columns, decimal comma, BOM so the Cyrillic header opens right. */
 export function historyCsv(points: Point[]): string {
   const grid = (g?: boolean) => (g === undefined ? '' : g ? 'так' : 'ні')
-  const rows = points.map((p) => [stamp(p.t), String(p.soc).replace('.', ','), p.inW, p.outW, grid(p.grid)].join(';') + '\r\n')
+  const rows = points.map((p) => [stamp(p.t), num(p.soc).replace('.', ','), num(p.inW), num(p.outW), grid(p.grid)].join(';') + '\r\n')
   return ['﻿Час;Заряд, %;Отримує, W;Віддає, W;Мережа\r\n', ...rows].join('')
 }
 
@@ -412,10 +415,10 @@ export async function replaceDays(days: Record<string, unknown>): Promise<void> 
 /** A row per minute: st0..st79, then set0..set79 carried on from the last settings read. Same Excel format as historyCsv. */
 export function rawCsv(minutes: RawMinute[]): string {
   const names = (p: string) => Array.from({ length: 80 }, (_, i) => `${p}${i}`)
-  let c: (number | string)[] = Array(80).fill('')
+  let c: unknown[] = Array(80).fill('')
   const rows = minutes.map((m) => {
     if (m.c) c = m.c
-    return [stamp(m.t), ...m.s, ...c].join(';') + '\r\n'
+    return [stamp(m.t), ...m.s.map(num), ...c.map(num)].join(';') + '\r\n'
   })
   return [`\uFEFFЧас;${[...names('st'), ...names('set')].join(';')}\r\n`, ...rows].join('')
 }

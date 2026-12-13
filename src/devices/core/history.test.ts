@@ -492,6 +492,15 @@ describe('rawCsv', () => {
   test('before the first settings read the settings cells are empty', () => {
     expect(rawCsv([{ t: at(8, 5), s: regs(0) }]).split('\r\n')[1]).toBe(`2026-11-30 08:05;${regs(0).join(';')}${';'.repeat(80)}`)
   })
+
+  // A restored backup file is not to be trusted: a cell Excel would run as a formula comes out empty.
+  test('the CSVs carry numbers only: text slipped into the stored minutes never becomes an Excel formula', () => {
+    const evil = '=HYPERLINK("http://x","y")' as unknown as number
+    const raw = rawCsv([{ t: at(8, 5), s: [evil, ...regs(1).slice(1)], c: ['+1' as unknown as number, ...regs(2).slice(1)] }])
+    expect(raw).not.toMatch(/[=+@]|HYPERLINK/)
+    const hist = historyCsv([{ t: at(9, 0), soc: evil, inW: '-1+cmd' as unknown as number, outW: 100 }])
+    expect(hist.split('\r\n')[1]).toBe('2026-11-30 09:00;;;100;')
+  })
 })
 
 describe('splitGaps', () => {
