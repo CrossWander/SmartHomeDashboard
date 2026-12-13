@@ -454,6 +454,7 @@ describe('useScenarios', () => {
     const off = rules.value.map((r) => ({ ...r, on: false }))
     onStorage?.({ key: 'smd-scenarios', newValue: JSON.stringify(off) })
     onStorage?.({ key: 'smd-scenarios', newValue: '{broken' }) // ignored
+    await nextTick() // the rules' watcher saves them while localStorage is still stubbed
     vi.unstubAllGlobals()
     expect(rules.value.map((r) => r.on)).toEqual(off.map(() => false))
   })
