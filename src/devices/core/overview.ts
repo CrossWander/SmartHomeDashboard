@@ -153,7 +153,9 @@ export function homeOverview(list: Input[]) {
   const gridOn = live.some((i) => i.status!.gridHz > 0)
   const parts = live.map((i) => `${label(i)} — ${partOf(i, i.status!, gridOn)}`).join(' · ')
   const offline = list.length - live.length
-  const tail = offline ? ` ${offline} ${offline === 1 ? 'станція' : 'станції'} не на зв’язку.` : ''
+  const ten = offline % 100 >= 11 && offline % 100 <= 14
+  const word = offline % 10 === 1 && !ten ? 'станція' : offline % 10 >= 2 && offline % 10 <= 4 && !ten ? 'станції' : 'станцій'
+  const tail = offline ? ` ${offline} ${word} не на зв’язку.` : ''
   if (gridOn) return { banner: { tone: 'on' as const, title: 'Світло є', text: `${parts}.${tail}` }, attention, stats }
   // The outage began when the station that has watched longest saw it go.
   const starts = live.map((i) => i.offSince).filter((t): t is number => t !== null)

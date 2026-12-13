@@ -161,6 +161,17 @@ describe('homeOverview', () => {
     expect(h.stats).toMatchObject({ useW: 420, soc: 41 })
     expect(h.attention).toEqual([{ tone: 'err', title: 'Кухня не на зв’язку', text: 'Дані 5 хв тому. Сайт перепідключається сам.', at: 1 }])
   })
+
+  test('the stations without a link counted in Ukrainian: 2 станції, 5 станцій, 11 станцій, 21 станція', () => {
+    const away = (n: number) => Array.from({ length: n }, () => kitchen({ state: 'reconnecting', lastUpdate: now - 5 * MIN }))
+    const tail = (n: number) => homeOverview([lounge(), ...away(n)]).banner.text.replace(/^.*\. /, '')
+    expect([2, 5, 11, 21].map(tail)).toEqual([
+      '2 станції не на зв’язку.',
+      '5 станцій не на зв’язку.',
+      '11 станцій не на зв’язку.',
+      '21 станція не на зв’язку.',
+    ])
+  })
 })
 
 describe('stationCard', () => {
