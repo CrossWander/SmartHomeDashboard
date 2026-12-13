@@ -46,6 +46,8 @@ watch(route, syncHash, { immediate: true })
 // A settings link pasted into an open tab: it is taken on loading (main.ts), not lost to the home page.
 window.addEventListener('hashchange', () => (location.hash.startsWith(LINK) ? location.reload() : (route.value = parse(location.hash))))
 watch(mode, () => (route.value = parse(hashOf(route.value))))
+// The pages whose content starts at an h2: their name as a heading for screen readers (home and a station have one).
+const TITLES: Partial<Record<string, string>> = { energy: 'Енергія', devices: 'Пристрої', site: 'Налаштування', rooms: 'Кімнати' }
 // Another page starts at its top, and so do the keyboard and the screen reader: on its first heading,
 // not on the page's body, where the next Tab would start from the very beginning.
 watch(
@@ -85,6 +87,9 @@ const deviceTab = computed({
     <WallView v-if="route.page === 'wall'" />
     <template v-else>
       <HomeBar v-model:mode="mode" :page="route.page === 'device' ? 'devices' : route.page" />
+      <!-- The page's own content: a landmark of its own, the header above it is the site's. -->
+      <main class="content">
+      <h1 v-if="TITLES[route.page]" class="sr-only">{{ TITLES[route.page] }}</h1>
       <DevicePage v-if="route.page === 'device'" v-model:mode="mode" v-model:tab="deviceTab" :back="back" />
       <HomeView v-else-if="route.page === 'home'" :mode="mode" />
       <SiteSettingsView v-else-if="route.page === 'site'" :mode="mode" />
@@ -98,6 +103,7 @@ const deviceTab = computed({
           вони в розділі <a href="#devices">«Пристрої»</a>.
         </p>
       </section>
+      </main>
     </template>
   </div>
 </template>
@@ -107,6 +113,7 @@ const deviceTab = computed({
 .page { display: flex; flex-direction: column; gap: 24px; }
 .page.on-device { gap: 20px; }
 .page.on-device.detail { gap: 18px; }
+.content { display: flex; flex-direction: column; gap: inherit; } /* lays out as if its children were the page's */
 .soon { display: flex; flex-direction: column; gap: 10px; max-width: 760px; }
 .soon p { margin: 0; color: var(--text-2); }
 </style>

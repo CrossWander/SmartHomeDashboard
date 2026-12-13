@@ -71,14 +71,14 @@ watch([tab, mode], showTab)
 
   <ConnectionBar v-if="!live" />
 
-  <main>
+  <div>
     <StationView v-if="tab === 'station'" :mode="mode" />
     <ControlView v-else-if="tab === 'control'" />
     <SettingsView v-else-if="tab === 'settings'" />
     <HistoryView v-else-if="tab === 'history'" />
     <MetricsTable v-else-if="tab === 'all'" />
     <DiagnosticsView v-else />
-  </main>
+  </div>
 </template>
 
 <style scoped>
