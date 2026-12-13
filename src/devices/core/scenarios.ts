@@ -361,6 +361,16 @@ export function useScenarios() {
       watch(rules, (v) => localStorage.setItem(KEY, JSON.stringify(v)), { deep: true, immediate: stored })
       watch(firedAt, (v) => localStorage.setItem(FIRED, JSON.stringify(v)), { deep: true })
     })
+    // Changed in another window of the site: taken over here too, as only one of them sends (see sends()).
+    globalThis.addEventListener?.('storage', (e) => {
+      if (e.key !== KEY || !e.newValue) return
+      try {
+        const v = JSON.parse(e.newValue)
+        if (Array.isArray(v)) rules.value = withSaved(v)
+      } catch {
+        // not readable: the rules here stay
+      }
+    })
     store = { rules, firedAt, since: ref<PerStation>({}) } // since: for this page only, not stored
   }
   return store
@@ -405,9 +415,25 @@ export function runActions(r: Rule, title: string, station: string, s: Reading |
 ${body}`).catch(() => {})])
 }
 
+// Two windows of the site (the app and a tab) can both read the station: only the one holding the lock sends, or every
+// message would come twice. The lock passes on when that window closes; a browser without locks sends from each.
+let sender: boolean | null = null
+function sends(): boolean {
+  if (sender === null) {
+    const locks = globalThis.navigator?.locks
+    sender = !locks
+    void locks?.request('smd-send', () => {
+      sender = true
+      return new Promise<never>(() => {}) // held while the window is open
+    })
+  }
+  return sender
+}
+
 /** Checks the rules on every station update and every half minute (time-based conditions). */
 export function watchScenarios(st: Station) {
   const { rules, firedAt, since } = useScenarios()
+  sends() // ask for the lock now: it is given a moment later
   let was: Record<string, boolean> = {}
   // A rule whose conditions were edited starts afresh: it fires on the next change, not at once. The others keep their state.
   const conds = (rs: Rule[]) => Object.fromEntries(rs.map((r) => [r.id, JSON.stringify(r.when)]))
@@ -433,7 +459,8 @@ export function watchScenarios(st: Station) {
     if (!r.fired.length) return
     firedAt.value = { ...firedAt.value, [id]: r.firedAt }
     const last = lastOutage(st.history.value, x, st.driver.capacityWh) // only when something fired: a week of minutes to walk
-    for (const f of r.fired) void runActions(f.rule, stationName(st.deviceName.value, st.driver.model), id, st.status.value, last, x)
+    // The other window keeps the same state, only does not send: it takes over in step when this one closes.
+    if (sends()) for (const f of r.fired) void runActions(f.rule, stationName(st.deviceName.value, st.driver.model), id, st.status.value, last, x)
   }
   watch(st.status, (s) => {
     if (s) {

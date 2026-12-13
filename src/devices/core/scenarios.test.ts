@@ -419,6 +419,45 @@ describe('useScenarios', () => {
     expect(sent).toEqual([['Вітальня', 'Заряд станції нижче 20 %']])
   })
 
+  test('two windows of the site (the app and a tab) reading the station: one notification, not two', async () => {
+    const sent: string[] = []
+    let held = false
+    // The browser's lock: the first window holds it until it closes, the other waits.
+    const locks = { request: (_: string, cb: () => Promise<never>) => (held ? new Promise(() => {}) : ((held = true), cb())) }
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
+    vi.stubGlobal('navigator', { locks })
+    vi.stubGlobal('Notification', class { static permission = 'granted'; constructor(t: string) { sent.push(t) } })
+    const windows = []
+    for (let i = 0; i < 2; i++) {
+      vi.resetModules()
+      const { watchScenarios } = await import('./scenarios')
+      const st = fakeStation('POWER-0084', 21)
+      watchScenarios(st as never)
+      windows.push(st)
+    }
+    for (const st of windows) st.status.value = status({ soc: 21, gridHz: 0 })
+    await nextTick()
+    for (const st of windows) st.status.value = status({ soc: 20, gridHz: 0 })
+    await nextTick()
+    for (let i = 0; i < 5; i++) await Promise.resolve()
+    vi.unstubAllGlobals()
+    expect(sent).toHaveLength(1)
+  })
+
+  test('rules changed in another window of the site are taken over here (the one that sends may be this one)', async () => {
+    vi.resetModules()
+    let onStorage: ((e: { key: string | null; newValue: string | null }) => void) | undefined
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
+    vi.stubGlobal('addEventListener', (type: string, cb: typeof onStorage) => type === 'storage' && (onStorage = cb))
+    const { useScenarios: fresh } = await import('./scenarios')
+    const { rules } = fresh()
+    const off = rules.value.map((r) => ({ ...r, on: false }))
+    onStorage?.({ key: 'smd-scenarios', newValue: JSON.stringify(off) })
+    onStorage?.({ key: 'smd-scenarios', newValue: '{broken' }) // ignored
+    vi.unstubAllGlobals()
+    expect(rules.value.map((r) => r.on)).toEqual(off.map(() => false))
+  })
+
   test('a notification replacing the last one of its rule sounds and pops up again', async () => {
     vi.resetModules()
     const opts: object[] = []
