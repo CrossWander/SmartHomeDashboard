@@ -61,7 +61,8 @@ async function restore(e: Event) {
   const file = input.files?.[0]
   input.value = '' // the same file can be picked again
   if (!file) return
-  const b = parseBackup(await file.text())
+  // A copy is a few MB a station (a week of raw minutes); a video picked by mistake would be read whole into memory first.
+  const b = file.size < 100_000_000 ? parseBackup(await file.text()) : null
   if (!b) return void (backupNote.value = 'Це не резервна копія сайту — нічого не змінено.')
   if (!confirm(`Замінити всі дані сайту даними з копії від ${WHEN.format(b.saved)}? Поточні буде втрачено.`)) return
   try {
