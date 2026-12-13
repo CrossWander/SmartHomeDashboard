@@ -24,22 +24,39 @@ A station keeps only one Bluetooth connection: **close the BrightEMS app**, or t
 - "Needs attention" («Потребує уваги») — what to check right now, with the station's name.
 - Station cards under "Devices" («Пристрої»): a charge ring with input and output arcs; tapping a card opens the station. "Add station" («Додати станцію») opens the Bluetooth list right away.
 
+**DTEK outage schedule** (Dnipro only, DnEM; the queue is set in settings or right in the card)
+- "Power and charge by the hour" («Світло і заряд по годинах») on the overview: today and tomorrow hour by hour — when the schedule cuts the power and how much charge there will be (up to now — as the site recorded it, after that — a forecast for each station). The first sentence says whether the charge will last through the next outage, and if not, how many watts to keep the load under.
+- "For each outage" («На кожне відключення»): how much charge is needed and how much there will be at the start of each one.
+- "If you put the station on charge now" («Якщо поставити станцію на зарядку зараз»): how much it will gain before the outage at different charging powers.
+- "Actual" («Фактично»): when the stations really saw power, compared with the schedule — today and day by day over the week, including outages outside the schedule.
+- The "Power back per schedule at …" time on the station page fills itself in.
+- The schedule comes from the open aggregator [UA-power-outages-monitor](https://github.com/chaichuk/UA-power-outages-monitor); when DTEK replaces the schedule with emergency outages, the card says so.
+
 **Station page**
 - "Charge lasts until HH:MM" and a "Power back per schedule at …" field: whether the station will make it, and how many watts to keep the load under.
 - "Energy flows" — where energy comes from and where it goes. The view is chosen in settings: ring, strip, arcs or plain text.
 - Recent power outages.
 - "Details" at the top: when on — every reading with its register number (including grid voltage and frequency), charge and power charts for 15 min, 1 h, 6 h, 24 h and 7 days.
 
+**Energy**
+- How much the station gave and took today and over the week, how long the power was out.
+- "By month" («По місяцях») — the same per month: each day's totals are kept for good, although the minute-by-minute history covers only 7 days.
+- "Losses over the week" («Втрати за тиждень») — charging and discharging efficiency and how much of the grid energy reaches the appliances.
+- "Charging cost" («Вартість зарядки») — what the grid energy cost at your tariff, with time-of-day zones (a night rate, for example).
+- Battery: cycle counter and capacity as the station itself measures it.
+
 **Also**
+- Connects to known stations by itself when the site is open, and waits for a switched-off one to appear. In Chrome and other Chromium browsers this needs `chrome://flags/#enable-web-bluetooth-new-permissions-backend` turned on.
 - Light or dark theme — a button at the top; follows the system at first, "As in system" can be restored in settings.
 - 7-day history in the browser (recorded while the site is open) and CSV export.
 - Google sign-in (icon top right): settings and history are kept in the account, and a station connected over Bluetooth to one device is visible live on the others where you are signed in. Works only for the site owner: the cloud is the owner's Firebase project; for your own, deploy a copy with your own keys (see "Running locally").
-- "Energy": how much the station gave and took today and over the week, how long the power was out; battery cycle counter.
 - Nine notification scenarios: the station reported an error, low charge, power gone (and whether it is scheduled), power back, station charged, the station won't last until the scheduled power return, power goes out per schedule in N min, sockets on but drawing nothing, no connection to the station — per station, while the site is open.
 - The same notifications also go to Telegram from your own bot (token from `@BotFather`; it never goes into the backup or the cloud).
 - Wall screen for an old phone or tablet: clock, power on / off, charge of each station, the screen stays on.
 - Charge in the tab title ("91 % · −393 W · Розумний дім") and on the installed app's badge.
 - "Diagnostics": raw registers and automatic register logging once a minute with CSV export.
+- "Backup" («Резервна копія») in settings: all settings and the history of every station in one JSON file; restoring replaces everything.
+- "Move to another device" («Перенести на інший пристрій»): a link and a QR code with the settings (scenarios, queue, tariff, station names, view) — no account and no history.
 - Installs to the home screen as an app and opens without internet.
 
 ## Not there yet
