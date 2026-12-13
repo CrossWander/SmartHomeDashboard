@@ -1,6 +1,6 @@
 // What the runway card and the «Потоки енергії» card both say: how long the charge lasts, and whether it
 // reaches the power return the user typed in. One place, so the two never count differently.
-import { computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { returnClock, returnIsScheduled, returnMoment, setReturnClock } from '../devices/core/powerReturn'
 import { useSchedule } from '../devices/core/schedule'
 import { clock, dayClock, formatDuration, headline, runwayOf, vsPowerReturn } from '../devices/core/runway'
@@ -12,11 +12,15 @@ const LONG = 48 * 60
 // stale: the link is down, so `status` is what the station said at `asOf`, not now. limit: the charge limit, %.
 // instant: the battery draw now; what the station spends itself comes off the load advice.
 export function useRunway(p: { status: Status; stale?: boolean; asOf?: number | null; limit?: number; instant?: BatteryDraw | null }) {
-  const returnAt = computed({ get: () => returnClock(Date.now()), set: (v: string) => setReturnClock(v, Date.now()) })
+  // The clock the schedule's time is read at, moved on with every reading: a computed with Date.now() alone would keep
+  // the return of an outage that is over, into the next one.
+  const clockNow = ref(Date.now())
+  const returnAt = computed({ get: () => returnClock(clockNow.value), set: (v: string) => setReturnClock(v, Date.now()) })
   // Power came back at the given time while the page was open: clear it for the next outage.
   watch(
     () => p.status,
     () => {
+      clockNow.value = Date.now()
       if (returnAt.value && !returnClock(Date.now())) returnAt.value = ''
     },
   )
@@ -51,6 +55,6 @@ export function useRunway(p: { status: Status; stale?: boolean; asOf?: number | 
     return { lost: false, text: 'Станція нічого не віддає й не заряджається.' }
   })
   // The queue whose schedule gave the time, while nothing is typed: the field says where it came from.
-  const scheduled = computed(() => (returnIsScheduled(Date.now()) ? useSchedule().queue.value : ''))
+  const scheduled = computed(() => (returnIsScheduled(clockNow.value) ? useSchedule().queue.value : ''))
   return { returnAt, runway, head, big, grid, vs, sub, scheduled }
 }
