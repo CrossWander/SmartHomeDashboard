@@ -86,7 +86,9 @@ export function outages(points: Point[], nowMs: number, capacityWh = 0): Outage[
   const close = () => {
     if (!run.length) return
     const last = run.at(-1)!
-    const end = last === points.at(-1) && nowMs - last.t <= 3 * MINUTE ? null : last.t + MINUTE
+    // Going on while the newest minute is fresh: with a reading a minute it is recorded only when the next one comes,
+    // and a connect may take seconds more — two readings' time and some.
+    const end = last === points.at(-1) && nowMs - last.t <= 4 * MINUTE ? null : last.t + MINUTE
     const ms = (end ?? nowMs) - run[0].t
     // Recorded minutes count their power; a gap counts the charge the battery lost during it.
     let wh = 0

@@ -48,6 +48,11 @@ describe('outages', () => {
     ])
   })
 
+  test('one reading a minute arriving late (a slow connect): the newest minute 3 min old is still an outage going on', () => {
+    const p = [...run(at(12, 0), 3, true), ...run(at(12, 3), 8, false)] // newest minute 12:10
+    expect(outages(p, at(12, 13, 30))[0].end).toBeNull()
+  })
+
   test('data that stopped mid-outage long ago ends at the last known minute', () => {
     const p = run(at(12, 0), 10, false)
     expect(outages(p, at(13, 0))[0]).toMatchObject({ end: at(12, 10), minutes: 10 })
