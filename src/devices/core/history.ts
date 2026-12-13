@@ -3,6 +3,13 @@ import type { Reading } from './types'
 /** One minute of station data; t is the start of the minute (ms). grid: was the grid present (undefined in points saved before it was recorded). */
 export type Point = { t: number; soc: number; inW: number; outW: number; grid?: boolean }
 
+const finite = (v: unknown) => typeof v === 'number' && Number.isFinite(v)
+/** A minute as the history keeps it: what comes from a file or the cloud is checked, a broken one would stop the reading. */
+export const isPoint = (p: unknown): p is Point => {
+  const m = p as Partial<Record<keyof Point, unknown>> | null
+  return typeof m === 'object' && m !== null && finite(m.t) && finite(m.soc) && finite(m.inW) && finite(m.outW)
+}
+
 const MINUTE = 60_000
 const DAY = 24 * 60 * MINUTE
 

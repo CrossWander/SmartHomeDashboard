@@ -6,7 +6,8 @@ import { fnv, type CloudKeys } from './sync'
 
 // The browser's own days of history: what dumpDays hands out and what saveHistory was given.
 const hist = vi.hoisted(() => ({ days: {} as Record<string, unknown>, saved: [] as [string, unknown[]][], broken: false }))
-vi.mock('../history', () => ({
+vi.mock('../history', async (importOriginal) => ({
+  isPoint: (await importOriginal<typeof import('../history')>()).isPoint,
   dumpDays: async () => {
     if (hist.broken) throw new DOMException('QuotaExceededError') // the disk full: IndexedDB refuses
     return hist.days
@@ -566,6 +567,22 @@ describe('cloud', () => {
     await c.signIn()
     f.emit('A', live(at(10, 3)))
     expect(got).toEqual([['A', live(at(10, 3))]])
+  })
+
+  test('a live document the handler cannot read does not stop the others, and a cloud day’s broken minutes are not taken', async () => {
+    local.setItem('smd-cloud-on', '1')
+    const got: string[] = []
+    const f = fakeCloud({}, [{ key: 'history:A:2026-12-11', points: [null, { t: at(10, 1) }, p(at(10, 2))] as Point[] }])
+    const c = await page()
+    c.onLive((id) => {
+      if (id === 'A') throw new TypeError('bad document')
+      got.push(id)
+    })
+    await c.startCloud(f.load, deps())
+    expect(() => f.emit('A', live(at(10, 3)))).not.toThrow()
+    f.emit('B', live(at(10, 3)))
+    expect(got).toEqual(['B'])
+    expect(hist.saved).toEqual([['A', [p(at(10, 2))]]])
   })
 
   test('signed out: the subscription is gone', async () => {

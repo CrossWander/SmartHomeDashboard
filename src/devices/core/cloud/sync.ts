@@ -34,7 +34,7 @@ export function planPull(local: Record<string, string>, sent: Sent, cloud: Cloud
   const next = { ...sent }
   for (const [k, c] of Object.entries(cloud)) {
     const cls = keyClass(k)
-    if (!cls) continue
+    if (!cls || typeof c?.v !== 'string' || typeof c.at !== 'number') continue // another shape: neither taken nor thrown on
     const s = sent[k]
     if (s && c.at <= s.at) continue
     const edited = s && k in local && fnv(local[k]) !== s.h

@@ -18,6 +18,11 @@ describe('fnv', () => {
 })
 
 describe('planPull', () => {
+  test('a key document of another shape (a console edit, a later format) is passed over, not taken or thrown on', () => {
+    const cloud = { 'smd-queue': { at: 5 }, 'smd-tariff': { v: { x: 1 }, at: 5 }, 'smd-mode': { v: 'detail', at: 5 } } as never
+    expect(planPull({}, {}, cloud).apply).toEqual({ 'smd-mode': 'detail' })
+  })
+
   test('first contact: the cloud wins, so a fresh device does not overwrite it', () => {
     const r = planPull({ 'smd-queue': '3.1' }, {}, { 'smd-queue': { v: '1.2', at: 5 } })
     expect(r.apply).toEqual({ 'smd-queue': '1.2' })

@@ -1,6 +1,6 @@
 // Everything the site keeps in this browser in one file: to move it to another browser or device, or to get it
 // back after the browser's data is cleared. The site's own localStorage keys (smd-…) and every stored day.
-import { dumpDays, replaceDays } from './history'
+import { dumpDays, isPoint, replaceDays } from './history'
 
 const APP = 'SmartHomeDashboard'
 export type Backup = { app: typeof APP; saved: number; local: Record<string, string>; days: Record<string, unknown> }
@@ -12,11 +12,9 @@ const own = (k: string) => k.startsWith('smd-') && !k.startsWith('smd-cloud-')
 const carried = (k: string) => own(k) && k !== 'smd-telegram'
 const isDay = (k: string) => k.startsWith('history:') || k.startsWith('raw:')
 const isMap = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
-const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v)
 /** Every entry a minute of its kind: one broken entry would make the history unreadable for good once written back. */
 const isMinutes = (k: string, v: unknown) =>
-  Array.isArray(v) &&
-  v.every((m) => isMap(m) && num(m.t) && (k.startsWith('raw:') ? Array.isArray(m.s) : num(m.soc) && num(m.inW) && num(m.outW)))
+  Array.isArray(v) && v.every((m) => (k.startsWith('raw:') ? isMap(m) && Number.isFinite(m.t) && Array.isArray(m.s) : isPoint(m)))
 
 function ownKeys(): string[] {
   const keys: string[] = []

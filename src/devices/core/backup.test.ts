@@ -4,7 +4,8 @@ import { makeBackup, parseBackup, restoreBackup } from './backup'
 // The stored days stand in for IndexedDB; history.test.ts checks dumpDays and replaceDays against it.
 const days = vi.hoisted(() => new Map<string, unknown>())
 const failWrite = vi.hoisted(() => ({ on: false }))
-vi.mock('./history', () => ({
+vi.mock('./history', async (importOriginal) => ({
+  isPoint: (await importOriginal<typeof import('./history')>()).isPoint,
   dumpDays: async () => Object.fromEntries(days),
   replaceDays: async (d: Record<string, unknown>) => {
     if (failWrite.on) throw new DOMException('QuotaExceededError')

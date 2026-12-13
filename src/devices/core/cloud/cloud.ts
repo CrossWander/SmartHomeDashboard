@@ -2,7 +2,7 @@
 // has newer and swap the missing minutes of history; every 5 minutes and when the page is hidden — send what changed
 // here and the minutes recorded since. The cloud itself is behind CloudBackend (firebase.ts), loaded only once signed in.
 import { ref } from 'vue'
-import { dumpDays, saveHistory, type Point } from '../history'
+import { dumpDays, isPoint, saveHistory, type Point } from '../history'
 import { dayKeyParts, exchangeDays, type CloudDay } from './days'
 import { fnv, keyClass, planPull, planPush, type CloudKeys, type Sent } from './sync'
 
@@ -219,7 +219,14 @@ async function sync() {
     if (api !== a) return
     if (took && reloadFor(took)) return done()
     pulled = true
-    unwatch ??= a.watchLive((station, live) => liveHandler(station, live))
+    // One live document that cannot be read (another format) must not stop the ones after it in the snapshot.
+    unwatch ??= a.watchLive((station, live) => {
+      try {
+        liveHandler(station, live)
+      } catch {
+        /* skipped */
+      }
+    })
     // The days apart: an IndexedDB that refuses (a full disk) must not keep the settings from going up.
     let daysFailed: unknown = null
     let gotDays = false
@@ -273,7 +280,7 @@ async function pullKeys(a: CloudApi): Promise<string> {
 async function swapDays(a: CloudApi): Promise<boolean> {
   const since = Date.now() - 7 * DAY
   const from = dayOf(since)
-  const recent = (points: Point[]) => points.filter((p) => p.t >= since)
+  const recent = (points: Point[]) => points.filter((p) => isPoint(p) && p.t >= since)
   const here: Record<string, Point[]> = {}
   for (const [k, v] of Object.entries(await dumpDays('history:'))) {
     const parts = dayKeyParts(k)
