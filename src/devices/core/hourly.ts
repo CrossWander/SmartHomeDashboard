@@ -287,10 +287,13 @@ export function houseForecast(
       if (light(t) !== false) {
         s = Math.max(s, Math.min(b.chargeLimit, s + taper(s, b.chargeRate, b.capacityWh)))
         dry = false
-      } else if ((s -= ((drawW(b, t) / b.capacityWh) * 100) / 60) <= b.dischargeLimit) {
-        if (!dry) empty.push(t + MIN) // the sockets go off here
-        s = b.dischargeLimit
-        dry = true
+      } else {
+        const was = s
+        if ((s -= ((drawW(b, t) / b.capacityWh) * 100) / 60) <= b.dischargeLimit) {
+          if (!dry) empty.push(t + MIN) // the sockets go off here
+          s = Math.min(was, b.dischargeLimit) // already below it, the station stopped there: it stays, not pushed up
+          dry = true
+        }
       }
       soc.push(s)
     }

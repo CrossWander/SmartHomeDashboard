@@ -24,6 +24,13 @@ const one: Battery = { name: 'F2400', capacityWh: 2048, soc: 62, chargeLimit: 10
 const low: Battery = { ...one, soc: 31, chargeRate: 9 / 130, loadW: 250 }
 
 describe('houseForecast', () => {
+  test('a station already below its discharge limit stays where it is in an outage, not pushed up to the limit', () => {
+    // 5 % against a 10 % limit, at 15:00 inside the 14:00–18:00 outage.
+    const f = houseForecast(days, at(15, 0), false, [{ ...one, soc: 5 }])
+    const hours = f.days[0].hours.filter((h) => h.t > at(15, 0) && h.t < at(18, 0))
+    expect(hours.length).toBeGreaterThan(0)
+    for (const h of hours) expect(h.soc).toBeLessThanOrEqual(5)
+  })
   test('each published day whole, hour by hour; the outages as they are, to the half hour', () => {
     const f = houseForecast(days, at(11, 50), true, [one])
     expect(f.days.map((d) => [d.label, d.start, d.hours.length])).toEqual([['Сьогодні', at(0, 0), 24], ['Завтра', at(0, 0, 9), 24]])
