@@ -47,19 +47,23 @@ export class FrameAssembler {
   /** CRC failed three times in a row with no success: our CRC assumption is wrong for this station. */
   crcIgnored = false
   private failsInRow = 0
+  /** The station has answered in our exact format with a good CRC: other shapes are not its replies. */
+  private exact = false
   private buf: number[] = []
 
   push(chunk: Uint8Array): Frame[] {
-    // A notification that is a whole response but not the exact 168-byte shape we expect
-    // (other header tail, more registers): read it the way ESP-FBot and the dandwhelan
-    // app do — registers from byte 6 — rather than show nothing.
+    // A notification that is a whole response of another header tail (more registers), from a
+    // station that never answered in our exact format: read it the way ESP-FBot and the dandwhelan
+    // app do — registers from byte 6 — rather than show nothing. Our own header always goes through
+    // the CRC below: a notification of it can hold a cut-off reply before a whole one.
     const fn = chunk[1]
     if (
+      !this.exact &&
       !this.buf.length &&
       chunk.length >= FRAME_LEN - 2 &&
       chunk[0] === ADDRESS &&
       (fn === 0x03 || fn === 0x04) &&
-      !(chunk.length === FRAME_LEN && isStrictHeader(chunk))
+      !isStrictHeader(chunk)
     )
       return [{ fn, regs: regsAt(chunk) }]
 
@@ -81,9 +85,15 @@ export class FrameAssembler {
       // Request CRC is high byte first; response order is documented the same
       // way but unverified, so accept both.
       const crcOk = (hi === crc >> 8 && lo === (crc & 0xff)) || (lo === crc >> 8 && hi === (crc & 0xff))
-      if (crcOk) this.failsInRow = 0
-      else if (!this.crcIgnored && ++this.failsInRow >= 3) this.crcIgnored = true // systematic, not noise
-      if (crcOk || this.crcIgnored) {
+      // Another reply starting inside: this one lost a chunk and was stitched to the next. Never
+      // read, and not a sign that our CRC assumption is wrong.
+      let stitched = false
+      for (let i = 1; i + 6 <= FRAME_LEN && !stitched; i++) stitched = isStrictHeader(bytes.subarray(i))
+      if (crcOk) {
+        this.failsInRow = 0
+        this.exact = true
+      } else if (!stitched && !this.crcIgnored && ++this.failsInRow >= 3) this.crcIgnored = true // systematic, not noise
+      if (crcOk || (this.crcIgnored && !stitched)) {
         frames.push({ fn: bytes[1] as 0x03 | 0x04, regs: regsAt(bytes) })
         this.buf.splice(0, FRAME_LEN)
       } else {

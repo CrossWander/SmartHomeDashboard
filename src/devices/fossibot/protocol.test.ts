@@ -103,6 +103,39 @@ describe('FrameAssembler', () => {
     expect(out[0].fn).toBe(0x04)
     expect(out[0].regs[56]).toBe(410)
   })
+
+  test('a notification of our own header that holds a cut-off reply and a whole one gives only the whole one', () => {
+    const cut = frame(0x04, regsFrom({ 56: 480 })).subarray(0, 106)
+    const whole = frame(0x04, regsFrom({ 3: 990, 56: 480 }))
+    const out = new FrameAssembler().push(new Uint8Array([...cut, ...whole]))
+    expect(out.map((f) => f.regs[56])).toEqual([480])
+  })
+
+  test('a damaged reply with two extra bytes is not read', () => {
+    const f = frame(0x04, regs)
+    f[118] ^= 0x01
+    expect(new FrameAssembler().push(new Uint8Array([...f, 0, 0]))).toEqual([])
+  })
+
+  test('once the station has answered in our exact format, a notification of another shape is not read', () => {
+    const a = new FrameAssembler()
+    a.push(frame(0x04, regs))
+    const other = new Uint8Array(190)
+    other.set(frame(0x04, regsFrom({ 56: 990 })))
+    other.set([0x00, 0xa0, 0x00, 0x5a], 2)
+    expect(a.push(other)).toEqual([])
+  })
+
+  test('replies that each lost a chunk are never stitched together, and do not switch the CRC check off', () => {
+    const a = new FrameAssembler()
+    const out = []
+    for (let n = 0; n < 4; n++) {
+      const bytes = frame(0x04, regsFrom({ 56: 410, 66: 100 }))
+      for (let i = 0; i < bytes.length; i += 20) if (n === 3 || i !== 60) out.push(...a.push(bytes.subarray(i, i + 20)))
+    }
+    expect(out.map((f) => f.regs[56])).toEqual([410])
+    expect(a.crcIgnored).toBe(false)
+  })
 })
 
 describe('decodeStatus', () => {
