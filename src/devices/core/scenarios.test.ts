@@ -449,9 +449,9 @@ describe('useScenarios', () => {
     const saved: Record<string, string> = { 'smd-scenarios': JSON.stringify([{ id: 'low', on: true, everyMin: '' }, { id: 'fault', on: true, everyMin: -5 }, { id: 'charged', on: true, everyMin: 0 }]) }
     vi.stubGlobal('localStorage', { getItem: (k: string) => saved[k] ?? null, setItem: (k: string, v: string) => (saved[k] = v) })
     const { useScenarios: fresh } = await import('./scenarios')
-    const every = (id: string) => fresh().rules.value.find((r) => r.id === id)!.everyMin
+    const { rules } = fresh()
     vi.unstubAllGlobals()
-    expect([every('low'), every('fault'), every('charged')]).toEqual([30, 30, 0])
+    expect(['low', 'fault', 'charged'].map((id) => rules.value.find((r) => r.id === id)!.everyMin)).toEqual([30, 30, 0])
   })
 
   test('rules keep being saved after the page that first opened them is closed', async () => {
