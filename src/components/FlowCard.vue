@@ -28,6 +28,11 @@ const eta = computed(() => {
   const min = chargeEtaMin(s.soc, limit.value, s.inTotal ? s.inTotal - s.outTotal : props.settings.acChargeW, CAPACITY_WH)
   return min === null ? null : formatDuration(min).replace(/ /g, '\u00a0')
 })
+// Grid on, but the input all goes straight out to the appliances: the battery is not charging.
+const passThrough = computed(() => {
+  const s = props.status
+  return !balancing.value && !full.value && !(s.inTotal && eta.value) && !!s.gridHz && s.inTotal <= s.outTotal
+})
 </script>
 
 <template>
@@ -45,11 +50,11 @@ const eta = computed(() => {
 
   <section class="card stack" aria-label="Заряджання">
     <div class="label">Заряджання</div>
-    <div class="big" :class="{ muted: full || !status.inTotal }">{{ full ? 'не потрібне' : status.inTotal ? `${status.inTotal} W` : 'немає' }}</div>
+    <div class="big" :class="{ muted: full || passThrough || !status.inTotal }">{{ full ? 'не потрібне' : status.inTotal && !passThrough ? `${status.inTotal} W` : 'немає' }}</div>
     <p v-if="balancing" class="text">Батарея повна — BMS вирівнює комірки{{ status.minutesToFull > 0 ? `, ще ~${formatDuration(status.minutesToFull)}` : '' }}.</p>
     <p v-else-if="full" class="text">Мережа є — батарея {{ limit < 100 ? `заряджена до межі ${limit} %` : 'повна' }}, прилади живляться від мережі.</p>
     <p v-else-if="status.inTotal && eta" class="text">до {{ limit }} % приблизно за {{ eta }}</p>
-    <p v-else-if="status.gridHz && status.inTotal <= status.outTotal" class="text">Мережа є, але батарея не заряджається — можливо, заряджання вимкнено.</p>
+    <p v-else-if="passThrough" class="text">Мережа є, але батарея не заряджається — можливо, заряджання вимкнено.</p>
     <p v-else-if="!status.inTotal" class="text">
       Мережі немає{{ status.dcIn ? '' : ', сонячну панель не підключено' }}.<template v-if="eta && settings"> Коли світло з’явиться, станція заряджатиметься до {{ settings.acChargeW }} W
         і {{ settings.chargeLimit >= 100 ? 'буде повною' : `дійде до ${settings.chargeLimit} %` }} приблизно за {{ eta }}.</template>

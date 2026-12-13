@@ -84,6 +84,15 @@ describe('FlowCard', () => {
     expect(t).not.toMatch(/повна/)
   })
 
+  test('grid on but all the input goes straight out: no input watts under «не заряджається»', async () => {
+    const s = status({ soc: 50, gridHz: 50, acIn: 160, inTotal: 160, outTotal: 160 })
+    for (const st of [settings, null]) {
+      const t = text(await render(FlowCard, { status: s, settings: st }))
+      expect(t).toMatch(/Заряджання немає Мережа є, але батарея не заряджається/)
+      expect(t).not.toMatch(/Заряджання 160 W/)
+    }
+  })
+
   test('charging without an estimate yet does not say "не заряджається" under the input power', async () => {
     const s = status({ soc: 41, gridHz: 50, acIn: 1100, inTotal: 1100, outTotal: 150 })
     expect(text(await render(FlowCard, { status: s, settings: null }))).not.toMatch(/не заряджається/)
