@@ -2,6 +2,7 @@ import { createApp } from 'vue'
 import App from './App.vue'
 import { startCloud } from './devices/core/cloud/cloud'
 import { loadFirebase } from './devices/core/cloud/config'
+import { watchNewBuild } from './devices/core/newBuild'
 import { keepData } from './devices/core/persist'
 import { useStations } from './devices/core/stations'
 import { LINK, applySettings, readSettingsLink } from './devices/core/transfer'
@@ -23,6 +24,7 @@ if (location.hash.startsWith(LINK)) void takeSettings()
 else {
   void keepData() // the recordings and the week of history must not go when the disk fills up
   createApp(App).mount('#app')
+  watchNewBuild(() => location.reload())
   // The account, after the page is up: a device that never signed in does not even fetch the Firebase code.
   void startCloud(loadFirebase, {
     recording: () => useStations().list.value.some((s) => s.state.value === 'connected'),
