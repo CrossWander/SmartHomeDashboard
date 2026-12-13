@@ -50,6 +50,14 @@ describe('actualDay', () => {
     expect(f.short).toBe('Сьогодні без світла щонайменше 1 год 31 хв — ще 18 год без даних.')
   })
 
+  test('one reading a minute (the station shared): a minute skipped between two readings counts as seen', () => {
+    const drifted = day(OFF).filter((p) => ((p.t - D) / M) % 3 !== 1) // every third minute without a reading
+    const f = actualDay([drifted], D, NOW, scheduled)!
+    expect(f.segments.filter((x) => x.kind === 'unseen')).toEqual([])
+    expect(f.minutes.unknown).toBe(0)
+    expect(f.segments.map((x) => x.kind)).toEqual(['on', 'off', 'on', 'off', 'on', 'off'])
+  })
+
   test('the house has power while any station sees the grid; too little recorded today: nothing to compare', () => {
     const f = actualDay([day([[600, 700]]), day([])], D, NOW, scheduled)!
     expect(f.segments).toEqual([{ from: D, to: NOW, kind: 'on' }])

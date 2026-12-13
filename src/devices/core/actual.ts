@@ -9,6 +9,7 @@ import type { Station } from './station'
 // kept feeding the house (as «Відключення» counts it); otherwise it is not known.
 
 const MIN = 60_000
+const SKIP = 2 * MIN // readings this far apart leave no unseen minute between them
 const hm = (t: number) => clock(new Date(t))
 
 /** A stretch of today: off, on, or not recorded (the site was closed: it may still count as off). */
@@ -33,12 +34,24 @@ export function actualDay(histories: Point[][], dayStart: number, nowMs: number,
       if (o.end === null) going.push(o.start)
       for (let i = Math.max(0, ix(o.start)); i < Math.min(n, ix(o.end ?? nowMs)); i++) light[i] ??= false
     }
-    for (const p of points) {
-      const i = ix(p.t)
-      if (i < 0 || i >= n || p.grid === undefined) continue
-      seen[i] = true
-      light[i] = p.grid || (light[i] ?? false)
-    }
+    // A reading a minute (the station shared) may drift past a minute: up to SKIP apart, the minutes between are seen,
+    // with the grid as the earlier reading had it.
+    points.forEach((p, k) => {
+      if (p.grid === undefined) return
+      const prev = points[k - 1]
+      const from = prev?.grid !== undefined && p.t - prev.t <= SKIP ? ix(prev.t) + 1 : ix(p.t)
+      for (let i = Math.max(0, from); i <= Math.min(n - 1, ix(p.t)); i++) {
+        seen[i] = true
+        light[i] = (i < ix(p.t) ? prev!.grid! : p.grid) || (light[i] ?? false)
+      }
+    })
+    // The latest reading likewise up to now: the next one is not due yet.
+    const last = points.at(-1)
+    if (last?.grid !== undefined && nowMs - last.t <= SKIP)
+      for (let i = Math.max(0, ix(last.t) + 1); i < n; i++) {
+        seen[i] = true
+        light[i] = last.grid || (light[i] ?? false)
+      }
   }
   if (seen.filter(Boolean).length < 30) return null
 
