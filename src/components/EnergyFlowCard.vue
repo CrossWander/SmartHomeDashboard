@@ -76,8 +76,9 @@ const battery = computed(() => {
 </template>
 
 <style scoped>
-.head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.answer { min-width: 0; }
+/* The badge beside the answer; a word too long to share the line («Не розряджається» on a 320 phone) sends it under. */
+.head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 12px; }
+.answer { flex: 1 1 0; min-width: min-content; }
 .label { font-family: inherit; font-size: 14px; font-weight: 500; color: var(--muted); }
 .row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin-top: 4px; }
 .when { font: 800 clamp(26px, 6vw, 36px) / 1.1 var(--display); letter-spacing: -0.02em; }
@@ -86,7 +87,7 @@ const battery = computed(() => {
 .when.stale { color: var(--muted); }
 .sub { font-size: 15px; color: var(--text-2); }
 .sub.lost { color: var(--warn); }
-.state { flex: none; font-size: 13px; font-weight: 600; }
+.state { flex: none; margin-left: auto; font-size: 13px; font-weight: 600; }
 .state.warn { color: var(--warn); }
 .state.info { color: var(--info); }
 .state.ok { color: var(--ok); }
