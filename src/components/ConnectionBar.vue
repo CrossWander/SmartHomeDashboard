@@ -32,7 +32,7 @@ const ago = computed(() => {
           <span class="note">Підключусь сама, щойно ви її ввімкнете або піднесете ближче.</span>
         </template>
         <b v-else>{{ id === null ? 'Станцій ще немає' : 'Станцію не підключено' }}</b>
-        <span class="note">Закрийте застосунок BrightEMS — станція тримає лише одне підключення.</span>
+        <span class="note">Закрийте застосунок станції — вона тримає лише одне підключення.</span>
         <span v-if="remembers === false" class="note">Щоб сайт сам підключався до станції, увімкніть у Chrome <code>chrome://flags/#enable-web-bluetooth-new-permissions-backend</code> (Enabled) і перезапустіть браузер.</span>
         <span v-if="lastError" class="error">{{ lastError }}</span>
       </div>
