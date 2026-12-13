@@ -502,6 +502,20 @@ describe('EnergyFlowCard', () => {
     expect(t).toMatch(/Без розеток вистачило б приблизно до післязавтра 02:58 \(станція без них бере ~8 W\)\./)
   })
 
+  test('without sockets for over two days, or with nothing drawn at all: «понад 2 доби», never a clock of the wrong day', async () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 8, 18, 0).getTime() })
+    const idle = status({ soc: 100, outTotal: 0, acOutW: 0, minutesLeft: 2200, outputs: { usb: false, dc: false, ac: true, light: false } })
+    const instant = { fromBatteryW: 55, outW: 0, lossW: 55 }
+    ownSamples('fossibot-f2400', false).value = Array(10).fill(8)
+    const long = text(await render(EnergyFlowCard, { status: idle, instant }))
+    ownSamples('fossibot-f2400', false).value = Array(10).fill(0)
+    const none = text(await render(EnergyFlowCard, { status: idle, instant }))
+    ownSamples('fossibot-f2400', false).value = []
+    vi.useRealTimers()
+    expect(long).toMatch(/Без розеток вистачило б понад 2 доби \(станція без них бере ~8 W\)\./)
+    expect(none).toMatch(/Без розеток вистачило б понад 2 доби/)
+  })
+
   test('the load advice leaves room for what the station spends itself', async () => {
     const now = new Date(2026, 11, 8, 12, 30).getTime()
     vi.useFakeTimers({ now })

@@ -23,9 +23,12 @@ export function useDrawLines(p: { status: Status; stale?: boolean; draw?: Batter
   const own = computed(() => learned(ownSamples(fossibotF2400.id, false).value))
   const without = computed(() => {
     if (own.value === null) return ''
-    const minutes = ((p.status.soc / 100) * CAPACITY_WH * 60) / (p.status.outTotal + own.value)
+    const w = p.status.outTotal + own.value
+    const minutes = w > 0 ? ((p.status.soc / 100) * CAPACITY_WH * 60) / w : Infinity
     const now = Date.now()
-    return ` Без розеток вистачило б приблизно до ${dayClock(new Date(now + minutes * 60_000), now)} (станція без них бере ~${own.value} W).`
+    // Past two days a clock would name no day (and nothing drawn has no end at all).
+    const until = minutes > 48 * 60 ? 'понад 2 доби' : `приблизно до ${dayClock(new Date(now + minutes * 60_000), now)}`
+    return ` Без розеток вистачило б ${until} (станція без них бере ~${own.value} W).`
   })
   // The station spends on itself half of what the sockets give or more: most of that is the sockets' inverter, so say
   // what to do. Not «more than they give»: at 42–65 W out and ~45–58 W own the two cross every few seconds (live
