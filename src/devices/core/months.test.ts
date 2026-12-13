@@ -52,8 +52,7 @@ test('a day’s grid kWh by the hour they were taken in', () => {
 })
 
 test('the day the clocks go back has 25 hours: all of them count, by the calendar', () => {
-  const tz = process.env.TZ
-  process.env.TZ = 'Europe/Kyiv'
+  vi.stubEnv('TZ', 'Europe/Kyiv')
   try {
     const from = new Date(2026, 9, 25).getTime()
     const n = (new Date(2026, 9, 26).getTime() - from) / MIN // 1500
@@ -62,6 +61,6 @@ test('the day the clocks go back has 25 hours: all of them count, by the calenda
     expect(d.grid).toBe(25)
     expect(d.hours![23]).toBe(1)
   } finally {
-    process.env.TZ = tz
+    vi.unstubAllEnvs()
   }
 })
