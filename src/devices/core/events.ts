@@ -43,19 +43,22 @@ export function stationEvents(
 
   points.forEach((p, i) => {
     const prev = points[i - 1]
-    if (prev && p.t - prev.t > GAP) {
+    const gap = !!prev && p.t - prev.t > GAP
+    // Crossed while nothing was recorded: when is not known, only that it was by the time the data came back.
+    const during = gap ? ' (за час без даних)' : ''
+    if (gap) {
       const min = Math.round((p.t - prev.t - MINUTE) / MINUTE)
       // What the station did meanwhile, told by its charge, in the words the charts use.
       out.push({ t: prev.t + MINUTE, text: `Немає даних ${formatDuration(min)}: ${gapNote(gapKind(prev, p))}` })
     }
     for (const l of low) {
       if (l.armed && p.soc <= l.th) {
-        out.push({ t: p.t, text: l.text })
+        out.push({ t: p.t, text: l.text + during })
         l.armed = false
       } else if (p.soc >= l.th + REARM) l.armed = true
     }
     if (fullArmed && p.soc >= chargeLimit) {
-      out.push({ t: p.t, text: `Заряджено до ${chargeLimit} %` })
+      out.push({ t: p.t, text: `Заряджено до ${chargeLimit} %${during}` })
       fullArmed = false
     } else if (p.soc <= chargeLimit - REARM) fullArmed = true
   })

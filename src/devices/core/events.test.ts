@@ -86,6 +86,14 @@ describe('stationEvents', () => {
     expect(list([...pts([40], at(9, 0)), ...pts([45], at(11, 0))], at(12, 0))).toEqual([[at(9, 1), 'Немає даних 1 год 59 хв: сайт не записував — станція заряджалась']])
   })
 
+  test('a threshold crossed while there was no data is not given the time the data came back', () => {
+    const p = [...flat(5, at(10, 0), false, 60), ...flat(5, at(18, 0), false, 15)]
+    const texts = list(p, at(18, 10)).filter(([, text]) => /Заряд нижче/.test(text as string))
+    expect(texts).toEqual([
+      [at(18, 0), 'Заряд нижче 20 % (за час без даних)'],
+      [at(18, 0), 'Заряд нижче 50 % (за час без даних)'],
+    ])
+  })
   test('a long gap in the data is an event; a short one is not', () => {
     const p = [...pts([60, 60, 60], at(9, 0)), ...pts([60, 60], at(9, 5)), ...pts([60], at(10, 0))]
     expect(list(p, at(11, 0))).toEqual([[at(9, 7), 'Немає даних 53 хв: станція була вимкнена або без навантаження']])
