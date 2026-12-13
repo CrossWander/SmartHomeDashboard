@@ -20,8 +20,12 @@ export default defineConfig({
     vue(),
     VitePWA({
       registerType: 'autoUpdate',
-      // Fonts only for Latin and Cyrillic: the app must look the same offline.
-      workbox: { globPatterns: ['**/*.{js,css,html,ico,png,svg}', '**/*-{latin,cyrillic}-wght-normal-*.woff2'] },
+      // Fonts only for Latin and Cyrillic: the app must look the same offline. Not Firebase (170 KB gzipped): only a
+      // device that signed in fetches it, and the cloud needs the network anyway.
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,ico,png,svg}', '**/*-{latin,cyrillic}-wght-normal-*.woff2'],
+        globIgnores: ['**/firebase-*.js'],
+      },
       includeAssets: ['favicon.ico', 'apple-touch-icon-180x180.png'],
       manifest: {
         name: 'SmartHomeDashboard',
