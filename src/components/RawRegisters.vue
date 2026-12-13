@@ -48,4 +48,7 @@ caption { text-align: left; font: 600 14px system-ui, sans-serif; padding: 8px 0
 th, td { text-align: left; padding: 3px 8px; border-bottom: 1px solid var(--line); }
 th { color: var(--muted); font-weight: 500; }
 tr:not(.named) td { color: var(--muted); }
+/* The global .grid's 300 px columns are wider than a phone's card: there a table takes the card's width, with less padding below 360. */
+.grid { grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
+@media (max-width: 359px) { th, td { padding: 3px 4px; } }
 </style>
