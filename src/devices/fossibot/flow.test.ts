@@ -48,6 +48,11 @@ describe('flowOf', () => {
       ['увімкнено', true],
     ])
   })
+
+  test('12 V switched on with nothing plugged in: on, but its line does not run', () => {
+    const f = flowOf(status({ outTotal: 395, acOutW: 380, usbA: [15, 0], outputs: { ...on, dc: true } }))
+    expect(f.outputs[2]).toMatchObject({ on: true, text: 'увімкнено', live: false }) // all of the 395 W is sockets and USB
+  })
 })
 
 describe('arcPath', () => {
