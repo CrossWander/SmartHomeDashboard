@@ -105,4 +105,8 @@ describe('formatDuration', () => {
   test('hours and minutes', () => expect(formatDuration(170)).toBe('2 год 50 хв'))
   test('minutes only', () => expect(formatDuration(40)).toBe('40 хв'))
   test('whole hours', () => expect(formatDuration(120)).toBe('2 год'))
+  test('minutes rounded up to the hour make the hour, not «60 хв»', () => {
+    expect(formatDuration(119.7)).toBe('2 год')
+    expect(formatDuration(59.6)).toBe('1 год')
+  })
 })

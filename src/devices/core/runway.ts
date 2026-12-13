@@ -53,8 +53,9 @@ export function vsPowerReturn(minutesLeft: number, outW: number, nowMs: number, 
 }
 
 export function formatDuration(min: number): string {
-  const h = Math.floor(min / 60)
-  const m = Math.round(min % 60)
+  const all = Math.round(min) // rounded first: 119.7 is «2 год», not «1 год 60 хв»
+  const h = Math.floor(all / 60)
+  const m = all % 60
   if (!h) return `${m} хв`
   return m ? `${h} год ${m} хв` : `${h} год`
 }
