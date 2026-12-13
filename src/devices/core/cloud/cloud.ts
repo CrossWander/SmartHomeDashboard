@@ -287,7 +287,17 @@ async function swapDays(a: CloudApi): Promise<{ changed: boolean; error: unknown
     const parts = dayKeyParts(k)
     if (parts && parts.day >= from) here[k] = recent(v as Point[])
   }
-  const there = (await timed(a.readDays(from))).map((d) => ({ ...d, points: recent(d.points) }))
+  // Only the listed stations' days come down: a removed station's, deleted here, would come back (no list stored: all).
+  let listed: Set<string> | null = null
+  try {
+    const l = JSON.parse(localStorage.getItem('smd-stations') ?? 'null')
+    if (Array.isArray(l)) listed = new Set(l.map((e) => e?.id))
+  } catch {
+    /* unreadable: all */
+  }
+  const there = (await timed(a.readDays(from)))
+    .filter((d) => !listed || listed.has(dayKeyParts(d.key)?.station ?? ''))
+    .map((d) => ({ ...d, points: recent(d.points) }))
   if (api !== a) return { changed: false, error: null }
   return exchangeDays(
     here,

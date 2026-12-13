@@ -257,6 +257,18 @@ describe('cloud', () => {
     expect(f.calls.addPoints.at(-1)).toEqual(['history:A:2026-12-11', [p(at(10, 9))]])
   })
 
+  test('the days of a station removed from the list do not come back from the cloud', async () => {
+    local.setItem('smd-cloud-on', '1')
+    local.setItem('smd-stations', JSON.stringify([{ id: 'A', driver: 'fossibot-f2400' }]))
+    const f = fakeCloud({}, [
+      { key: 'history:A:2026-12-11', points: [p(at(10, 1))] },
+      { key: 'history:B:2026-12-11', points: [p(at(10, 1))] },
+    ])
+    const c = await page()
+    await c.startCloud(f.load, deps())
+    expect(hist.saved).toEqual([['A', [p(at(10, 1))]]])
+  })
+
   test('a minutes exchange that failed at opening is tried again in 5 min, not only at the next visit', async () => {
     local.setItem('smd-cloud-on', '1')
     hist.days = { 'history:A:2026-12-11': [p(at(10, 0))] }
