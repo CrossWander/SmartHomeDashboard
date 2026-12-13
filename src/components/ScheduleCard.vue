@@ -382,6 +382,12 @@ const KEYS = [
 .needs td:last-child, .needs th:last-child { padding-right: 0; }
 .needs tbody th { font-weight: 600; }
 .needs tbody th span { display: block; font-size: 12px; font-weight: 400; color: var(--warn); white-space: normal; }
+/* A narrow phone: the outages wrap (balanced: «завтра» over «00:00–02:00», not «00:00–» over «02:00»), the figures stay
+   whole, and the table fits the card. */
+@media (max-width: 389px) {
+  .needs th, .needs td { padding: 8px 4px; font-size: 13px; }
+  .needs tbody th { white-space: normal; text-wrap: balance; }
+}
 .plan { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--line); }
 .plan p { margin: 0; font-size: 15px; color: var(--text-2); }
 .plan p b { color: var(--text); }
