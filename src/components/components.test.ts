@@ -272,6 +272,14 @@ describe('DetailPanel', () => {
     expect(text(await render(DetailPanel, { status: status({ soc: 60, gridV: 0.9 }), settings }))).toMatch(/Мережа немає світла немає/)
   })
 
+  test('old numbers: the time left is counted from when they were read, not from now', async () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 8, 18, 0).getTime() })
+    const asOf = new Date(2026, 11, 8, 16, 0).getTime()
+    const t = text(await render(DetailPanel, { status: status({ soc: 41, outTotal: 300, minutesLeft: 170 }), settings, stale: true, asOf }))
+    vi.useRealTimers()
+    expect(t).toMatch(/до 18:50/)
+  })
+
   test('long run time in hours, charge tile amber only when low', async () => {
     const html = await render(DetailPanel, { status: status({ soc: 100, outTotal: 30, minutesLeft: 2000 }), settings })
     expect(text(html)).toMatch(/33 год 20 хв/)

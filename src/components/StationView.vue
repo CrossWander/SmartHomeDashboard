@@ -45,7 +45,7 @@ const instant = computed(() => (status.value ? forecastDraw(status.value, driver
   </div>
 
   <div v-else-if="status" class="stack detail">
-    <DetailPanel :class="{ dim: stale }" :status="status" :settings="settings" :stale="stale" :draw="instant ?? draw" />
+    <DetailPanel :class="{ dim: stale }" :status="status" :settings="settings" :stale="stale" :draw="instant ?? draw" :as-of="lastUpdate" />
     <StationChart />
     <div class="columns">
       <MetricsTable class="main" compact />

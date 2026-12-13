@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Props: status — the latest decoded status; settings — the settings block, null until the first one arrives;
 // stale — the link is down, so the schedule time is not compared with old numbers;
-// draw — what the battery really gives over the last 30 minutes, when it is counted.
+// draw — what the battery really gives over the last 30 minutes, when it is counted; asOf — when the numbers were read.
 import { computed } from 'vue'
 import { storedKWh, type BatteryDraw } from '../devices/core/energy'
 import { CAPACITY_WH } from '../devices/fossibot/energy'
@@ -10,7 +10,7 @@ import { returnMoment } from '../devices/core/powerReturn'
 import type { Settings, Status } from '../devices/fossibot/protocol'
 import { formatDuration, headline, runwayOf } from '../devices/core/runway'
 
-const props = defineProps<{ status: Status; settings: Settings | null; stale?: boolean; draw?: BatteryDraw | null }>()
+const props = defineProps<{ status: Status; settings: Settings | null; stale?: boolean; draw?: BatteryDraw | null; asOf?: number | null }>()
 
 type Tile = { label: string; value: string; sub: string; warn?: boolean }
 
@@ -19,7 +19,7 @@ const dec = (v: number, digits: number) => v.toFixed(digits).replace('.', ',')
 const trim = (v: number) => String(Math.round(v * 10) / 10).replace('.', ',')
 
 const remain = computed<Tile>(() => {
-  const now = Date.now()
+  const now = props.asOf ?? Date.now() // old numbers: their time left runs from when they were read
   const r = runwayOf(props.status, now)
   const h = headline(r, now)
   if (r.kind === 'idle' || !h) return { label: 'Залишок часу', value: '—', sub: 'не розряджається' }
