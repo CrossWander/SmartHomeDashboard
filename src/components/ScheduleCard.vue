@@ -106,13 +106,16 @@ const at = (t: number) => `${pos(t)}%`
 const span = (from: number, to: number) => `${pos(to) - pos(from)}%`
 const nowAt = computed(() => (view.value && now.value >= view.value.start && now.value < dayEnd.value ? at(now.value) : null))
 
-// On a phone the day scrolls sideways: it opens at now.
+// On a phone the day scrolls sideways: it opens at now, a third of the way in. On a narrow phone a third is under the
+// 90 px of row names, with now's tab and the outage title over it: there now goes to the middle of the hours beside them
+// (at most 200 px in, so from about 600 px wide it is the third again).
 const scroller = ref<HTMLElement | null>(null)
 async function toNow() {
   await nextTick()
   const el = scroller.value
   if (!el || !nowAt.value) return
-  el.scrollLeft = 90 + (parseFloat(nowAt.value) / 100) * (el.scrollWidth - 90) - el.clientWidth / 3
+  const x = Math.max(el.clientWidth / 3, Math.min(200, 90 + (el.clientWidth - 90) / 2))
+  el.scrollLeft = 90 + (parseFloat(nowAt.value) / 100) * (el.scrollWidth - 90) - x
 }
 onMounted(toNow)
 // Each source on its own: a getter making a new array would fire at every reading and pull the day back under the finger.
