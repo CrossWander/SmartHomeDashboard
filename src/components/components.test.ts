@@ -440,6 +440,21 @@ describe('EnergyFlowCard', () => {
     expect(t).toMatch(/З батареї йде ~82 W: 59 W приладам, ~23 W — на саму станцію/)
   })
 
+  test('no reading yet: «підключено» only while the link is up, not while it is being made again', async () => {
+    const st = useStation()
+    const was = st.status.value
+    st.status.value = null
+    st.state.value = 'reconnecting'
+    const again = text(await render(StationView, { mode: 'simple' }))
+    st.state.value = 'connected'
+    const up = text(await render(StationView, { mode: 'simple' }))
+    st.state.value = 'idle'
+    st.status.value = was
+    expect(again).toMatch(/Підключаюсь до станції, чекаю перші дані…/)
+    expect(again).not.toMatch(/Станцію підключено/)
+    expect(up).toMatch(/Станцію підключено, чекаю перші дані…/)
+  })
+
   test('the draw at once, from the station’s forecast, with the 30-minute average after it when there is one', async () => {
     const instant = { fromBatteryW: 97, outW: 42, lossW: 55 }
     const draw = { fromBatteryW: 98, outW: 50, lossW: 48 }

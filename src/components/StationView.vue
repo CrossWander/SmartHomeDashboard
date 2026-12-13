@@ -66,7 +66,7 @@ const instant = computed(() => (status.value ? forecastDraw(status.value, driver
   <section v-else class="card empty">
     <div class="big muted">— %</div>
     <template v-if="waiting">
-      <p>Станцію підключено, чекаю перші дані…</p>
+      <p>{{ state === 'reconnecting' ? 'Підключаюсь до станції' : 'Станцію підключено' }}, чекаю перші дані…</p>
       <p class="note">Отримано {{ bytesIn }} байт · відкинуто кадрів: {{ rejected }}</p>
       <p v-if="bytesIn >= 336" class="note warn">
         Дані надходять, але не розпізнаються — можливо, у станції інша версія протоколу. Надішліть розробнику ці два числа.
