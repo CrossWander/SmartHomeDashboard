@@ -80,23 +80,25 @@ const who = computed(() => {
 
   <section v-if="months.length" class="card" aria-labelledby="months-h">
     <h2 id="months-h">По місяцях</h2>
-    <table>
-      <thead>
-        <tr>
-          <th scope="col">Місяць</th><th scope="col">Віддала, kWh</th><th scope="col">Прийняла, kWh</th><th scope="col">Без світла</th>
-          <th v-if="parseTariff(tariff) !== null" scope="col">Зарядка</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="m in months" :key="m.key">
-          <th scope="row">{{ m.month }}<span>{{ m.days }}</span></th>
-          <td>{{ m.out }}</td>
-          <td>{{ m.in }}</td>
-          <td>{{ m.off }}</td>
-          <td v-if="parseTariff(tariff) !== null">{{ m.cost }}</td>
-        </tr>
-      </tbody>
-    </table>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Місяць</th><th scope="col">Віддала, kWh</th><th scope="col">Прийняла, kWh</th><th scope="col">Без світла</th>
+            <th v-if="parseTariff(tariff) !== null" scope="col">Зарядка</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="m in months" :key="m.key">
+            <th scope="row">{{ m.month }}<span>{{ m.days }}</span></th>
+            <td>{{ m.out }}</td>
+            <td>{{ m.in }}</td>
+            <td>{{ m.off }}</td>
+            <td v-if="parseTariff(tariff) !== null">{{ m.cost }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
     <p class="note">
       Лише поки сайт був відкритий і станцію підключено. Сайт зберігає підсумок кожного дня окремо від історії, тож місяці
       лишаються й після тижня.<template v-if="parseTariff(tariff) !== null">
@@ -198,6 +200,9 @@ th:first-child { text-align: left; padding-left: 0; }
 td:last-child, th:last-child { padding-right: 0; }
 tbody th { font-weight: 600; }
 tbody th span { display: block; font-size: 12px; font-weight: 400; color: var(--muted); }
+/* «По місяцях»: five columns of figures do not fit a narrow phone; there it scrolls sideways in its card, a cost on one line. */
+.scroll { overflow-x: auto; }
+@media (max-width: 389px) { .scroll td:last-child { white-space: nowrap; } }
 .sub { margin: 0; font-size: 14px; color: var(--muted); }
 @media (max-width: 600px) {
   .stats, .stats.four { grid-template-columns: 1fr 1fr; }
