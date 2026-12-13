@@ -43,10 +43,12 @@ const RELOADED = 'smd-cloud-reloaded' // sessionStorage: a reload for what came 
 const EVERY = 5 * 60_000
 const DAY = 24 * 60 * 60_000
 const OWNER_ONLY = 'Хмара цього сайту — лише для власника.'
-/** The cloud's own word for what went wrong («auth/unauthorized-domain»), after the text: tells a setup slip at once. */
+/** What went wrong, after the text: the cloud's own word («auth/unauthorized-domain») — tells a setup slip at once —
+ *  else the error's words (no answer in 30 s, the browser's storage refusing). */
 const why = (e: unknown) => {
-  const code = (e as { code?: unknown })?.code
-  return typeof code === 'string' ? ` Причина: ${code}` : ''
+  const { code, name, message } = (e ?? {}) as { code?: unknown; name?: unknown; message?: unknown }
+  const r = typeof code === 'string' ? code : typeof message !== 'string' || !message ? '' : typeof name === 'string' && name !== 'Error' ? `${name}: ${message}` : message
+  return r ? ` Причина: ${r}` : ''
 }
 
 export const cloud = {
@@ -80,7 +82,7 @@ const WAIT = 30_000
 /** With no network Firestore keeps a write and never answers, and a read may wait too: past 30 s it counts as failed. */
 function timed<T>(p: Promise<T>): Promise<T> {
   let t: ReturnType<typeof setTimeout> | undefined
-  const late = new Promise<never>((_, reject) => (t = setTimeout(() => reject(new Error('no answer from the cloud')), WAIT)))
+  const late = new Promise<never>((_, reject) => (t = setTimeout(() => reject(new Error('хмара не відповіла за 30 с')), WAIT)))
   return Promise.race([p, late]).finally(() => clearTimeout(t))
 }
 

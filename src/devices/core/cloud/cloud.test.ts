@@ -299,6 +299,23 @@ describe('cloud', () => {
     expect(d.cloud.error.value).toBe('Не вдалося синхронізуватися з хмарою — спробую знову за 5 хв. Причина: unavailable')
   })
 
+  test('an error with no Firebase code still says why: no answer in 30 s, or the browser’s own error', async () => {
+    const f = fakeCloud()
+    const c = await page()
+    await c.startCloud(f.load, deps())
+    await c.signIn()
+    f.fail.hang = true
+    local.setItem('smd-queue', '3.1')
+    await vi.advanceTimersByTimeAsync(5 * MIN + 30_000)
+    expect(c.cloud.error.value).toBe('Не вдалося синхронізуватися з хмарою — спробую знову за 5 хв. Причина: хмара не відповіла за 30 с')
+    const g = fakeCloud()
+    g.fail.read = Object.assign(new Error('The quota has been exceeded.'), { name: 'QuotaExceededError' })
+    const d = await page()
+    await d.startCloud(g.load, deps())
+    await d.signIn()
+    expect(d.cloud.error.value).toBe('Не вдалося синхронізуватися з хмарою — спробую знову за 5 хв. Причина: QuotaExceededError: The quota has been exceeded.')
+  })
+
   // Found in review: a device whose first sync never came through must not push its defaults over the account.
   test('a fresh device whose first sync failed sends no settings, not when hidden, not on signing out', async () => {
     local.setItem('smd-stations', '[]')
