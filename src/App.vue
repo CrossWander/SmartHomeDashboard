@@ -94,8 +94,8 @@ const deviceTab = computed({
       <section v-else class="card soon" aria-labelledby="soon-h">
         <h2 id="soon-h">Кімнати</h2>
         <p>
-          Тут пристрої будуть згруповані за кімнатами, коли підключите Home Assistant. Зараз пристрій один —
-          <a href="#station">станція FOSSiBOT</a>.
+          Тут пристрої будуть згруповані за кімнатами, коли підключите Home Assistant. Поки що пристрої — це станції,
+          вони в розділі <a href="#devices">«Пристрої»</a>.
         </p>
       </section>
     </template>
