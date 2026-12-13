@@ -107,15 +107,16 @@ const span = (from: number, to: number) => `${pos(to) - pos(from)}%`
 const nowAt = computed(() => (view.value && now.value >= view.value.start && now.value < dayEnd.value ? at(now.value) : null))
 
 // On a phone the day scrolls sideways: it opens at now, a third of the way in. On a narrow phone a third is under the
-// 90 px of row names, with now's tab and the outage title over it: there now goes to the middle of the hours beside them
-// (at most 200 px in, so from about 600 px wide it is the third again).
+// row names (--rl: 90 px, 64 below 360), with now's tab and the outage title over it: there now goes to the middle of
+// the hours beside them (at most 200 px in, so from about 600 px wide it is the third again).
 const scroller = ref<HTMLElement | null>(null)
 async function toNow() {
   await nextTick()
   const el = scroller.value
   if (!el || !nowAt.value) return
-  const x = Math.max(el.clientWidth / 3, Math.min(200, 90 + (el.clientWidth - 90) / 2))
-  el.scrollLeft = 90 + (parseFloat(nowAt.value) / 100) * (el.scrollWidth - 90) - x
+  const rl = parseFloat(getComputedStyle(el).getPropertyValue('--rl')) || 90
+  const x = Math.max(el.clientWidth / 3, Math.min(200, rl + (el.clientWidth - rl) / 2))
+  el.scrollLeft = rl + (parseFloat(nowAt.value) / 100) * (el.scrollWidth - rl) - x
 }
 onMounted(toNow)
 // Each source on its own: a getter making a new array would fire at every reading and pull the day back under the finger.
@@ -324,10 +325,15 @@ const KEYS = [
 .warn { color: var(--warn); }
 .seg { align-self: flex-start; }
 /* A day does not fit a phone: it scrolls sideways, opening at now. */
-.scroll { overflow-x: auto; }
+.scroll { overflow-x: auto; --rl: 90px; } /* the row names' width */
+/* A 320 phone: narrower row names leave the outage title room to show whole. */
+@media (max-width: 359px) {
+  .scroll { --rl: 64px; }
+  .rl { font-size: 13px; }
+}
 .tl { position: relative; min-width: 1050px; }
-/* Outages and now, by the clock over the 24 hour columns (the 90 px of row names left out). */
-.area { position: absolute; top: 0; bottom: 0; left: 90px; right: 0; pointer-events: none; }
+/* Outages and now, by the clock over the 24 hour columns (the row names left out). */
+.area { position: absolute; top: 0; bottom: 0; left: var(--rl); right: 0; pointer-events: none; }
 .tint { position: absolute; top: 0; bottom: 0; border-radius: 12px; background: var(--warn-soft); }
 /* Wider than a short outage at the day's ends, a title stays inside the day: from its start, or up to its end. */
 .otitle { position: absolute; top: 8px; display: flex; justify-content: center; font-size: 13px; font-weight: 600; color: var(--warn); white-space: nowrap; }
@@ -343,7 +349,7 @@ const KEYS = [
 .now.start span { transform: translateX(-12px); }
 .now.end span { transform: translateX(calc(-100% + 12px)); }
 /* Not the global .grid: its gap would open slits between the rows and shift the hours off the clock. */
-.cells { position: relative; display: grid; grid-template-columns: 90px repeat(24, minmax(0, 1fr)); align-items: center; }
+.cells { position: relative; display: grid; grid-template-columns: var(--rl) repeat(24, minmax(0, 1fr)); align-items: center; }
 .titles { grid-column: span 24; height: 30px; }
 .tab { grid-column: span 24; height: 30px; }
 /* The row names stay put while the hours scroll under them on a phone, over the shade and the outages. */
