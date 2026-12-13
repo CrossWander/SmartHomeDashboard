@@ -22,7 +22,7 @@ const rule = (over: Partial<Rule> = {}): Rule => ({
 /** What watchScenarios reads of a station; id is its Bluetooth name. */
 const fakeStation = (id: string, soc: number) => ({
   id: ref(id), deviceName: ref(id), driver: { model: 'FOSSiBOT F2400' },
-  status: ref(status({ soc, gridHz: 0 })), settings: ref(settings), state: ref('connected'), lastUpdate: ref(now), history: ref([]),
+  status: ref(status({ soc, gridHz: 0 })), settings: ref(settings), state: ref('connected'), source: ref('ble'), lastUpdate: ref(now), history: ref([]),
 })
 
 describe('checkCondition', () => {
@@ -334,6 +334,27 @@ describe('useScenarios', () => {
     vi.useRealTimers()
     vi.unstubAllGlobals()
     expect(firedAt.value.A.low).toBe(now)
+  })
+
+  test('a station fed from the cloud never fires actions (the one on Bluetooth does)', async () => {
+    vi.resetModules()
+    vi.useFakeTimers({ now })
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
+    const { useScenarios: fresh, watchScenarios } = await import('./scenarios')
+    const viewer = { ...fakeStation('A', 22), source: ref('cloud') }
+    const here = fakeStation('B', 22)
+    watchScenarios(viewer as never)
+    watchScenarios(here as never)
+    for (const soc of [21, 19]) {
+      viewer.status.value = status({ soc, gridHz: 0 })
+      here.status.value = status({ soc, gridHz: 0 })
+      await nextTick()
+    }
+    const { firedAt } = fresh()
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    expect(firedAt.value.A).toBeUndefined()
+    expect(firedAt.value.B.low).toBe(now)
   })
 
   test('each station fires on its own: one station’s notification does not hold back another’s', async () => {

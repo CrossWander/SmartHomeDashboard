@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { Point } from '../history'
-import type { CloudApi, CloudBackend, CloudUser } from './cloud'
+import type { CloudApi, CloudBackend, CloudUser, Live } from './cloud'
 import type { CloudDay } from './days'
 import { fnv, type CloudKeys } from './sync'
 
@@ -18,6 +18,7 @@ const MIN = 60_000
 const at = (h: number, m: number) => new Date(2026, 11, 11, h, m).getTime()
 const p = (t: number): Point => ({ t, soc: 50, inW: 0, outW: 10, grid: false })
 const USER: CloudUser = { uid: 'u1', email: 'me@example.com' }
+const live = (t: number): Live => ({ t, s: [410, 170], c: null, p: p(t) })
 
 function fakeStorage(init: Record<string, string> = {}) {
   const m = new Map(Object.entries(init))
@@ -34,11 +35,13 @@ function fakeStorage(init: Record<string, string> = {}) {
 
 /**
  * The account in memory. `fail` makes the next calls of that kind throw; `hang` makes writes wait for ever (Firestore
- * keeps a write with no network and never answers); `gate` holds the reading of keys until it resolves.
+ * keeps a write with no network and never answers); `gate` holds the reading of keys until it resolves, `liveGate` the
+ * writing of a live document.
  */
 function fakeCloud(keys: CloudKeys = {}, days: CloudDay[] = []) {
-  const calls = { writeKey: [] as { key: string; v: string; at: number }[], addPoints: [] as [string, Point[]][], signOut: 0, load: 0 }
-  const fail: { read?: Error; add?: Error; load?: Error; hang?: boolean; gate?: Promise<void> } = {}
+  let watcher: ((station: string, l: Live) => void) | null = null
+  const calls = { writeKey: [] as { key: string; v: string; at: number }[], addPoints: [] as [string, Point[]][], writeLive: [] as [string, Live][], watch: 0, unwatch: 0, signOut: 0, load: 0 }
+  const fail: { read?: Error; add?: Error; load?: Error; live?: Error; hang?: boolean; gate?: Promise<void>; liveGate?: Promise<void> } = {}
   const api: CloudApi = {
     readKeys: async () => {
       await fail.gate
@@ -54,6 +57,19 @@ function fakeCloud(keys: CloudKeys = {}, days: CloudDay[] = []) {
       if (fail.add) throw fail.add
       calls.addPoints.push([key, points])
     },
+    writeLive: async (station, l) => {
+      calls.writeLive.push([station, l])
+      await fail.liveGate
+      if (fail.live) throw fail.live
+    },
+    watchLive: (cb) => {
+      calls.watch++
+      watcher = cb
+      return () => {
+        calls.unwatch++
+        watcher = null
+      }
+    },
   }
   const backend: CloudBackend = { ready: async () => USER, signIn: async () => USER, signOut: async () => void calls.signOut++, api: () => api }
   const load = async () => {
@@ -61,7 +77,9 @@ function fakeCloud(keys: CloudKeys = {}, days: CloudDay[] = []) {
     if (fail.load) throw fail.load
     return backend
   }
-  return { load, calls, fail }
+  /** The cloud tells its watchers a live document changed. */
+  const emit = (station: string, l: Live) => watcher?.(station, l)
+  return { load, calls, fail, emit }
 }
 
 let local: ReturnType<typeof fakeStorage>
@@ -121,6 +139,7 @@ describe('cloud', () => {
     await c.signIn()
     expect(local.getItem('smd-queue')).toBe('1.2')
     expect(local.getItem('smd-cloud-on')).toBe('1')
+    expect(local.getItem('smd-cloud-email')).toBe('me@example.com')
     expect(c.cloud.state.value).toBe('on')
     expect(c.cloud.email.value).toBe('me@example.com')
     expect(reload).toHaveBeenCalledTimes(1)
@@ -189,6 +208,7 @@ describe('cloud', () => {
     expect(f.calls.signOut).toBe(1)
     expect(local.getItem('smd-cloud-on')).toBeNull()
     expect(local.getItem('smd-cloud-sent')).toBeNull()
+    expect(local.getItem('smd-cloud-email')).toBeNull()
     expect(local.getItem('smd-queue')).toBe('1.2')
     expect(c.cloud.state.value).toBe('out')
     listeners.pagehide() // the page hidden after signing out: still signed out
@@ -360,5 +380,123 @@ describe('cloud', () => {
     await c.signIn()
     expect(f.calls.writeKey.map((w) => w.key)).toEqual(['smd-tariff'])
     expect(c.cloud.state.value).toBe('error')
+  })
+  test('a device signed in before shows its account at once on opening, before the cloud code loads; offline, still the account', async () => {
+    local.setItem('smd-cloud-on', '1')
+    local.setItem('smd-cloud-email', 'me@example.com')
+    const f = fakeCloud()
+    f.fail.load = new Error('offline')
+    const c = await page()
+    const start = c.startCloud(f.load, deps())
+    expect([c.cloud.state.value, c.cloud.email.value]).toEqual(['syncing', 'me@example.com'])
+    await start
+    expect([c.cloud.state.value, c.cloud.email.value]).toEqual(['error', 'me@example.com'])
+  })
+
+  test('the minute’s registers go to live at once, not in the batch', async () => {
+    const f = fakeCloud()
+    const c = await page()
+    await c.startCloud(f.load, deps())
+    c.pushLive('A', live(at(10, 0))) // signed out: nothing
+    await c.signIn()
+    c.pushLive('A', live(at(10, 3)))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(f.calls.writeLive).toEqual([['A', live(at(10, 3))]])
+    expect(f.calls.addPoints).toEqual([])
+  })
+
+  test('a live write still waiting (no network): later minutes are skipped, not queued, and a failed one leaves the card alone', async () => {
+    let answer!: () => void
+    const f = fakeCloud()
+    const c = await page()
+    await c.startCloud(f.load, deps())
+    await c.signIn()
+    f.fail.liveGate = new Promise((r) => (answer = r))
+    c.pushLive('A', live(at(10, 3)))
+    await vi.advanceTimersByTimeAsync(MIN)
+    c.pushLive('A', live(at(10, 4)))
+    await vi.advanceTimersByTimeAsync(MIN)
+    expect(f.calls.writeLive).toHaveLength(1)
+    expect(c.cloud.state.value).toBe('on')
+    answer()
+    await vi.advanceTimersByTimeAsync(0)
+    f.fail.live = new Error('unavailable')
+    c.pushLive('A', live(at(10, 5)))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(f.calls.writeLive.map(([, l]) => l.t)).toEqual([at(10, 3), at(10, 5)])
+    expect(c.cloud.state.value).toBe('on')
+    expect(c.cloud.error.value).toBe('')
+  })
+
+  test('two stations on one device: a live write still waiting for one does not hold back the other', async () => {
+    const f = fakeCloud()
+    const c = await page()
+    await c.startCloud(f.load, deps())
+    await c.signIn()
+    f.fail.liveGate = new Promise(() => {})
+    c.pushLive('A', live(at(10, 3)))
+    c.pushLive('B', live(at(10, 3)))
+    c.pushLive('A', live(at(10, 4)))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(f.calls.writeLive.map(([id]) => id)).toEqual(['A', 'B'])
+  })
+
+  test('before the opening sync is through, nothing goes to live', async () => {
+    let open!: () => void
+    const f = fakeCloud()
+    f.fail.gate = new Promise((r) => (open = r))
+    const c = await page()
+    await c.startCloud(f.load, deps())
+    const signing = c.signIn()
+    await vi.advanceTimersByTimeAsync(0)
+    c.pushLive('A', live(at(10, 3)))
+    open()
+    await signing
+    await vi.advanceTimersByTimeAsync(0)
+    expect(f.calls.writeLive).toEqual([])
+  })
+
+  test('a live write refused (someone else’s account): signed out and told so', async () => {
+    const f = fakeCloud()
+    const c = await page()
+    await c.startCloud(f.load, deps())
+    await c.signIn()
+    f.fail.live = new c.Denied()
+    c.pushLive('A', live(at(10, 3)))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(c.cloud.state.value).toBe('out')
+    expect(c.cloud.error.value).toBe('Хмара цього сайту — лише для власника.')
+  })
+  test('signed in: live documents reach the handler', async () => {
+    const got: [string, Live][] = []
+    const f = fakeCloud()
+    const c = await page()
+    c.onLive((id, l) => got.push([id, l]))
+    await c.startCloud(f.load, deps())
+    f.emit('A', live(at(10, 0))) // not signed in: no subscription
+    await c.signIn()
+    f.emit('A', live(at(10, 3)))
+    expect(got).toEqual([['A', live(at(10, 3))]])
+  })
+
+  test('signed out: the subscription is gone', async () => {
+    const got: string[] = []
+    const f = fakeCloud()
+    const c = await page()
+    c.onLive((id) => got.push(id))
+    await c.startCloud(f.load, deps())
+    await c.signIn()
+    await c.signOut()
+    f.emit('A', live(at(10, 3)))
+    expect(f.calls.unwatch).toBe(1)
+    expect(got).toEqual([])
+  })
+
+  test('signing in again while signed in (a double click) does not subscribe twice', async () => {
+    const f = fakeCloud()
+    const c = await page()
+    await c.startCloud(f.load, deps())
+    await Promise.all([c.signIn(), c.signIn()])
+    expect(f.calls.watch).toBe(1)
   })
 })

@@ -1,6 +1,6 @@
-import { ref, shallowRef, watch } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import type { AnySettings, AnyStatus } from '../drivers'
-import { pushPoint } from './cloud/cloud'
+import { pushLive, pushPoint, type Live } from './cloud/cloud'
 import type { Driver, Support, Transport } from './driver'
 import { addSample, smoothed, type EtaSample } from './eta'
 import { MinuteAggregator, loadHistory, mergePoints, saveHistory, saveRaw, trimHistory, type Point } from './history'
@@ -16,6 +16,7 @@ const MAX_MISSED = 4 // requests in a row without any answer = link lost
 const SHARE_MS = 60_000
 const SHARE_SETTINGS_EVERY = 5
 const ANSWER_MS = 8000
+const CLOUD_LIVE_MS = 3 * 60_000 // a reading from the cloud this old still counts as the station now
 const shareKey = (id: string) => `smd-share-link:${id}`
 function readShare(id: string | null): boolean {
   try {
@@ -72,6 +73,12 @@ export function createStation<S extends Reading, C extends StationSettings>(
   // Every reading of the last hour, for the 15-minute and 1-hour charts; in memory only, the stored history is a minute a point.
   const recent = shallowRef<Point[]>([])
   const wear = shallowRef<Wear | null>(null) // battery cycles, kept past the week of history
+  // Where the readings come from: Bluetooth here, or the cloud (another device of the account has it on Bluetooth).
+  const source = ref<'ble' | 'cloud' | null>(null)
+  const cloudFresh = ref(false)
+  let freshTimer: ReturnType<typeof setTimeout> | undefined
+  /** The readings are the station now: on Bluetooth here, or from the cloud under 3 min old. */
+  const live = computed(() => state.value === 'connected' || (source.value === 'cloud' && cloudFresh.value))
   // Last steps of connecting and receiving, shown on screen: the only way to see what
   // happens on a phone with no developer console.
   const log = shallowRef<string[]>([])
@@ -109,6 +116,7 @@ export function createStation<S extends Reading, C extends StationSettings>(
     if (persist && key) {
       void saveRaw(key, { t: now, s: s.raw, ...(changed && { c }) })
       pushPoint(key, p) // to the account with the next batch, when signed in
+      pushLive(key, { t: now, s: s.raw, c: c ?? null, p }) // and at once to the devices watching it
     }
     history.value = trimHistory([...history.value, p], now)
     if (key) void loaded?.then(() => saveHistory(key, history.value))
@@ -120,6 +128,33 @@ export function createStation<S extends Reading, C extends StationSettings>(
 
   let parser = driver.parser()
   let eta: EtaSample[] = []
+
+  /**
+   * The station's live document from the cloud, when Bluetooth here is not in use: shown as if read here, its minute kept
+   * in this browser's history — and sent nowhere, the device that has the station on Bluetooth does that.
+   */
+  function feed(l: Live) {
+    if ((state.value !== 'idle' && state.value !== 'unsupported') || !driver.decode) return
+    if (lastUpdate.value !== null && l.t <= lastUpdate.value) return
+    const { status: s, settings: c } = driver.decode(l.s, l.c)
+    eta = addSample(eta, s, l.t)
+    const e = smoothed(eta, l.t)
+    status.value = { ...s, minutesLeft: e.left, minutesToFull: e.full }
+    if (c) settings.value = c
+    lastUpdate.value = l.t
+    source.value = 'cloud'
+    const left = l.t + CLOUD_LIVE_MS - Date.now()
+    cloudFresh.value = left > 0
+    clearTimeout(freshTimer)
+    if (left > 0) freshTimer = setTimeout(() => (cloudFresh.value = false), left)
+    const point = { t: l.t, soc: s.soc, inW: s.inTotal, outW: s.outTotal, grid: s.gridHz > 0 || s.acIn > 0 }
+    recent.value = [...recent.value.filter((p) => p.t >= l.t - 3600_000), point]
+    const last = history.value.at(-1)
+    const key = id.value
+    if (last && l.p.t <= last.t) return
+    history.value = trimHistory([...history.value, l.p], Date.now())
+    if (persist && key) void loaded?.then(() => saveHistory(key, history.value))
+  }
   const rejected = ref(0)
   const crcIgnored = ref(false)
   const bytesIn = ref(0)
@@ -286,6 +321,7 @@ export function createStation<S extends Reading, C extends StationSettings>(
 
   function begin(ble: string) {
     deviceName.value = ble
+    source.value = 'ble'
     state.value = 'connected'
     if (!share.value) return startPolling()
     stopTimers()
@@ -323,7 +359,7 @@ export function createStation<S extends Reading, C extends StationSettings>(
     t.disconnect()
   }
 
-  return { driver, id, share, state, deviceName, status, settings, lastUpdate, lastError, waiting, remembers, rejected, crcIgnored, bytesIn, log, history, recent, wear, support, connect, resume, disconnect }
+  return { driver, id, share, state, deviceName, status, settings, lastUpdate, lastError, waiting, remembers, rejected, crcIgnored, bytesIn, log, history, recent, wear, support, source, live, connect, resume, disconnect, feed }
 }
 
 export type Station<S extends Reading = AnyStatus, C extends StationSettings = AnySettings> = ReturnType<typeof createStation<S, C>>

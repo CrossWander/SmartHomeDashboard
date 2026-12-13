@@ -22,7 +22,7 @@ const mode = defineModel<'simple' | 'detail'>('mode', { required: true })
 const tab = defineModel<Tab>('tab', { required: true })
 /** The page the station was opened from. */
 defineProps<{ back: { label: string; href: string } }>()
-const { state } = useStation()
+const { live } = useStation()
 
 // The device's sections, as in the mockups; the detail mode adds the full table and diagnostics.
 const TOTAL = count(metricGroups(null, null))
@@ -69,7 +69,7 @@ watch([tab, mode], showTab)
     </button>
   </nav>
 
-  <ConnectionBar v-if="state !== 'connected'" />
+  <ConnectionBar v-if="!live" />
 
   <main>
     <StationView v-if="tab === 'station'" :mode="mode" />

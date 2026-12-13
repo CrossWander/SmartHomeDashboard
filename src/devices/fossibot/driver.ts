@@ -26,6 +26,7 @@ export const fossibotF2400: Driver<Status, Settings> = {
       },
     }
   },
+  decode: (s, c) => ({ status: decodeStatus(s), settings: c ? decodeSettings(c) : null }),
   // The constant folds away in the build, and the demo with it.
   demo: import.meta.env.DEV ? { transport: createDemoTransport, history: demoHistory } : undefined,
 }

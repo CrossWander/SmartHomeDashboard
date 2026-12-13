@@ -5,6 +5,7 @@ import type { Transport } from './driver'
 import { createStation, explainConnectError } from './station'
 import { frame, regsFrom } from '../fossibot/fixtures'
 import type { Point, RawMinute } from './history'
+import type { Live } from './cloud/cloud'
 
 const storage = vi.hoisted(() => ({
   load: null as null | (() => Promise<Point[]>),
@@ -30,7 +31,11 @@ vi.mock('./history', async (importOriginal) => ({
 
 // The minutes handed to the account (cloud.ts batches them; cloud.test.ts checks that).
 const pushed = vi.hoisted(() => [] as [string, Point][])
-vi.mock('./cloud/cloud', () => ({ pushPoint: (id: string, p: Point) => void pushed.push([id, p]) }))
+const lived = vi.hoisted(() => [] as [string, Live][])
+vi.mock('./cloud/cloud', () => ({
+  pushPoint: (id: string, p: Point) => void pushed.push([id, p]),
+  pushLive: (id: string, l: Live) => void lived.push([id, l]),
+}))
 
 /** A station stand-in; with `answering` on, every read gets its response frame back. */
 function fakeTransport() {
@@ -74,6 +79,7 @@ afterEach(() => {
   storage.savedIds = []
   storage.raw = []
   pushed.length = 0
+  lived.length = 0
   vi.useRealTimers()
   vi.unstubAllGlobals()
 })
@@ -310,6 +316,24 @@ describe('createStation', () => {
     await vi.advanceTimersByTimeAsync(61_000)
     d.emit(statusFrame())
     expect(pushed).toHaveLength(1)
+  })
+
+  test('each recorded minute goes to live with the raw registers, at the reading’s time; the demo’s does not', async () => {
+    const t = fakeTransport()
+    const st = createStation(fossibotF2400, t, { support: ok, id: ID })
+    await st.connect()
+    t.emit(frame(0x03, regsFrom({ 66: 100, 67: 1000 })))
+    t.emit(statusFrame())
+    await vi.advanceTimersByTimeAsync(61_000)
+    t.emit(statusFrame())
+    expect(lived).toEqual([[ID, { t: Date.now(), s: regsFrom({ 56: 410, 59: 170 }), c: regsFrom({ 66: 100, 67: 1000 }), p: st.history.value[0] }]])
+    const d = fakeTransport()
+    const demo = createStation(fossibotF2400, d, { support: ok, persist: false })
+    await demo.connect()
+    d.emit(statusFrame())
+    await vi.advanceTimersByTimeAsync(61_000)
+    d.emit(statusFrame())
+    expect(lived).toHaveLength(1)
   })
 
   test('the demo station neither loads nor saves history', async () => {
@@ -611,5 +635,58 @@ describe('bluetoothSupport', () => {
     vi.stubGlobal('isSecureContext', true)
     vi.stubGlobal('navigator', { bluetooth: {} })
     expect(bluetoothSupport()).toBe('ok')
+  })
+})
+
+describe('from the cloud', () => {
+  const minute = (t: number, soc = 41): Point => ({ t, soc, inW: 0, outW: 170, grid: false })
+  const doc = (t: number, soc = 410): Live => ({ t, s: regsFrom({ 56: soc, 59: 170 }), c: regsFrom({ 66: 100, 67: 1000 }), p: minute(t - 60_000, soc / 10) })
+
+  test('an idle station takes the cloud’s minute: decoded status, its time, from the cloud, live', async () => {
+    const st = createStation(fossibotF2400, fakeTransport(), { support: ok, id: ID })
+    const now = Date.now()
+    st.feed(doc(now))
+    expect(st.status.value?.soc).toBe(41)
+    expect(st.settings.value?.chargeLimit).toBe(100)
+    expect(st.lastUpdate.value).toBe(now)
+    expect(st.source.value).toBe('cloud')
+    expect(st.live.value).toBe(true)
+    expect(st.state.value).toBe('idle')
+  })
+
+  test('cloud data older than 3 min is not live; an old document shows as last seen at once', async () => {
+    const st = createStation(fossibotF2400, fakeTransport(), { support: ok, id: ID })
+    st.feed(doc(Date.now()))
+    await vi.advanceTimersByTimeAsync(3 * 60_000 - 1000)
+    expect(st.live.value).toBe(true)
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(st.live.value).toBe(false)
+    const old = createStation(fossibotF2400, fakeTransport(), { support: ok, id: ID })
+    old.feed(doc(Date.now() - 10 * 60_000))
+    expect([old.status.value?.soc, old.live.value]).toEqual([41, false])
+  })
+
+  test('a station on Bluetooth here ignores the cloud — its own live document comes back to it', async () => {
+    const t = fakeTransport()
+    const st = createStation(fossibotF2400, t, { support: ok, id: ID })
+    await st.connect()
+    t.emit(statusFrame())
+    st.feed(doc(Date.now() + 1000, 990))
+    expect(st.status.value?.soc).toBe(41)
+    expect(st.source.value).toBe('ble')
+    expect(st.history.value).toEqual([])
+  })
+
+  test('a minute from the cloud goes into history here and nowhere else (no pushPoint, no pushLive, no raw)', async () => {
+    const st = createStation(fossibotF2400, fakeTransport(), { support: ok, id: ID })
+    const now = Date.now()
+    st.feed(doc(now))
+    st.feed({ ...doc(now + 1000), p: minute(now - 60_000) }) // the same minute again: not doubled
+    await vi.advanceTimersByTimeAsync(0)
+    expect(st.history.value).toEqual([minute(now - 60_000)])
+    expect(storage.saved.at(-1)).toEqual([minute(now - 60_000)])
+    expect([pushed, lived, storage.raw]).toEqual([[], [], []])
+    st.feed(doc(now - 5000)) // older than what it has: nothing
+    expect(st.lastUpdate.value).toBe(now + 1000)
   })
 })

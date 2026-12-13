@@ -9,8 +9,9 @@ export const NAV = [
 </script>
 
 <script setup lang="ts">
-// The top bar of every page but the wall (mockup 1): "Дім", the sections, the level of detail, the clock.
+// The top bar of every page but the wall (mockup 1): "Дім", the sections, the level of detail, the account, the clock.
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import AccountButton from './AccountButton.vue'
 
 const mode = defineModel<'simple' | 'detail'>('mode', { required: true })
 defineProps<{ page: string }>()
@@ -39,12 +40,13 @@ const date = computed(() => DATE.format(now.value))
         <button type="button" :aria-pressed="mode === 'detail'" @click="mode = 'detail'">Детальний</button>
       </div>
       <div class="clock"><b>{{ time }}</b>{{ date }}</div>
+      <AccountButton />
     </div>
   </header>
 </template>
 
 <style scoped>
-.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+.bar { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
 .left { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; }
 .brand { font-family: var(--display); font-size: 24px; font-weight: 800; }
 nav { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -54,4 +56,6 @@ nav a[aria-current='page'] { background: var(--raised); color: var(--text); font
 .seg button { font-weight: 600; }
 .clock { text-align: right; font-size: 13px; color: var(--muted); line-height: 1.3; }
 .clock b { display: block; font-size: 16px; color: var(--text); }
+/* A phone: the account goes to the empty corner by "Дім", so the level and the clock stay on one line as before. */
+@media (max-width: 480px) { .bar :deep(.who) { position: absolute; top: -6px; right: 0; } }
 </style>

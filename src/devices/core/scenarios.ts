@@ -415,7 +415,8 @@ export function watchScenarios(st: Station) {
   )
   const step = () => {
     const id = st.id.value // a new station has none until it is connected
-    if (!st.status.value || !id) return
+    // Only where the station is on Bluetooth: a device that sees it through the cloud would send every message twice.
+    if (!st.status.value || !id || st.source.value !== 'ble') return
     const now = Date.now() // one moment for firing and "since": a later look would make a fresh firing seem older
     const x = ctxOf(st, now)
     const r = stepRules(rules.value, was, firedAt.value[id] ?? {}, x)

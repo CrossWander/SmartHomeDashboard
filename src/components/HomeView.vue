@@ -9,7 +9,7 @@ import DevicesSection from './DevicesSection.vue'
 import ScheduleCard from './ScheduleCard.vue'
 
 defineProps<{ mode: 'simple' | 'detail' }>()
-const { state } = useStation()
+const { live } = useStation()
 const { select } = useStations()
 // The whole house: every station counts, not only the one opened last.
 const inputs = useStationInputs()
@@ -22,7 +22,7 @@ const num = (v: number, digits?: number) => (digits === undefined ? String(v) : 
 </script>
 
 <template>
-  <ConnectionBar v-if="state !== 'connected'" />
+  <ConnectionBar v-if="!live" />
 
   <section class="card now" :class="banner.tone" aria-labelledby="now-h">
     <div class="say">

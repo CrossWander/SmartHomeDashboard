@@ -1,12 +1,12 @@
 // The one place that knows Firebase: Google sign-in and Firestore behind CloudBackend. Loaded by a dynamic import only
 // on a device that signed in (config.ts), so the rest of the site neither fetches nor waits for it.
 // users/{uid}/keys/{key} = { v, at } — a localStorage key; users/{uid}/days/{history:<station>:<day>} = { station, day,
-// points } — a day of minutes, the same key as in IndexedDB.
+// points } — a day of minutes, the same key as in IndexedDB; users/{uid}/live/{station} = Live — what the station reads now.
 import { initializeApp } from 'firebase/app'
 import { GoogleAuthProvider, getAuth, signInWithPopup, signOut } from 'firebase/auth'
-import { arrayUnion, collection, doc, getDocsFromServer, initializeFirestore, query, setDoc, where } from 'firebase/firestore'
+import { arrayUnion, collection, doc, getDocsFromServer, initializeFirestore, onSnapshot, query, setDoc, where } from 'firebase/firestore'
 import type { Point } from '../history'
-import { Denied, type CloudBackend, type CloudUser } from './cloud'
+import { Denied, type CloudBackend, type CloudUser, type Live } from './cloud'
 import type { FirebaseKeys } from './config'
 import { dayKeyParts } from './days'
 
@@ -46,6 +46,7 @@ export function firebaseBackend(keys: FirebaseKeys): CloudBackend {
     api(uid) {
       const keysCol = collection(db, 'users', uid, 'keys')
       const daysCol = collection(db, 'users', uid, 'days')
+      const liveCol = collection(db, 'users', uid, 'live')
       // From the server only: plain getDocs, offline, answers from the (empty) cache — a fresh device would take that
       // for an empty account and push its defaults over it. FromServer fails instead.
       return {
@@ -60,6 +61,11 @@ export function firebaseBackend(keys: FirebaseKeys): CloudBackend {
           const { station, day } = dayKeyParts(key)!
           return guarded(() => setDoc(doc(daysCol, key), { station, day, points: arrayUnion(...points) }, { merge: true }))
         },
+        writeLive: (station, live) => guarded(() => setDoc(doc(liveCol, station), live)),
+        watchLive: (cb) =>
+          onSnapshot(liveCol, (snap) => {
+            for (const ch of snap.docChanges()) if (ch.type !== 'removed') cb(ch.doc.id, ch.doc.data() as Live)
+          }),
       }
     },
   }

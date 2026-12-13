@@ -25,3 +25,13 @@ test('F2400: 2048 Wh, named by its model until the user names it', () => {
   expect(fossibotF2400.model).toBe('FOSSiBOT F2400')
   expect(fossibotF2400.id).toBe('fossibot-f2400')
 })
+
+test('decode gives what the parser gives for the same registers', () => {
+  const s = regsFrom({ 56: 410, 59: 170 })
+  const c = regsFrom({ 66: 100, 67: 1000 })
+  const p = fossibotF2400.parser()
+  const [st] = p.push(frame(0x04, s))
+  const [set] = p.push(frame(0x03, c))
+  expect(fossibotF2400.decode!(s, c)).toEqual({ status: 'status' in st && st.status, settings: 'settings' in set && set.settings })
+  expect(fossibotF2400.decode!(s, null).settings).toBeNull()
+})

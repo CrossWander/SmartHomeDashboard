@@ -18,10 +18,10 @@ import StationChart from './StationChart.vue'
 import StationSettingsList from './StationSettingsList.vue'
 
 defineProps<{ mode: 'simple' | 'detail' }>()
-const { state, status, settings, rejected, bytesIn, lastUpdate, history, driver } = useStation()
+const { state, status, settings, rejected, bytesIn, lastUpdate, history, driver, live } = useStation()
 
 // Readings stay on screen after the link drops, but must not look current.
-const stale = computed(() => state.value !== 'connected')
+const stale = computed(() => !live.value)
 const waiting = computed(() => state.value === 'connected' || state.value === 'reconnecting')
 // What the battery really gives: the station reports only its outputs.
 const draw = computed(() => batteryDraw(history.value, driver.capacityWh, lastUpdate.value ?? 0))

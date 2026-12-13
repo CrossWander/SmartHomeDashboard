@@ -12,6 +12,7 @@ import ChargeCard from './ChargeCard.vue'
 import ConnectionBar from './ConnectionBar.vue'
 import DetailPanel from './DetailPanel.vue'
 import DevicePage from './DevicePage.vue'
+import DeviceHeader from './DeviceHeader.vue'
 import DevicesSection from './DevicesSection.vue'
 import EnergyFlowCard from './EnergyFlowCard.vue'
 import { flowView } from './flowView'
@@ -27,7 +28,8 @@ import ScenarioList from './ScenarioList.vue'
 import SettingsView from './SettingsView.vue'
 import SiteSettingsView from './SiteSettingsView.vue'
 import TelegramCard from './TelegramCard.vue'
-import CloudCard from './CloudCard.vue'
+import AccountButton from './AccountButton.vue'
+import HomeBar from './HomeBar.vue'
 import { cloud } from '../devices/core/cloud/cloud'
 import DiagnosticsView from './DiagnosticsView.vue'
 import { persisted } from '../devices/core/persist'
@@ -544,7 +546,7 @@ describe('ScheduleCard', () => {
   const station = (state = 'connected') =>
     ({
       status: ref(state === 'connected' ? status({ soc: 62, gridHz: 50, acIn: 600, inTotal: 600, outTotal: 50, minutesToFull: 190 }) : null),
-      settings: ref(settings), state: ref(state), history: ref([]), deviceName: ref('POWER-0084'),
+      settings: ref(settings), state: ref(state), live: ref(state === 'connected'), history: ref([]), deviceName: ref('POWER-0084'),
       driver: { id: 'card-test', model: 'FOSSiBOT F2400', capacityWh: 2048, acOn: () => true, chargeSteps: [300, 500, 700, 900, 1100] },
     }) as unknown as Station
   beforeEach(() => (scheduleFolded.value = false)) // the hours: a test that wants it folded says so
@@ -713,26 +715,33 @@ describe('settings: the site’s apart from the station’s', () => {
       telegram.value = { token: '', chat: '', name: '' }
     }
   })
-  test('«Хмара»: none without Firebase keys; signed out, signed in and failing each say what to do', async () => {
+  test('the account in the header: none without Firebase keys, «Увійти», the letter with its menu, the error in the menu', async () => {
     vi.stubGlobal('location', { search: '', hash: '' })
     try {
       cloud.state.value = 'off'
-      expect(text(await render(CloudCard, {}))).not.toMatch(/Хмара/)
+      expect(text(await render(AccountButton, {})).trim()).toBe('')
       cloud.state.value = 'out'
-      expect(text(await render(SiteSettingsView, { mode: 'simple' }))).toMatch(/Перенести на інший пристрій.*Хмара.*Резервна копія/)
-      expect(text(await render(CloudCard, {}))).toMatch(/Хмара Увійдіть через Google — налаштування, історія й підсумки за місяці збережуться у вашому акаунті: браузер їх не зітре, а на іншому пристрої вони з’являться після входу\. Увійти через Google/)
+      const out = await render(AccountButton, {})
+      expect(text(out).trim()).toBe('') // a person icon, in the corner after the clock
+      expect(out).toMatch(/aria-label="Увійти"/)
+      expect(out).toMatch(/title="Зберігати налаштування й історію в акаунті Google"/)
+      expect(await render(HomeBar, { mode: 'simple', page: 'home' })).toMatch(/class="clock".*aria-label="Увійти"/s)
+      expect(text(await render(SiteSettingsView, { mode: 'simple' }))).not.toMatch(/Хмара|Увійдіть через Google/)
       cloud.error.value = 'Хмара цього сайту — лише для власника.'
-      expect(text(await render(CloudCard, {}))).toMatch(/Хмара Хмара цього сайту — лише для власника\. Увійдіть через Google/)
+      expect(text(await render(AccountButton, {})).trim()).toBe('Хмара цього сайту — лише для власника. Увійти через Google')
       cloud.state.value = 'on'
       cloud.error.value = ''
       cloud.email.value = 'me@example.com'
       cloud.synced.value = new Date(2026, 11, 13, 10, 5).getTime()
-      const on = text(await render(CloudCard, {}))
-      expect(on).toMatch(/Зберігається в акаунті me@example\.com\. Остання синхронізація о 10:05\. Вийти Дані на цьому пристрої лишаться\./)
-      expect(on).not.toMatch(/Увійти/)
+      const on = await render(AccountButton, {})
+      expect(on).toMatch(/aria-label="Акаунт me@example\.com"/)
+      expect(text(on)).toMatch(/M me@example\.com Синхронізовано о 10:05 Вийти Дані на цьому пристрої лишаться\./)
+      expect(text(on)).not.toMatch(/Увійти/)
+      cloud.state.value = 'syncing'
+      expect(text(await render(AccountButton, {}))).toMatch(/me@example\.com Синхронізую… Вийти/)
       cloud.state.value = 'error'
       cloud.error.value = 'Немає інтернету — синхронізую, коли з’явиться.'
-      expect(text(await render(CloudCard, {}))).toMatch(/Хмара Немає інтернету — синхронізую, коли з’явиться\. Вийти/)
+      expect(text(await render(AccountButton, {}))).toMatch(/me@example\.com Немає інтернету — синхронізую, коли з’явиться\. Вийти/)
     } finally {
       cloud.state.value = 'off'
       cloud.error.value = ''
@@ -845,6 +854,49 @@ describe('«Діагностика»: whether the browser keeps the recordings',
       expect(text(await render(DiagnosticsView, {}))).not.toMatch(/на диску мало місця/)
     } finally {
       persisted.value = null
+    }
+  })
+})
+
+describe('a station live from the cloud', () => {
+  const fed = () => {
+    const st = useStation()
+    st.lastUpdate.value = null
+    st.feed({ t: Date.now(), s: regsFrom({ 56: 410, 39: 420 }), c: null, p: { t: Date.now() - 60_000, soc: 41, inW: 0, outW: 420, grid: false } })
+    return st
+  }
+  const reset = (st: Station) => {
+    st.source.value = null
+    st.status.value = null
+    st.lastUpdate.value = null
+    st.history.value = []
+    st.recent.value = []
+  }
+
+  test('the device cards count it as current, not as last seen', async () => {
+    const st = fed()
+    try {
+      const t = text(await render(DevicesSection, { mode: 'simple' }))
+      expect(t).toMatch(/Працює 41%/)
+      expect(t).not.toMatch(/дані щойно|немає зв’язку/)
+    } finally {
+      reset(st)
+    }
+  })
+
+  test('the device header says «з хмари · оновлено о HH:MM», not «не підключено»', async () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 13, 14, 7).getTime() })
+    const st = fed()
+    try {
+      const t = text(await render(DeviceHeader, { mode: 'simple' }))
+      expect(t).toMatch(/з хмари · оновлено о 14:07/)
+      expect(t).not.toMatch(/Не підключено|Немає зв’язку/)
+      st.deviceName.value = 'POWER-0084' // «Детальний» names the Bluetooth device instead — but not over «з хмари»
+      expect(text(await render(DeviceHeader, { mode: 'detail' }))).toMatch(/з хмари · оновлено о 14:07/)
+    } finally {
+      st.deviceName.value = null
+      reset(st)
+      vi.useRealTimers()
     }
   })
 })

@@ -44,6 +44,8 @@ export interface Driver<S extends Reading = Reading, C extends StationSettings =
   support(): Support
   transport(): Transport
   parser(): Parser<S, C>
+  /** The readings from registers kept as they came (the cloud's live document), as the parser would give them. */
+  decode?(s: number[], c: number[] | null): { status: S; settings: C | null }
   /** What the AC sockets give now, W; null when they are off or it cannot be told. */
   acOutW?(s: S): number | null
   /** Whether the AC sockets are switched on. */

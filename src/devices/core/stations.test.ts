@@ -1,8 +1,16 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Point } from './history'
+import type { Live } from './cloud/cloud'
+import { regsFrom } from '../fossibot/fixtures'
 
 // The station list with a fake brand: each new link connects to whatever Bluetooth name the test sets.
-const fake = vi.hoisted(() => ({ next: 'POWER-0084', loads: [] as [string, boolean][], dropped: [] as string[] }))
+const fake = vi.hoisted(() => ({
+  next: 'POWER-0084',
+  loads: [] as [string, boolean][],
+  dropped: [] as string[],
+  live: null as null | ((id: string, l: Live) => void), // what stations.ts gave the cloud for live documents
+}))
+vi.mock('./cloud/cloud', () => ({ pushPoint: () => {}, pushLive: () => {}, onLive: (h: (id: string, l: Live) => void) => (fake.live = h) }))
 vi.mock('../drivers', async () => {
   const { fossibotF2400 } = await vi.importActual<typeof import('../fossibot/driver')>('../fossibot/driver')
   const transport = () => ({
@@ -104,4 +112,14 @@ test('the page is drawn anew only when the station shown changes, not when a new
   const key = r.currentKey.value
   await r.current.value.connect()
   expect(r.currentKey.value).toBe(key)
+})
+
+test('a live document from the cloud finds its station by id; an unknown one is ignored', async () => {
+  saved.set('smd-stations', JSON.stringify([{ id: 'POWER-0084', driver: 'fossibot-f2400' }]))
+  const r = await registry()
+  const l: Live = { t: Date.now(), s: regsFrom({ 56: 410 }), c: null, p: { t: Date.now() - 60_000, soc: 41, inW: 0, outW: 0 } }
+  fake.live!('POWER-9999', l)
+  fake.live!('POWER-0084', l)
+  expect(r.list.value[0].status.value?.soc).toBe(41)
+  expect(r.list.value[0].source.value).toBe('cloud')
 })

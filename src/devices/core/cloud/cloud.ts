@@ -9,6 +9,9 @@ import { keyClass, planPull, planPush, type CloudKeys, type Sent } from './sync'
 /** The cloud refused this account: the site's cloud is its owner's only. */
 export class Denied extends Error {}
 
+/** A station's reading as its registers came, at `t`, and its last minute: what the devices that watch it show. */
+export type Live = { t: number; s: number[]; c: number[] | null; p: Point }
+
 export interface CloudApi {
   readKeys(): Promise<CloudKeys>
   writeKey(key: string, v: string, at: number): Promise<void>
@@ -16,6 +19,10 @@ export interface CloudApi {
   readDays(fromDay: string): Promise<CloudDay[]>
   /** Adds minutes to a day (made if missing); a minute already there is not doubled. */
   addPoints(key: string, points: Point[]): Promise<void>
+  /** Overwrites the station's live document. */
+  writeLive(station: string, live: Live): Promise<void>
+  /** Calls back with each live document as it changes, the present ones first; returns the unsubscribe. */
+  watchLive(cb: (station: string, live: Live) => void): () => void
 }
 export type CloudUser = { uid: string; email: string }
 export interface CloudBackend {
@@ -31,6 +38,7 @@ type Deps = { recording: () => boolean; reload: () => void }
 
 const ON = 'smd-cloud-on' // this device signed in: only then is the Firebase code loaded at start
 const SENT = 'smd-cloud-sent'
+const EMAIL = 'smd-cloud-email' // this device's account, shown in the header before the cloud code has loaded
 const RELOADED = 'smd-cloud-reloaded' // sessionStorage: a reload for what came from the cloud, once a session
 const EVERY = 5 * 60_000
 const DAY = 24 * 60 * 60_000
@@ -55,6 +63,11 @@ let timer: ReturnType<typeof setInterval> | undefined
 let retry: ReturnType<typeof setTimeout> | undefined // the start, when the Firebase code or the session did not come up
 let queue = new Map<string, Point[]>() // minutes recorded since the last batch, by day key
 let sending = false // one send at a time: with no network a write waits, and the next tick must not pile on another
+// A live write not answered yet, by station. No timeout on purpose: with no network Firestore keeps every write to send
+// later, so that station's minutes after it are skipped until it answers — one stale document each, not a pile.
+const liveBusy = new Map<string, CloudApi>()
+let unwatch: (() => void) | null = null // the subscription to the live documents, while signed in
+let liveHandler: (station: string, live: Live) => void = () => {}
 let hideHooked = false
 let onlineHooked = false
 
@@ -98,6 +111,8 @@ export async function startCloud(loader: (() => Promise<CloudBackend>) | null, d
 
 async function start() {
   if (localStorage.getItem(ON) !== '1') return
+  cloud.state.value = 'syncing'
+  cloud.email.value = localStorage.getItem(EMAIL) ?? ''
   try {
     backend ??= await load!()
     const user = await backend.ready()
@@ -143,8 +158,24 @@ export function pushPoint(station: string, p: Point): void {
   queue.set(key, [...(queue.get(key) ?? []), p])
 }
 
+/** Who gets the live documents of the account's stations (stations.ts). */
+export function onLive(handler: (station: string, live: Live) => void): void {
+  liveHandler = handler
+}
+
+/** The station's reading of this minute, for the devices watching it: at once, one at a time; a failed one is just missed. */
+export function pushLive(station: string, live: Live): void {
+  const a = api
+  if (!a || !pulled || liveBusy.get(station) === a) return
+  liveBusy.set(station, a)
+  a.writeLive(station, live)
+    .catch((e) => e instanceof Denied && api === a && fail(e))
+    .finally(() => liveBusy.get(station) === a && liveBusy.delete(station))
+}
+
 async function begin(user: CloudUser) {
   cloud.email.value = user.email
+  localStorage.setItem(EMAIL, user.email)
   api = backend!.api(user.uid)
   clearTimeout(retry)
   clearInterval(timer)
@@ -163,6 +194,7 @@ async function sync() {
     changed = await pullKeys(a)
     if (api !== a) return
     pulled = true
+    unwatch ??= a.watchLive((station, live) => liveHandler(station, live))
     // The days apart: an IndexedDB that refuses (a full disk) must not keep the settings from going up.
     let daysFailed: unknown = null
     try {
@@ -282,11 +314,14 @@ function fail(e: unknown) {
 function forget() {
   clearInterval(timer)
   clearTimeout(retry)
+  unwatch?.()
+  unwatch = null
   api = null
   pulled = false
   queue = new Map()
   localStorage.removeItem(ON)
   localStorage.removeItem(SENT)
+  localStorage.removeItem(EMAIL)
   cloud.state.value = 'out'
   cloud.email.value = ''
 }

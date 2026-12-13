@@ -4,6 +4,7 @@ import { computed, effectScope, ref, shallowRef, type EffectScope } from 'vue'
 import { DRIVERS } from '../drivers'
 import { watchFactDays } from './actual'
 import { dropCapacity, watchCapacity } from './capacity'
+import { onLive } from './cloud/cloud'
 import { dropStationData } from './history'
 import { dropDays, watchDays } from './months'
 import { lastStation, setStationName } from './name'
@@ -110,6 +111,8 @@ function create() {
     if (!list.value.length) fresh.value = make(DRIVERS[0], null)
     save()
     for (const st of list.value) void st.resume() // the stations connected before, with no picker
+    // What another device of the account reads from a station on its Bluetooth.
+    onLive((id, l) => list.value.find((s) => s.id.value === id)?.feed(l))
   }
 
   const current = computed(() => list.value.find((s) => s.id.value === currentId.value) ?? list.value[0] ?? fresh.value!)

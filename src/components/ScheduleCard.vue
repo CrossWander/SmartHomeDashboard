@@ -60,7 +60,7 @@ const recorded = computed(() => {
   }
 })
 const f = computed(() => {
-  const live = props.stations.filter((st) => st.status.value && st.state.value === 'connected')
+  const live = props.stations.filter((st) => st.status.value && st.live.value)
   const lightNow = live.length ? live.some((st) => st.status.value!.gridHz > 0) : null
   return houseForecast(days.value, now.value, lightNow, batteries.value, recorded.value)
 })

@@ -68,6 +68,9 @@ describe('homeBanner', () => {
     expect(homeBanner(input({ state: 'reconnecting', lastUpdate: now - 5 * MIN }))).toEqual({
       tone: 'none', title: 'Немає зв’язку зі станцією', text: 'Останні дані о 12:25: заряд 41 %.',
     })
+    // A document from the cloud can be days old: the day is said, not just the time.
+    expect(homeBanner(input({ state: 'idle', lastUpdate: now - 24 * 60 * MIN })).text).toBe('Останні дані вчора о 12:30: заряд 41 %.')
+    expect(homeBanner(input({ state: 'idle', lastUpdate: now - 3 * 24 * 60 * MIN })).text).toBe('Останні дані 27 листопада о 12:30: заряд 41 %.')
   })
 })
 

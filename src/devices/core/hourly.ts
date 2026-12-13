@@ -128,7 +128,7 @@ function lastSeen(st: Station, nowMs: number, days: ScheduleDays): Battery | nul
 /** A station as a Battery: on line from its reading now; switched off from what the site last saw. */
 export function batteryOf(st: Station, nowMs: number, days: ScheduleDays): Battery | null {
   const s = st.status.value
-  if (!s || st.state.value !== 'connected') return lastSeen(st, nowMs, days)
+  if (!s || !st.live.value) return lastSeen(st, nowMs, days)
   const set = st.settings.value
   const cap = st.driver.capacityWh
   const limit = set?.chargeLimit ?? 100
@@ -385,7 +385,7 @@ export type ChargePlan = { who: string; by: string; steps: { w: string; soc: str
  * switches it off between outages). null: its powers or its charge not known, or nothing to charge.
  */
 export function chargePlan(st: Station, nowMs: number, until: number, many: boolean): ChargePlan | null {
-  const live = st.state.value === 'connected' ? st.status.value : null
+  const live = st.live.value ? st.status.value : null
   const last = st.history.value.at(-1)
   const soc = live?.soc ?? last?.soc
   const watts = st.driver.chargeSteps

@@ -8,7 +8,7 @@ import { useStation } from '../devices/core/stations'
 import { keepScreenOn, type Awake } from '../devices/core/wakeLock'
 import ConnectionBar from './ConnectionBar.vue'
 
-const { state, status, settings } = useStation()
+const { status, settings, live: current } = useStation()
 const inputs = useStationInputs()
 const list = computed(() => inputs.value.map((x) => x.input))
 const input = computed(() => list.value[0]) // the time and the schedule are the same for every station
@@ -20,7 +20,7 @@ const columns = computed(() => {
   const names = stationLabels(list.value)
   return list.value.map((i, k) => ({ name: names[k], note: stationCard(i).note, soc: i.status ? Math.round(i.status.soc) : null, live: i.state === 'connected' }))
 })
-const live = computed(() => (state.value === 'connected' ? status.value : null))
+const live = computed(() => (current.value ? status.value : null))
 const big = computed(() => live.value && headline(runwayOf(live.value, input.value.now), input.value.now, settings.value?.chargeLimit))
 const soc = computed(() => (live.value ? Math.round(live.value.soc) : 0))
 
@@ -64,7 +64,7 @@ const goFull = () => void document.documentElement.requestFullscreen().catch(() 
       </div>
     </header>
 
-    <ConnectionBar v-if="state !== 'connected'" />
+    <ConnectionBar v-if="!current" />
 
     <main>
       <h1>{{ banner.title }}</h1>

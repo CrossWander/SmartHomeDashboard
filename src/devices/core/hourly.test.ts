@@ -160,7 +160,7 @@ describe('chargePlan', () => {
   const at300 = decodeSettings(regsFrom({ 13: 1, 66: 100, 67: 1000 })) // 300 W, limits 10 % and 100 %
   const station = (s: unknown, history: Point[] = [], settings = at300, steps: number[] | null = STEPS) =>
     ({
-      status: ref(s), settings: ref(settings), state: ref(s ? 'connected' : 'idle'), history: ref(history), deviceName: ref('POWER-0084'),
+      status: ref(s), settings: ref(settings), state: ref(s ? 'connected' : 'idle'), live: ref(!!s), history: ref(history), deviceName: ref('POWER-0084'),
       driver: { id: 'plan-test', model: 'FOSSiBOT F2400', capacityWh: 2048, chargeSteps: steps ?? undefined },
     }) as unknown as Station
   const pt = (t: number, soc: number) => ({ t, soc, inW: 0, outW: 0, grid: false })
@@ -230,7 +230,7 @@ describe('batteryOf', () => {
   const settings = decodeSettings(regsFrom({ 13: 5, 66: 100, 67: 1000 })) // 1100 W, limits 10 % and 100 %
   const station = (s: unknown, state = 'connected', history: Point[] = []) =>
     ({
-      status: ref(s), settings: ref(settings), state: ref(state), history: ref(history), deviceName: ref('POWER-0084'),
+      status: ref(s), settings: ref(settings), state: ref(state), live: ref(state === 'connected'), history: ref(history), deviceName: ref('POWER-0084'),
       driver: { id: 'batt-test', model: 'FOSSiBOT F2400', capacityWh: 2048, acOn: () => true },
     }) as unknown as Station
 
@@ -240,6 +240,13 @@ describe('batteryOf', () => {
     const onBattery = status({ soc: 80, outTotal: 50, minutesLeft: 1640 })
     expect(batteryOf(station(onBattery), at(11, 50), days)).toMatchObject({ ownW: 10 })
     expect(batteryOf(station(onBattery, 'reconnecting'), at(11, 50), days)).toBeNull()
+  })
+
+  test('a station live from the cloud counts from its reading now, not from the last seen', () => {
+    const onBattery = status({ soc: 80, outTotal: 50, minutesLeft: 1640 })
+    const cloud = { ...station(onBattery, 'idle'), live: ref(true) } as unknown as Station
+    expect(batteryOf(cloud, at(11, 50), days)).toMatchObject({ soc: 80, loadW: 50 })
+    expect(batteryOf(station(onBattery, 'idle'), at(11, 50), days)).toBeNull()
   })
 
   test('charged by the grid only when plugged in: the grid seen now, else the last time the schedule had power says', () => {

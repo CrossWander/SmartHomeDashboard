@@ -28,6 +28,13 @@ export interface Input {
 }
 
 const MIN = 60_000
+const DAY_MONTH = new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'long' })
+/** «о 14:05», «вчора о 14:05», «27 листопада о 14:05»: data from the cloud can be days old. */
+function seenAt(t: number, nowMs: number): string {
+  const d = new Date(t)
+  const days = Math.round((new Date(nowMs).setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 86_400_000)
+  return `${days === 0 ? '' : days === 1 ? 'вчора ' : `${DAY_MONTH.format(d)} `}о ${clock(d)}`
+}
 const TWO_DAYS = 48 * 60
 const pct = (v: number) => String(v).replace('.', ',')
 const ago = (i: Input) => {
@@ -51,7 +58,7 @@ export function homeBanner(i: Input): { tone: 'off' | 'on' | 'none'; title: stri
     }
   }
   if (i.state !== 'connected')
-    return { tone: 'none', title: i.state === 'idle' ? 'Станцію не підключено' : 'Немає зв’язку зі станцією', text: i.lastUpdate === null ? 'Даних ще немає.' : `Останні дані о ${clock(new Date(i.lastUpdate))}: заряд ${pct(s.soc)} %.` }
+    return { tone: 'none', title: i.state === 'idle' ? 'Станцію не підключено' : 'Немає зв’язку зі станцією', text: i.lastUpdate === null ? 'Даних ще немає.' : `Останні дані ${seenAt(i.lastUpdate, i.now)}: заряд ${pct(s.soc)} %.` }
   const r = runwayOf(s, i.now)
   if (s.gridHz === 0) {
     const dur = i.offSince === null ? '' : ` ${formatDuration(Math.floor((i.now - i.offSince) / MIN))}`
@@ -205,7 +212,8 @@ function useNow(ms = 30_000) {
 }
 
 const inputOf = (st: Station, now: number): Input => ({
-  status: st.status.value, settings: st.settings.value, state: st.state.value, now, lastUpdate: st.lastUpdate.value,
+  // Live from the cloud reads as connected: the numbers are the station now, only another device holds its Bluetooth.
+  status: st.status.value, settings: st.settings.value, state: st.live.value ? 'connected' : st.state.value, now, lastUpdate: st.lastUpdate.value,
   offSince: gridSince(st.history.value, now).off, returnAt: returnMoment(now), deviceName: st.deviceName.value,
   name: stationName(st.deviceName.value, st.driver.model), capacityWh: st.driver.capacityWh,
 })

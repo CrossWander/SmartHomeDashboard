@@ -4,10 +4,11 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { healthOf, type Health } from '../devices/core/health'
 import { useStationName } from '../devices/core/name'
 import { returnMoment } from '../devices/core/powerReturn'
+import { clock } from '../devices/core/runway'
 import { useStation } from '../devices/core/stations'
 
 const mode = defineModel<'simple' | 'detail'>('mode', { required: true })
-const { driver, state, deviceName, status, settings, lastUpdate } = useStation()
+const { driver, state, deviceName, status, settings, lastUpdate, source, live } = useStation()
 const name = useStationName(deviceName, driver.model)
 
 // Ticks so that "оновлено N с тому" and "Дані N хв тому" keep counting.
@@ -16,9 +17,12 @@ let tick = 0
 onMounted(() => (tick = window.setInterval(() => (now.value = Date.now()), 1000)))
 onUnmounted(() => clearInterval(tick))
 
-const health = computed(() => healthOf(state.value, status.value, settings.value, now.value, lastUpdate.value, returnMoment(now.value)))
+// Live from the cloud reads as connected (another device of the account holds the station's Bluetooth).
+const shown = computed(() => (live.value ? 'connected' : state.value))
+const health = computed(() => healthOf(shown.value, status.value, settings.value, now.value, lastUpdate.value, returnMoment(now.value)))
 const updated = computed(() => {
-  if (state.value !== 'connected' || lastUpdate.value === null) return ''
+  if (!live.value || lastUpdate.value === null) return ''
+  if (source.value === 'cloud') return `з хмари · оновлено о ${clock(new Date(lastUpdate.value))}`
   const s = Math.max(0, Math.round((now.value - lastUpdate.value) / 1000))
   return `оновлено ${s < 60 ? `${s} с` : `${Math.floor(s / 60)} хв`} тому`
 })
@@ -46,7 +50,8 @@ const ICON: Record<Health['level'], string> = {
           <span class="badge" :class="health.level">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="ICON[health.level]" /></svg>{{ health.word }}
           </span>
-          <span v-if="mode === 'detail' && deviceName" class="mono">bluetooth: {{ deviceName }}</span>
+          <span v-if="source === 'cloud' && updated">{{ updated }}</span>
+          <span v-else-if="mode === 'detail' && deviceName" class="mono">bluetooth: {{ deviceName }}</span>
           <span v-else-if="updated">{{ updated }}</span>
         </div>
         <div v-if="health.reason" class="reason">{{ health.reason }}</div>
