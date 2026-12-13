@@ -51,3 +51,11 @@ test('a broken link, or one with anything but the settings, is refused', async (
   const foreign = btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
   expect(await readSettingsLink(`#settings=${foreign}`)).toBeNull()
 })
+
+test('a link that unpacks into far more than settings ever are is refused (a zip bomb would hang the tab)', async () => {
+  const huge = JSON.stringify({ 'smd-queue': 'x'.repeat(10_000_000) })
+  const bytes = await new Response(new Response(huge).body!.pipeThrough(new CompressionStream('deflate'))).arrayBuffer()
+  expect(bytes.byteLength).toBeLessThan(20_000) // fits in a link
+  const bomb = btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+  expect(await readSettingsLink(`#settings=${bomb}`)).toBeNull()
+})

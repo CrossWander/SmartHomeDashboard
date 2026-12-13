@@ -15,11 +15,31 @@ export async function settingsLink(base: string): Promise<string> {
   return `${base}${LINK}${toB64url(new Uint8Array(packed))}`
 }
 
+// Real settings unpack to a few KB: a link that unpacks past this is a zip bomb, stopped before it fills the memory.
+const MAX_UNPACKED = 64 * 1024
+
+async function unpack(bytes: Uint8Array<ArrayBuffer>): Promise<string | null> {
+  const reader = new Response(bytes).body!.pipeThrough(new DecompressionStream('deflate')).getReader()
+  const text = new TextDecoder()
+  let out = ''
+  let size = 0
+  for (let r = await reader.read(); !r.done; r = await reader.read()) {
+    size += r.value.length
+    if (size > MAX_UNPACKED) {
+      void reader.cancel()
+      return null
+    }
+    out += text.decode(r.value, { stream: true })
+  }
+  return out + text.decode()
+}
+
 /** The settings a link's «#…» carries, or null when it is broken or carries anything but the settings. */
 export async function readSettingsLink(hash: string): Promise<Settings | null> {
   try {
-    const bytes = fromB64url(hash.slice(LINK.length))
-    const s = JSON.parse(await new Response(new Response(bytes).body!.pipeThrough(new DecompressionStream('deflate'))).text())
+    const text = await unpack(fromB64url(hash.slice(LINK.length)))
+    if (text === null) return null
+    const s = JSON.parse(text)
     const ok = typeof s === 'object' && s !== null && !Array.isArray(s) && Object.entries(s).every(([k, v]) => SETTINGS.includes(k) && typeof v === 'string')
     return ok ? s : null
   } catch {
