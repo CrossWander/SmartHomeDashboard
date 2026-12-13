@@ -7,6 +7,9 @@ export type Backup = { app: typeof APP; saved: number; local: Record<string, str
 
 // Not the account bookkeeping (smd-cloud-…): it says what this device has synced, and would mislead another one.
 const own = (k: string) => k.startsWith('smd-') && !k.startsWith('smd-cloud-')
+// Nor the Telegram bot's key, either way: a file must not hand it out, and a file handed over must not point the
+// notifications at someone else's bot. This device keeps its own; an older file with the key restores without it.
+const carried = (k: string) => own(k) && k !== 'smd-telegram'
 const isDay = (k: string) => k.startsWith('history:') || k.startsWith('raw:')
 const isMap = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
@@ -14,7 +17,7 @@ function ownKeys(): string[] {
   const keys: string[] = []
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i)
-    if (k && own(k)) keys.push(k)
+    if (k && carried(k)) keys.push(k)
   }
   return keys
 }
@@ -44,5 +47,5 @@ export function parseBackup(text: string): Backup | null {
 export async function restoreBackup(b: Backup): Promise<void> {
   await replaceDays(b.days)
   for (const k of ownKeys()) localStorage.removeItem(k)
-  for (const [k, v] of Object.entries(b.local)) localStorage.setItem(k, v)
+  for (const [k, v] of Object.entries(b.local)) if (carried(k)) localStorage.setItem(k, v)
 }

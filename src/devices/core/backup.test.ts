@@ -36,6 +36,16 @@ test('the account bookkeeping of this device stays out of a backup, and a file w
   expect(parseBackup(JSON.stringify(file))).toBeNull()
 })
 
+// Found in the security review: the file could hand the bot key out, or a crafted one point the notifications at a stranger's bot.
+test('the Telegram bot key never goes into a backup, and a file cannot set it; this device keeps its own', async () => {
+  const mine = '{"token":"1:a","chat":"42","name":"Я"}'
+  saved = { 'smd-queue': '14.1', 'smd-telegram': mine }
+  expect((await makeBackup(1000)).local).toEqual({ 'smd-queue': '14.1' })
+  const file = { app: 'SmartHomeDashboard', saved: 1, local: { 'smd-queue': '3.1', 'smd-telegram': '{"token":"9:x","chat":"666","name":"Я"}' }, days: {} }
+  await restoreBackup(parseBackup(JSON.stringify(file))!) // an older file with the key still restores, without it
+  expect(saved).toEqual({ 'smd-queue': '3.1', 'smd-telegram': mine })
+})
+
 test('a backup holds the site’s own settings and every stored day; restoring puts back exactly them', async () => {
   saved = { 'smd-queue': '14.1', 'smd-stations': '[{"id":"POWER-0084","driver":"fossibot"}]', 'other-site': 'x' }
   days.set('history:POWER-0084:2026-12-09', [{ t: 1, soc: 50, inW: 0, outW: 100 }])
