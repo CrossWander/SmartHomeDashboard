@@ -25,8 +25,13 @@ async function test() {
     tested.value = 'Спершу дозвольте сповіщення.'
     return
   }
-  await notify(name.value, 'Пробне сповіщення — так виглядатимуть сповіщення сценаріїв', 'test')
-  tested.value = 'Надіслано — перевірте, чи воно з’явилося.'
+  // The browser may refuse (Android Chrome with no service worker yet): say why instead of «Надіслано».
+  try {
+    await notify(name.value, 'Пробне сповіщення — так виглядатимуть сповіщення сценаріїв', 'test')
+    tested.value = 'Надіслано — перевірте, чи воно з’явилося.'
+  } catch (e) {
+    tested.value = `Браузер не показав сповіщення: ${(e as Error)?.message || e}`
+  }
 }
 </script>
 
