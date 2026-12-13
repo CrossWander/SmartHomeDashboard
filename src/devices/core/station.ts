@@ -207,12 +207,15 @@ export function createStation<S extends Reading, C extends StationSettings>(
   })
 
   const share = ref(readShare(id.value))
-  watch(share, (on) => {
+  function saveShare() {
     try {
-      if (persist && id.value) localStorage.setItem(shareKey(id.value), on ? '1' : '')
+      if (persist && id.value) localStorage.setItem(shareKey(id.value), share.value ? '1' : '')
     } catch {
       // not kept, but it still applies now
     }
+  }
+  watch(share, (on) => {
+    saveShare()
     if (state.value !== 'connected' && state.value !== 'reconnecting') return
     stopTimers()
     if (on) void readCycle(state.value === 'connected')
@@ -337,6 +340,7 @@ export function createStation<S extends Reading, C extends StationSettings>(
       if (id.value === null) {
         id.value = ble
         load(ble)
+        saveShare() // chosen before the station had a name to keep it under
       }
       begin(ble)
     } catch (e) {

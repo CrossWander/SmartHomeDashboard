@@ -628,6 +628,19 @@ describe('sharing the link with BrightEMS', () => {
     expect(createStation(fossibotF2400, fakeTransport(), { support: ok, id: 'A' }).share.value).toBe(true)
     expect(createStation(fossibotF2400, fakeTransport(), { support: ok, id: 'B' }).share.value).toBe(false)
   })
+
+  test('set before the station was ever connected, the choice is kept under the name it connects with', async () => {
+    const kept = new Map<string, string>()
+    vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) })
+    const t = fakeTransport()
+    t.answering = true
+    const st = createStation(fossibotF2400, t, { support: ok, bind: () => null })
+    st.share.value = true
+    await vi.advanceTimersByTimeAsync(0)
+    await st.connect()
+    st.disconnect()
+    expect(createStation(fossibotF2400, fakeTransport(), { support: ok, id: ID }).share.value).toBe(true)
+  })
 })
 
 describe('explainConnectError', () => {
