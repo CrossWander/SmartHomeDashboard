@@ -106,4 +106,6 @@ svg { display: block; width: 100%; height: auto; margin: 0 auto; font-family: in
 .still .flow.live { animation: none; }
 @keyframes run { to { stroke-dashoffset: -14; } }
 @media (prefers-reduced-motion: reduce) { .flow.live { animation: none; } }
+/* Below 360 px the phone drawing is scaled down past 0.85: its labels get 15 px, so they still show at 11 px or more. */
+@media (max-width: 359px) { .tall .k, .tall .v { font-size: 15px; } }
 </style>
