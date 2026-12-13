@@ -387,7 +387,7 @@ const KEYS = [
 .needs tbody th span { display: block; font-size: 12px; font-weight: 400; color: var(--warn); white-space: normal; }
 /* A narrow phone: the outages wrap (balanced: «завтра» over «00:00–02:00», not «00:00–» over «02:00»), the figures stay
    whole, and the table fits the card. */
-@media (max-width: 389px) {
+@media (max-width: 419px) {
   .needs th, .needs td { padding: 8px 4px; font-size: 13px; }
   .needs tbody th { white-space: normal; text-wrap: balance; }
 }
