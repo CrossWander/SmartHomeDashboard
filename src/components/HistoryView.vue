@@ -49,7 +49,10 @@ const kWh = (key: 'outW' | 'inW') => (minutes.value.reduce((a, p) => a + p[key],
 const table = computed(() => {
   const start = (t: number) => (week.value ? new Date(t).setHours(0, 0, 0, 0) : Math.floor(t / 3600_000) * 3600_000)
   const rows = new Map<number, { n: number; soc: number; outW: number; inW: number }>()
+  // A day from its first whole hour: the part of the hour 24 hours ago would be a second row of the hour now.
+  const first = week.value ? 0 : Math.ceil(from.value / 3600_000) * 3600_000
   for (const p of minutes.value) {
+    if (p.t < first) continue
     const h = start(p.t)
     const r = rows.get(h) ?? { n: 0, soc: 0, outW: 0, inW: 0 }
     r.n++

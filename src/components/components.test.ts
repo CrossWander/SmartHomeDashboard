@@ -885,6 +885,21 @@ describe('HistoryView', () => {
     expect(week).toMatch(/Віддала за тиждень 4,32 kWh/)
     expect(week).toMatch(/Таблиця по днях/)
   })
+  test('the day table by hour: 24 whole hours, never the same hour twice (yesterday\'s part of it and today\'s)', async () => {
+    const now = new Date(2026, 11, 8, 18, 30).getTime()
+    vi.useFakeTimers({ now })
+    const st = useStation()
+    st.history.value = Array.from({ length: 2 * 1440 }, (_, i) => ({ t: now - (2 * 1440 - i) * 60_000, soc: 50, inW: 0, outW: 60, grid: true }))
+    historyRange.value = 'day'
+    const html = await render(HistoryView, {})
+    st.history.value = []
+    vi.useRealTimers()
+    const hours = [...html.matchAll(/<tr[^>]*><td[^>]*>([^<]*)<\/td>/g)].map((m) => m[1])
+    expect(hours).toHaveLength(24)
+    expect(new Set(hours).size).toBe(24)
+    expect(hours[0]).toBe('19:00')
+    expect(hours.at(-1)).toBe('18:00')
+  })
 })
 
 describe('«Діагностика»: whether the browser keeps the recordings', () => {
