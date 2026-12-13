@@ -380,7 +380,8 @@ export async function askPermission() {
 
 export async function notify(title: string, body: string, tag: string) {
   if (!('Notification' in globalThis) || Notification.permission !== 'granted') return
-  const options = { body, tag, icon: `${import.meta.env.BASE_URL}pwa-192x192.png` }
+  // renotify: the newest of a rule replaces the last one, and without it the browser replaces it silently.
+  const options = { body, tag, renotify: true, icon: `${import.meta.env.BASE_URL}pwa-192x192.png` }
   // Android Chrome only shows notifications through the service worker.
   const reg = await navigator.serviceWorker?.getRegistration()
   if (reg) await reg.showNotification(title, options)

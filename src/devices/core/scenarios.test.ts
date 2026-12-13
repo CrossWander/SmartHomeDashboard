@@ -417,6 +417,17 @@ describe('useScenarios', () => {
     expect(sent).toEqual([['Вітальня', 'Заряд станції нижче 20 %']])
   })
 
+  test('a notification replacing the last one of its rule sounds and pops up again', async () => {
+    vi.resetModules()
+    const opts: object[] = []
+    vi.stubGlobal('navigator', {})
+    vi.stubGlobal('Notification', class { static permission = 'granted'; constructor(_: string, o: object) { opts.push(o) } })
+    const { notify } = await import('./scenarios')
+    await notify('Вітальня', 'Заряд станції нижче 20 %', 'POWER-0084:r1')
+    vi.unstubAllGlobals()
+    expect(opts).toEqual([expect.objectContaining({ tag: 'POWER-0084:r1', renotify: true })])
+  })
+
   test('rules keep being saved after the page that first opened them is closed', async () => {
     vi.resetModules()
     const saved: Record<string, string> = {}
