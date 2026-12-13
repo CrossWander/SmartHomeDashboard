@@ -99,7 +99,8 @@ async function toNow() {
   el.scrollLeft = 90 + (parseFloat(nowAt.value) / 100) * (el.scrollWidth - 90) - el.clientWidth / 3
 }
 onMounted(toNow)
-watch(() => [dayIdx.value, f.value.days.length, scheduleFolded.value], toNow)
+// Each source on its own: a getter making a new array would fire at every reading and pull the day back under the finger.
+watch([dayIdx, () => f.value.days.length, scheduleFolded], toNow)
 
 // With no hours to show: loading, failed, or no such queue.
 const problem = computed(() => {
