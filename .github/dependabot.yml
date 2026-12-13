@@ -1,0 +1,11 @@
+# The deploy's actions are pinned by commit (workflows/deploy.yml): Dependabot moves the pins and their release
+# comments to new releases, all in one pull request a week.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']
