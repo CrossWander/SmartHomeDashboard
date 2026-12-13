@@ -50,3 +50,18 @@ test('by month with zones: each hour at its price; days kept before the hours we
 test('a day’s grid kWh by the hour they were taken in', () => {
   expect(dayTotals(run(at(8, 23), 60, { grid: true, inW: 600 }), at(9, 12))['2026-12-08']).toMatchObject({ grid: 0.6, hours: H({ 23: 0.6 }) })
 })
+
+test('the day the clocks go back has 25 hours: all of them count, by the calendar', () => {
+  const tz = process.env.TZ
+  process.env.TZ = 'Europe/Kyiv'
+  try {
+    const from = new Date(2026, 9, 25).getTime()
+    const n = (new Date(2026, 9, 26).getTime() - from) / MIN // 1500
+    const d = dayTotals(run(from, n, { grid: true, inW: 1000 }), new Date(2026, 9, 26, 0, 30).getTime())['2026-10-25']
+    expect(d.in).toBe(25)
+    expect(d.grid).toBe(25)
+    expect(d.hours![23]).toBe(1)
+  } finally {
+    process.env.TZ = tz
+  }
+})

@@ -13,7 +13,6 @@ import type { Station } from './station'
 export type DayTotals = { off: number; out: number; in: number; grid: number; hours?: number[]; rec: number }
 
 const KEY = (id: string) => `smd-days:${id}`
-const DAY = 86_400_000
 const kwh = (wattMinutes: number) => Math.round(wattMinutes / 60 / 10) / 100
 
 /** The totals of the days the history holds, by 'YYYY-MM-DD'; days with nothing recorded left out. */
@@ -21,7 +20,9 @@ export function dayTotals(points: Point[], nowMs: number): Record<string, DayTot
   const out: Record<string, DayTotals> = {}
   for (const d of dailyEnergy(points, nowMs, 8)) {
     if (!d.recordedMin && !d.offMin) continue
-    const grid = points.filter((p) => p.t >= d.day && p.t < d.day + DAY && p.grid === true)
+    const next = new Date(d.day)
+    next.setDate(next.getDate() + 1) // by the calendar, as dailyEnergy: the days the clocks change have 23 or 25 hours
+    const grid = points.filter((p) => p.t >= d.day && p.t < next.getTime() && p.grid === true)
     out[stamp(d.day).slice(0, 10)] = {
       off: d.offMin,
       out: d.outKWh,
