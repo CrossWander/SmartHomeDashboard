@@ -25,6 +25,8 @@ function edit() {
   typedWrong.value = false
   editing.value = true
 }
+// The queue field is open; its warning goes with it (a cancelled or folded edit leaves none behind).
+const asking = computed(() => !queue.value || (editing.value && !scheduleFolded.value))
 function setQueue() {
   const q = validQueue(typed.value)
   typedWrong.value = !q
@@ -167,14 +169,14 @@ const KEYS = [
       </button>
     </div>
     <p v-if="!queue" class="ask">Вкажіть свою чергу — тут з’явиться світло по годинах на сьогодні й завтра, а сайт сам підставлятиме, коли повернеться світло і чи вистачить заряду станції.</p>
-    <form v-if="!queue || (editing && !scheduleFolded)" class="row" @submit.prevent="setQueue">
+    <form v-if="asking" class="row" @submit.prevent="setQueue">
       <label for="queue-here" class="muted">Черга</label>
       <input id="queue-here" v-model="typed" type="text" inputmode="decimal" maxlength="5" placeholder="напр. 14.1" :aria-invalid="typedWrong" />
       <button type="submit">{{ queue ? 'Зберегти' : 'Показати графік' }}</button>
       <button v-if="queue" type="button" class="ghost" @click="editing = false">Скасувати</button>
       <a href="https://www.dtek-dnem.com.ua/ua/shutdowns" target="_blank" rel="noopener">Як дізнатися свою чергу</a>
     </form>
-    <p v-if="typedWrong" class="foot warn">Черга записується так: 14.1 — номер, крапка, підчерга.</p>
+    <p v-if="asking && typedWrong" class="foot warn">Черга записується так: 14.1 — номер, крапка, підчерга.</p>
     <p v-if="!queue" class="foot">Дніпро, ДнЕМ. Графік береться з відкритого джерела, ваша черга лишається в цьому браузері.</p>
     <p v-else-if="problem" class="problem">{{ problem }}</p>
     <template v-else>
