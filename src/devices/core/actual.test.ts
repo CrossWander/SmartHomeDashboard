@@ -46,8 +46,8 @@ describe('actualDay', () => {
   test('the site opened late: what it does not know is said, and the total is a minimum', () => {
     const f = actualDay([day(OFF, [[0, 1080]])], D, NOW, scheduled)!
     expect(f.segments[0]).toEqual({ from: D, to: at(18, 0), kind: 'unseen' })
-    expect(f.text).toBe('Фактично світла не було: з 19:04 — 1 год 31 хв. Під час графіка світло ще було 4 хв. Про 18 год сайт не знає — він був закритий.')
-    expect(f.short).toBe('Сьогодні без світла щонайменше 1 год 31 хв — ще 18 год сайт був закритий.')
+    expect(f.text).toBe('Фактично світла не було: з 19:04 — 1 год 31 хв. Під час графіка світло ще було 4 хв. Про 18 год даних немає — сайт був закритий або станція не на зв’язку.')
+    expect(f.short).toBe('Сьогодні без світла щонайменше 1 год 31 хв — ще 18 год без даних.')
   })
 
   test('the house has power while any station sees the grid; too little recorded today: nothing to compare', () => {
@@ -86,10 +86,10 @@ describe('the week against the schedule', () => {
     expect(factWeek(days, NOW)).toEqual({
       rows: [
         { key: '2026-12-08', day: 'сьогодні', plan: '11 год 35 хв', fact: '11 год 51 хв', diff: '+16 хв', unknown: '', outside: 'поза графіком 39 хв' },
-        { key: '2026-12-07', day: 'вчора', plan: '4 год', fact: '3 год 50 хв', diff: '−10 хв', unknown: 'сайт не знає 11 год', outside: '' },
+        { key: '2026-12-07', day: 'вчора', plan: '4 год', fact: '3 год 50 хв', diff: '−10 хв', unknown: 'без даних 11 год', outside: '' },
         { key: '2026-12-05', day: 'сб 5', plan: '4 год 2 хв', fact: '4 год', diff: 'як за графіком', unknown: '', outside: '' },
       ],
-      line: 'За тиждень: за графіком 19 год 37 хв, фактично 19 год 41 хв — як за графіком; поза графіком 39 хв; про 11 год сайт не знає.',
+      line: 'За тиждень: за графіком 19 год 37 хв, фактично 19 год 41 хв — як за графіком; поза графіком 39 хв; про 11 год даних немає.',
     })
     expect(factWeek({ '2026-12-08': days['2026-12-08'], '2026-12-07': { off: 300, plan: 240, unknown: 0 } }, NOW).line).toBe(
       'За тиждень: за графіком 15 год 35 хв, фактично 16 год 51 хв — на 1 год 16 хв довше; поза графіком 39 хв.',

@@ -78,9 +78,9 @@ export function actualDay(histories: Point[][], dayStart: number, nowMs: number,
   const list = offRuns.map(([a, b]) => (current && b === n ? `з ${hm(since ?? dayStart + a * MIN)}` : `${hm(dayStart + a * MIN)}–${hm(dayStart + b * MIN)}`))
   const vs = [outside ? `поза графіком — ${dur(outside)}` : '', during ? `під час графіка світло ще було ${dur(during)}` : ''].filter(Boolean).join(', а ')
   const text = [
-    total ? `Фактично світла не було: ${list.join(', ')} — ${dur(total)}.` : `Фактично світло сьогодні не зникало${unknown ? ', поки сайт був відкритий' : ''}.`,
+    total ? `Фактично світла не було: ${list.join(', ')} — ${dur(total)}.` : `Фактично світло сьогодні не зникало${unknown ? ', поки сайт бачив станцію' : ''}.`,
     vs && `${vs[0].toUpperCase()}${vs.slice(1)}.`,
-    unknown ? `Про ${dur(unknown)} сайт не знає — він був закритий.` : '',
+    unknown ? `Про ${dur(unknown)} даних немає — сайт був закритий або станція не на зв’язку.` : '',
   ]
     .filter(Boolean)
     .join(' ')
@@ -90,7 +90,7 @@ export function actualDay(histories: Point[][], dayStart: number, nowMs: number,
       ? 'Поки сайт був відкритий, світло не зникало.'
       : `Сьогодні світло не зникало${plan ? `, хоча за графіком мало не бути ${dur(plan)}` : ''}.`
     : unknown
-      ? `Сьогодні без світла щонайменше ${dur(total)} — ще ${dur(unknown)} сайт був закритий.`
+      ? `Сьогодні без світла щонайменше ${dur(total)} — ще ${dur(unknown)} без даних.`
       : `Сьогодні без світла ${dur(total)} — ${Math.abs(diff) < 5 ? 'як за графіком' : `на ${dur(Math.abs(diff))} ${diff > 0 ? 'більше' : 'менше'}, ніж за графіком`}.`
   return { segments, since, text, short, minutes: { off: total, plan, unknown, outside } }
 }
@@ -157,7 +157,7 @@ export function factWeek(days: Record<string, FactMinutes>, nowMs: number) {
       plan: formatDuration(m.plan),
       fact: formatDuration(m.off),
       diff: signed(m.off - m.plan),
-      unknown: m.unknown ? `сайт не знає ${formatDuration(m.unknown)}` : '',
+      unknown: m.unknown ? `без даних ${formatDuration(m.unknown)}` : '',
       outside: m.outside ? `поза графіком ${formatDuration(m.outside)}` : '',
     })
   }
@@ -165,6 +165,6 @@ export function factWeek(days: Record<string, FactMinutes>, nowMs: number) {
   const vs = Math.abs(d) < 5 ? 'як за графіком' : `на ${formatDuration(Math.abs(d))} ${d > 0 ? 'довше' : 'коротше'}`
   const line =
     `За тиждень: за графіком ${formatDuration(sum.plan)}, фактично ${formatDuration(sum.off)} — ${vs}` +
-    `${sum.outside ? `; поза графіком ${formatDuration(sum.outside)}` : ''}${sum.unknown ? `; про ${formatDuration(sum.unknown)} сайт не знає` : ''}.`
+    `${sum.outside ? `; поза графіком ${formatDuration(sum.outside)}` : ''}${sum.unknown ? `; про ${formatDuration(sum.unknown)} даних немає` : ''}.`
   return { rows, line }
 }

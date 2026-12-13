@@ -115,7 +115,7 @@ const why = computed(() =>
     : 'Ще не знаю, скільки станція бере сама, — заряд далі порахую після першого відключення, яке побачить сайт.',
 )
 const footnote = computed(() => {
-  const past = 'Заряд до зараз — як його записав сайт («—»: сайт тоді був закритий)'
+  const past = 'Заряд до зараз — як його записав сайт («—»: даних від станції тоді не було)'
   if (f.value.charge !== 'ok') return `${past}.`
   // On line: the appliances and the station as now. Switched off: its last seen charge, kept.
   const live = batteries.value.filter((b) => b.seenAt === undefined)
@@ -145,7 +145,7 @@ const TONE = { on: 'var(--ok)', off: 'var(--warn)', empty: 'var(--warn)', later:
 const KEYS = [
   { kind: 'off', text: 'станції бачили: світла немає' },
   { kind: 'on', text: 'світло було' },
-  { kind: 'unseen', text: 'сайт був закритий' },
+  { kind: 'unseen', text: 'немає даних від станції' },
 ]
 </script>
 
