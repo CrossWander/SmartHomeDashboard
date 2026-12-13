@@ -28,8 +28,8 @@ export default defineConfig({
       },
       includeAssets: ['favicon.ico', 'apple-touch-icon-180x180.png'],
       manifest: {
-        name: 'SmartHomeDashboard',
-        short_name: 'Дім',
+        name: 'Розумний дім',
+        short_name: 'Розумний дім',
         description: 'Заряд станції FOSSiBOT і до котрої години його вистачить',
         lang: 'uk',
         theme_color: '#0E1013',

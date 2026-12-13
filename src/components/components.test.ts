@@ -726,6 +726,7 @@ describe('settings: the site’s apart from the station’s', () => {
       expect(out).toMatch(/aria-label="Увійти"/)
       expect(out).toMatch(/title="Зберігати налаштування й історію в акаунті Google"/)
       expect(await render(HomeBar, { mode: 'simple', page: 'home' })).toMatch(/class="clock".*aria-label="Увійти"/s)
+      expect(text(await render(HomeBar, { mode: 'simple', page: 'home' }))).toMatch(/^ ?Розумний дім Огляд/)
       expect(text(await render(SiteSettingsView, { mode: 'simple' }))).not.toMatch(/Хмара|Увійдіть через Google/)
       cloud.error.value = 'Хмара цього сайту — лише для власника.'
       expect(text(await render(AccountButton, {})).trim()).toBe('Хмара цього сайту — лише для власника. Увійти через Google')
