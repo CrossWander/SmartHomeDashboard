@@ -152,8 +152,8 @@ a.device { color: inherit; text-decoration: none; transition: border-color 0.15s
 a.device:hover { border-color: var(--line-3); background: var(--hover); }
 .go { margin-left: auto; color: var(--muted); }
 a.device:hover .go { color: var(--link); }
-.add { justify-content: center; align-items: flex-start; border-style: dashed; border-color: var(--line-3); background: transparent; }
+.add { justify-content: center; align-items: center; text-align: center; border-style: dashed; border-color: var(--line-3); background: transparent; }
 .add button { display: inline-flex; align-items: center; gap: 8px; }
 .add .note { margin: 0; line-height: 1.45; }
-.later { justify-content: center; border-style: dashed; border-color: var(--line-3); background: transparent; font-size: 14px; color: var(--muted); line-height: 1.45; }
+.later { justify-content: center; text-align: center; border-style: dashed; border-color: var(--line-3); background: transparent; font-size: 14px; color: var(--muted); line-height: 1.45; }
 </style>
