@@ -52,9 +52,13 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'script-defer', // the service worker's registration does not hold up the first paint
+      // Our own worker (src/sw.ts): it refuses a file GitHub Pages hands out empty.
+      strategies: 'injectManifest',
+      srcDir: 'src',
+      filename: 'sw.ts',
       // Fonts only for Latin and Cyrillic: the app must look the same offline. Not Firebase (170 KB gzipped): only a
       // device that signed in fetches it, and the cloud needs the network anyway.
-      workbox: {
+      injectManifest: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg}', '**/*-{latin,cyrillic}-wght-normal-*.woff2'],
         globIgnores: ['**/firebase-*.js'],
       },
