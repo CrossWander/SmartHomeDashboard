@@ -1,0 +1,44 @@
+// Every card a screen can be made of. A screen draws a block through here, not by importing the card: a skin will
+// swap the component of a block by its id.
+import type { Component } from 'vue'
+import AttentionCard from '../components/AttentionCard.vue'
+import DevicesSection from '../components/DevicesSection.vue'
+import NowCard from '../components/NowCard.vue'
+import OutagesCard from '../components/OutagesCard.vue'
+import ScheduleCard from '../components/ScheduleCard.vue'
+import type { Station } from '../devices/core/station'
+import type { Width } from './layout'
+
+export type BlockDef = {
+  id: string
+  /** For the catalog and the bars of edit mode. */
+  title: string
+  component: Component
+  /** A block of one station (it gets it through StationScope); false — of all the stations or of none. */
+  station: boolean
+  /** Shows a reading: with none yet, a station's block says so instead. */
+  needsReading?: boolean
+  widths: Width[]
+  /** Where it can be placed; none — everywhere. */
+  screens?: ('grid' | 'wall')[]
+  /** The props of the card: the page's mode, every station. */
+  props?: (c: { mode: 'simple' | 'detail'; stations: Station[] }) => Record<string, unknown>
+}
+
+// Every card of the site works on a 320 px phone, so a quarter of a wide grid is no narrower than it was made for.
+const ANY: Width[] = [1, 2, 3, 4]
+const withMode = ({ mode }: { mode: 'simple' | 'detail' }) => ({ mode })
+
+export const BLOCKS: Record<string, BlockDef> = Object.fromEntries(
+  (
+    [
+      { id: 'now', title: 'Зараз', component: NowCard, station: false, widths: ANY, props: withMode },
+      { id: 'attention', title: 'Потребує уваги', component: AttentionCard, station: false, widths: ANY },
+      { id: 'schedule', title: 'Графік відключень', component: ScheduleCard, station: false, widths: ANY, props: ({ stations }) => ({ stations, askQueue: true }) },
+      { id: 'devices', title: 'Пристрої', component: DevicesSection, station: false, widths: ANY, props: withMode },
+      { id: 'outages', title: 'Відключення', component: OutagesCard, station: true, widths: ANY },
+    ] satisfies BlockDef[]
+  ).map((b) => [b.id, b]),
+)
+
+export const known = (id: string): Width[] | undefined => BLOCKS[id]?.widths

@@ -43,6 +43,7 @@ import StationSettingsList from './StationSettingsList.vue'
 import StationView from './StationView.vue'
 import ConnectionInfo from './ConnectionInfo.vue'
 import StationScope from '../blocks/StationScope.vue'
+import { layouts } from '../blocks/layout'
 
 const render = (c: Component, props: Record<string, unknown>) => renderToString(createSSRApp({ render: () => h(c, props) }))
 const text = (html: string) => html.replace(/<!--.*?-->/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
@@ -1182,5 +1183,41 @@ describe('StationScope', () => {
     const inside = text(await renderToString(createSSRApp({ render: () => h(StationScope, { station: second }, () => h(DeviceHeader, { mode: 'detail' })) })))
     expect(inside).toContain('bluetooth: POWER-0099')
     expect(text(await render(DeviceHeader, { mode: 'detail' }))).not.toContain('POWER-0099')
+  })
+})
+
+describe('Огляд from blocks', () => {
+  afterEach(() => (layouts.value = { v: 1 }))
+  const at = (t: string, re: RegExp) => t.search(re)
+
+  test('Огляд by default shows its cards in today’s order', async () => {
+    const t = text(await render(HomeView, { mode: 'simple' }))
+    const order = [/Сонце .* Споживання/, /Графік відключень|Світло і заряд по годинах/, /Пристрої · /].map((re) => at(t, re))
+    expect(order.every((i) => i >= 0)).toBe(true)
+    expect(order).toEqual([...order].sort((a, b) => a - b))
+  })
+
+  test('the same block twice renders twice', async () => {
+    layouts.value = { v: 1, home: [{ block: 'devices', width: 4 }, { block: 'devices', width: 4 }] }
+    expect(text(await render(HomeView, { mode: 'simple' })).match(/Пристрої · /g)).toHaveLength(2)
+  })
+
+  test('a block of a station this device has not got is not drawn', async () => {
+    layouts.value = { v: 1, home: [{ block: 'outages', width: 4, station: 'NOPE' }, { block: 'devices', width: 4 }] }
+    const t = text(await render(HomeView, { mode: 'simple' }))
+    expect(t).not.toMatch(/Останні відключення/)
+    expect(t).toMatch(/Пристрої · /)
+  })
+
+  test('with several stations a station block on Огляд is named', async () => {
+    const { list } = useStations()
+    const one = (id: string) => ({ ...useStation(), id: ref<string | null>(id), deviceName: ref<string | null>(id) }) as Station
+    list.value = [one('POWER-0084'), one('POWER-0099')]
+    try {
+      layouts.value = { v: 1, home: [{ block: 'outages', width: 4, station: 'POWER-0099' }] }
+      expect(text(await render(HomeView, { mode: 'simple' }))).toMatch(/POWER-0099 Останні відключення/)
+    } finally {
+      list.value = []
+    }
   })
 })
