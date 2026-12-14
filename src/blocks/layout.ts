@@ -29,7 +29,8 @@ export const DEFAULTS: Record<Screen, Placed[]> = {
     { block: 'metrics', width: 3 },
     { block: 'connection', width: 1 },
     { block: 'stationSettings', width: 1 },
-    { block: 'events', width: 1 },
+    // ¾ under the table: a quarter here would drop into the hole under the shorter table, leaving ½ empty beside it.
+    { block: 'events', width: 3 },
   ],
 }
 
@@ -76,8 +77,8 @@ export const remove = (list: Placed[], i: number): Placed[] => list.filter((_, j
 
 /** Columns a block takes: on a narrower grid a wide one takes them all. */
 export const span = (width: Width, cols: 1 | 2 | 4): number => Math.min(width, cols)
-/** Columns for a grid this wide. */
-export const columnsFor = (px: number): 1 | 2 | 4 => (px >= 1000 ? 4 : px >= 600 ? 2 : 1)
+/** Columns for a grid this wide: a quarter or a half no narrower than a 320 px phone's page (288 px) gives a card. */
+export const columnsFor = (px: number): 1 | 2 | 4 => (px >= 1150 ? 4 : px >= 600 ? 2 : 1)
 
 const KEY = 'smd-layout'
 function read(): Layouts {

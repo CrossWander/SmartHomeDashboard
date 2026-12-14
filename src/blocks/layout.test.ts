@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { add, layoutOf, move, readLayouts, remove, setStation, setWidth, span, type Placed } from './layout'
+import { add, columnsFor, layoutOf, move, readLayouts, remove, setStation, setWidth, span, type Placed } from './layout'
 
 test('readLayouts forgives broken JSON', () => {
   expect(readLayouts('{')).toEqual({ v: 1 })
@@ -47,4 +47,11 @@ test('span clamps to the columns', () => {
   expect(span(3, 2)).toBe(2)
   expect(span(4, 1)).toBe(1)
   expect(span(1, 4)).toBe(1)
+})
+
+test('a quarter is never narrower than a 320 px phone: four columns only on the widest page', () => {
+  expect(columnsFor(1192)).toBe(4) // the page at 1280 and wider
+  expect(columnsFor(1100)).toBe(2)
+  expect(columnsFor(600)).toBe(2)
+  expect(columnsFor(358)).toBe(1)
 })

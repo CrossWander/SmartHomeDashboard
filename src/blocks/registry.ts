@@ -2,10 +2,18 @@
 // swap the component of a block by its id.
 import type { Component } from 'vue'
 import AttentionCard from '../components/AttentionCard.vue'
+import ConnectionInfo from '../components/ConnectionInfo.vue'
+import DetailPanelBlock from '../components/DetailPanelBlock.vue'
 import DevicesSection from '../components/DevicesSection.vue'
+import EventsCard from '../components/EventsCard.vue'
+import Glossary from '../components/Glossary.vue'
+import MetricsTable from '../components/MetricsTable.vue'
 import NowCard from '../components/NowCard.vue'
 import OutagesCard from '../components/OutagesCard.vue'
 import ScheduleCard from '../components/ScheduleCard.vue'
+import StationChart from '../components/StationChart.vue'
+import StationFlowBlock from '../components/StationFlowBlock.vue'
+import StationSettingsCard from '../components/StationSettingsCard.vue'
 import type { Station } from '../devices/core/station'
 import type { Width } from './layout'
 
@@ -36,7 +44,15 @@ export const BLOCKS: Record<string, BlockDef> = Object.fromEntries(
       { id: 'attention', title: 'Потребує уваги', component: AttentionCard, station: false, widths: ANY },
       { id: 'schedule', title: 'Графік відключень', component: ScheduleCard, station: false, widths: ANY, props: ({ stations }) => ({ stations, askQueue: true }) },
       { id: 'devices', title: 'Пристрої', component: DevicesSection, station: false, widths: ANY, props: withMode },
+      { id: 'flow', title: 'Потоки енергії', component: StationFlowBlock, station: true, needsReading: true, widths: ANY },
       { id: 'outages', title: 'Відключення', component: OutagesCard, station: true, widths: ANY },
+      { id: 'glossary', title: 'Словничок', component: Glossary, station: false, widths: ANY },
+      { id: 'detailPanel', title: 'Панель показників', component: DetailPanelBlock, station: true, needsReading: true, widths: ANY },
+      { id: 'stationChart', title: 'Графік станції', component: StationChart, station: true, widths: ANY },
+      { id: 'metrics', title: 'Показники', component: MetricsTable, station: true, needsReading: true, widths: ANY, props: () => ({ compact: true }) },
+      { id: 'connection', title: 'Підключення', component: ConnectionInfo, station: true, widths: ANY },
+      { id: 'stationSettings', title: 'Налаштування станції', component: StationSettingsCard, station: true, widths: ANY },
+      { id: 'events', title: 'Події', component: EventsCard, station: true, widths: ANY },
     ] satisfies BlockDef[]
   ).map((b) => [b.id, b]),
 )

@@ -62,8 +62,8 @@ onMounted(() => {
     for (const e of entries) {
       if (e.target === grid.value) {
         cols.value = columnsFor(e.contentRect.width)
-        // The page's gap between sections, kept between blocks when the rows are small.
-        gap.value = parseFloat(getComputedStyle(grid.value.parentElement!).rowGap) || 0
+        // The page's gap between sections (--blocks-gap), kept between blocks when the rows are small.
+        gap.value = parseFloat(getComputedStyle(grid.value).getPropertyValue('--blocks-gap') || '24') || 0
       } else {
         const k = keyOf.get(e.target)
         if (k !== undefined) heights[k] = e.contentRect.height
@@ -87,7 +87,7 @@ function cellStyle(it: (typeof items.value)[number]) {
 </script>
 
 <template>
-  <div ref="grid" class="grid" :class="{ packed }" :style="{ '--cols': cols, marginBottom: packed ? `${-gap}px` : undefined }">
+  <div ref="grid" class="blocks" :class="{ packed }" :style="{ '--cols': cols, marginBottom: packed ? `${-gap}px` : undefined }">
     <div v-for="it in items" :key="it.key" class="cell" :style="cellStyle(it)">
       <!-- No whitespace text in .inner: an empty one must match :empty. Vue drops whitespace that holds a line break. -->
       <div :ref="(el) => track(it.key, el as Element | null)" class="inner">
@@ -107,8 +107,9 @@ function cellStyle(it: (typeof items.value)[number]) {
 </template>
 
 <style scoped>
-.grid { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: inherit; }
-.grid.packed { grid-auto-rows: 4px; grid-auto-flow: dense; row-gap: 0; }
+/* The page sets the gap between its sections: --blocks-gap (Огляд's 24 px by default). */
+.blocks { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: var(--blocks-gap, 24px) 12px; }
+.blocks.packed { grid-auto-rows: 4px; grid-auto-flow: dense; row-gap: 0; }
 .cell { min-width: 0; }
 /* A block with nothing to say takes no place and no gap. */
 .cell:has(> .inner:empty), .cell:has(> .inner > .who:only-child) { display: none; }

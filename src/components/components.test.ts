@@ -1221,3 +1221,35 @@ describe('Огляд from blocks', () => {
     }
   })
 })
+
+describe('Станція from blocks', () => {
+  afterEach(() => (layouts.value = { v: 1 }))
+  const inOrder = (t: string, res: RegExp[]) => {
+    const at = res.map((re) => t.search(re))
+    expect(at.every((i) => i >= 0)).toBe(true)
+    expect(at).toEqual([...at].sort((a, b) => a - b))
+  }
+
+  test('Станція simple by default: flows, outages, glossary in order', async () => {
+    const st = useStation()
+    const was = st.status.value
+    st.status.value = status({ soc: 62, outTotal: 50 })
+    try {
+      inOrder(text(await render(StationView, { mode: 'simple' })), [/Батарея|Прилади беруть/, /Останні відключення/, /Що означають ці слова\?/])
+    } finally {
+      st.status.value = was
+    }
+  })
+
+  test('Станція detail by default: panel, chart, metrics, connection, settings, events in order', async () => {
+    const st = useStation()
+    vi.stubGlobal('window', { setInterval: () => 0 }) // the chart ticks from its setup
+    const was = st.status.value
+    st.status.value = status({ soc: 62, outTotal: 50 })
+    try {
+      inOrder(text(await render(StationView, { mode: 'detail' })), [/Заряд 62 %/, /Заряд і потужність/, /Показники · /, /Зв’язок/, /Налаштування станції/, /Події/])
+    } finally {
+      st.status.value = was
+    }
+  })
+})
