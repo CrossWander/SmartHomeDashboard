@@ -59,3 +59,20 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+      # GitHub Pages once handed out the page and its script empty for minutes after a deploy (2026-12-13), and the
+      # service worker kept them: a white page. The live page, its scripts and styles and the worker must not be empty,
+      # now and a minute later.
+      - name: The live site is not empty
+        env:
+          URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          check() {
+            html=$(curl -sf "$URL") || { echo "the page does not answer"; return 1; }
+            [ -n "$html" ] || { echo "the page is empty"; return 1; }
+            for f in sw.js $(printf '%s' "$html" | grep -o 'assets/[^"]*\.\(js\|css\)'); do
+              n=$(curl -sf "$URL$f" | wc -c) || n=0
+              [ "$n" -gt 0 ] || { echo "$f is empty or missing"; return 1; }
+            done
+            echo "ok: the page, $(printf '%s' "$html" | grep -o 'assets/[^"]*\.\(js\|css\)' | tr '\n' ' ')sw.js"
+          }
+          check && sleep 60 && check
