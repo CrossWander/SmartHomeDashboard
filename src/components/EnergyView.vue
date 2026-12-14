@@ -42,9 +42,10 @@ const name = (t: number) => {
 }
 // Several stations: the figures are the shown one's, so it is named, as «Огляд» names them.
 const inputs = useStationInputs()
+const shownStation = useStation()
 const who = computed(() => {
   const list = inputs.value.map((x) => x.input)
-  return list.length > 1 ? stationLabels(list)[inputs.value.findIndex((x) => x.st === useStation())] : null
+  return list.length > 1 ? stationLabels(list)[inputs.value.findIndex((x) => x.st === shownStation)] : null
 })
 </script>
 

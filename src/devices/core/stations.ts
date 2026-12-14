@@ -1,6 +1,6 @@
 // The stations the site knows and the one the pages show. A station is known by its Bluetooth name
 // ("POWER-0084"): it gets it from the first device it connects to, and keeps its own history under it.
-import { computed, effectScope, ref, shallowRef, type EffectScope } from 'vue'
+import { computed, effectScope, hasInjectionContext, inject, ref, shallowRef, type EffectScope, type InjectionKey } from 'vue'
 import { DRIVERS } from '../drivers'
 import { watchFactDays } from './actual'
 import { dropCapacity, watchCapacity } from './capacity'
@@ -168,7 +168,10 @@ export function useStations() {
   return (registry ??= create())
 }
 
-/** The station the pages show. */
+/** A block of one station puts it here (StationScope): the cards inside it show that one, not the current. */
+export const STATION: InjectionKey<Station> = Symbol('station')
+
+/** The station the pages show, or the one of the block a card is drawn in. */
 export function useStation(): Station {
-  return useStations().current.value
+  return (hasInjectionContext() ? inject(STATION, null) : null) ?? useStations().current.value
 }

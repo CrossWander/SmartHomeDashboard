@@ -42,6 +42,7 @@ import StationAbout from './StationAbout.vue'
 import StationSettingsList from './StationSettingsList.vue'
 import StationView from './StationView.vue'
 import ConnectionInfo from './ConnectionInfo.vue'
+import StationScope from '../blocks/StationScope.vue'
 
 const render = (c: Component, props: Record<string, unknown>) => renderToString(createSSRApp({ render: () => h(c, props) }))
 const text = (html: string) => html.replace(/<!--.*?-->/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
@@ -1172,5 +1173,14 @@ describe('a new visitor, no station yet', () => {
       st.state.value = was
       cloud.state.value = 'off'
     }
+  })
+})
+
+describe('StationScope', () => {
+  test('StationScope gives the cards inside it its station, not the current one', async () => {
+    const second = { ...useStation(), deviceName: ref<string | null>('POWER-0099') } as Station
+    const inside = text(await renderToString(createSSRApp({ render: () => h(StationScope, { station: second }, () => h(DeviceHeader, { mode: 'detail' })) })))
+    expect(inside).toContain('bluetooth: POWER-0099')
+    expect(text(await render(DeviceHeader, { mode: 'detail' }))).not.toContain('POWER-0099')
   })
 })
