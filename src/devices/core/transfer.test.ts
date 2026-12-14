@@ -69,6 +69,13 @@ test('station names that differ only by the old «last» field kept here are not
   )
 })
 
+test('the link carries the layout of the screens, not the wall’s: that one is for its screen', async () => {
+  saved = { 'smd-layout': '{"v":1}', 'smd-wall-layout': '[]' }
+  const s = await readSettingsLink(hashOf(await settingsLink('https://x.github.io/SmartHomeDashboard/')))
+  expect(s).toEqual({ 'smd-layout': '{"v":1}' })
+  expect(settingsQuestion(s!, () => null)).toContain('розкладку')
+})
+
 test('a broken link, or one with anything but the settings, is refused', async () => {
   expect(await readSettingsLink('#settings=not-a-link')).toBeNull()
   saved = { 'smd-queue': '17.1' }

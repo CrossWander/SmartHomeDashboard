@@ -11,6 +11,7 @@ const WHAT: Record<string, string> = {
   'smd-station-names': 'назви станцій',
   'smd-flow-view': 'вигляд схеми',
   'smd-mode': 'режим',
+  'smd-layout': 'розкладку',
 }
 const SETTINGS = Object.keys(WHAT)
 export type Settings = Record<string, string>
