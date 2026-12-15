@@ -81,4 +81,7 @@ export const BLOCKS: Record<string, BlockDef> = Object.fromEntries(
 )
 
 /** The widths of a block a grid can show; a wall's own block — none: the grid does not draw it. */
-export const known = (id: string): Width[] | undefined => ((BLOCKS[id]?.screens ?? ['grid']).includes('grid') ? BLOCKS[id].widths : undefined)
+export function known(id: string): Width[] | undefined {
+  const b = Object.hasOwn(BLOCKS, id) ? BLOCKS[id] : undefined // a block of a later version is no block
+  return b && (b.screens ?? ['grid']).includes('grid') ? b.widths : undefined
+}

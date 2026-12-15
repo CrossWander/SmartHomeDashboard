@@ -1211,6 +1211,11 @@ describe('Огляд from blocks', () => {
     expect(text(await render(HomeView, { mode: 'simple' })).match(/Пристрої · /g)).toHaveLength(2)
   })
 
+  test('a block this build does not know is left out, the rest drawn', async () => {
+    layouts.value = { v: 1, home: [{ block: 'weather', width: 4 }, { block: 'devices', width: 4 }] }
+    expect(text(await render(HomeView, { mode: 'simple' }))).toMatch(/Пристрої · /)
+  })
+
   test('a wall block in a grid layout is not drawn', async () => {
     layouts.value = { v: 1, home: [{ block: 'wallClock', width: 4 }, { block: 'devices', width: 4 }] }
     const html = await render(HomeView, { mode: 'simple' })
