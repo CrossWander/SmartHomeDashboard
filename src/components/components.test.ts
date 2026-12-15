@@ -46,6 +46,7 @@ import ConnectionInfo from './ConnectionInfo.vue'
 import StationScope from '../blocks/StationScope.vue'
 import { layouts, remove } from '../blocks/layout'
 import { wallLayout } from '../blocks/wall'
+import { BLOCKS } from '../blocks/registry'
 import { draft, editing, startEditing, stopEditing } from '../blocks/editing'
 import EnergyToday from './energy/EnergyToday.vue'
 import EnergyWeek from './energy/EnergyWeek.vue'
@@ -1209,6 +1210,12 @@ describe('Огляд from blocks', () => {
   test('the same block twice renders twice', async () => {
     layouts.value = { v: 1, home: [{ block: 'devices', width: 4 }, { block: 'devices', width: 4 }] }
     expect(text(await render(HomeView, { mode: 'simple' })).match(/Пристрої · /g)).toHaveLength(2)
+  })
+
+  test('a card laid out by the window is not offered narrower than it holds', () => {
+    // Measured in Chrome at 1070–1920 px: narrower, its numbers overlap or its table runs into the next column.
+    const narrowest = (id: string) => Math.min(...BLOCKS[id].widths)
+    expect(['now', 'schedule', 'detailPanel', 'metrics', 'energyLosses', 'energyBattery'].map(narrowest)).toEqual([2, 2, 3, 2, 2, 2])
   })
 
   test('a block this build does not know is left out, the rest drawn', async () => {
