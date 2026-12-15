@@ -27,6 +27,8 @@ export type BlockDef = {
   id: string
   /** For the catalog and the bars of edit mode. */
   title: string
+  /** A line under the title in the catalog: what the block shows. */
+  about: string
   component: Component
   /** A block of one station (it gets it through StationScope); false — of all the stations or of none. */
   station: boolean
@@ -46,25 +48,25 @@ const withMode = ({ mode }: { mode: 'simple' | 'detail' }) => ({ mode })
 export const BLOCKS: Record<string, BlockDef> = Object.fromEntries(
   (
     [
-      { id: 'now', title: 'Зараз', component: NowCard, station: false, widths: ANY, props: withMode },
-      { id: 'attention', title: 'Потребує уваги', component: AttentionCard, station: false, widths: ANY },
-      { id: 'schedule', title: 'Графік відключень', component: ScheduleCard, station: false, widths: ANY, props: ({ stations }) => ({ stations, askQueue: true }) },
-      { id: 'devices', title: 'Пристрої', component: DevicesSection, station: false, widths: ANY, props: withMode },
-      { id: 'flow', title: 'Потоки енергії', component: StationFlowBlock, station: true, needsReading: true, widths: ANY },
-      { id: 'outages', title: 'Відключення', component: OutagesCard, station: true, widths: ANY },
-      { id: 'glossary', title: 'Словничок', component: Glossary, station: false, widths: ANY },
-      { id: 'detailPanel', title: 'Панель показників', component: DetailPanelBlock, station: true, needsReading: true, widths: ANY },
-      { id: 'stationChart', title: 'Графік станції', component: StationChart, station: true, widths: ANY },
-      { id: 'metrics', title: 'Показники', component: MetricsTable, station: true, needsReading: true, widths: ANY, props: () => ({ compact: true }) },
-      { id: 'connection', title: 'Підключення', component: ConnectionInfo, station: true, widths: ANY },
-      { id: 'stationSettings', title: 'Налаштування станції', component: StationSettingsCard, station: true, widths: ANY },
-      { id: 'events', title: 'Події', component: EventsCard, station: true, widths: ANY },
-      { id: 'energyToday', title: 'Енергія сьогодні', component: EnergyToday, station: true, widths: ANY },
-      { id: 'energyWeek', title: 'Енергія за тиждень', component: EnergyWeek, station: true, widths: ANY },
-      { id: 'energyMonths', title: 'Енергія по місяцях', component: EnergyMonths, station: true, widths: ANY },
-      { id: 'energyLosses', title: 'Втрати за тиждень', component: EnergyLosses, station: true, widths: ANY },
-      { id: 'energyCost', title: 'Вартість зарядки', component: EnergyCost, station: true, widths: ANY },
-      { id: 'energyBattery', title: 'Батарея', component: EnergyBattery, station: true, widths: ANY },
+      { id: 'now', title: 'Зараз', about: 'Чи є світло, сонце, споживання й заряд усіх станцій', component: NowCard, station: false, widths: ANY, props: withMode },
+      { id: 'attention', title: 'Потребує уваги', about: 'Що зі станціями потребує уваги; коли нічого — не видно', component: AttentionCard, station: false, widths: ANY },
+      { id: 'schedule', title: 'Графік відключень', about: 'Графік ДТЕК і заряд станцій по годинах', component: ScheduleCard, station: false, widths: ANY, props: ({ stations }) => ({ stations, askQueue: true }) },
+      { id: 'devices', title: 'Пристрої', about: 'Картки всіх станцій', component: DevicesSection, station: false, widths: ANY, props: withMode },
+      { id: 'flow', title: 'Потоки енергії', about: 'Схема потоків енергії станції', component: StationFlowBlock, station: true, needsReading: true, widths: ANY },
+      { id: 'outages', title: 'Відключення', about: 'Останні відключення, які бачила станція', component: OutagesCard, station: true, widths: ANY },
+      { id: 'glossary', title: 'Словничок', about: 'Що означають слова на сторінці станції', component: Glossary, station: false, widths: ANY },
+      { id: 'detailPanel', title: 'Панель показників', about: 'Заряд, вхід, вихід, напруга — плитками', component: DetailPanelBlock, station: true, needsReading: true, widths: ANY },
+      { id: 'stationChart', title: 'Графік станції', about: 'Графік заряду й потужності', component: StationChart, station: true, widths: ANY },
+      { id: 'metrics', title: 'Показники', about: 'Таблиця показників станції', component: MetricsTable, station: true, needsReading: true, widths: ANY, props: () => ({ compact: true }) },
+      { id: 'connection', title: 'Підключення', about: 'Стан Bluetooth-зв’язку зі станцією', component: ConnectionInfo, station: true, widths: ANY },
+      { id: 'stationSettings', title: 'Налаштування станції', about: 'Межа заряду, таймери — лише читання', component: StationSettingsCard, station: true, widths: ANY },
+      { id: 'events', title: 'Події', about: 'Події станції за добу', component: EventsCard, station: true, widths: ANY },
+      { id: 'energyToday', title: 'Енергія сьогодні', about: 'Скільки станція віддала й прийняла сьогодні', component: EnergyToday, station: true, widths: ANY },
+      { id: 'energyWeek', title: 'Енергія за тиждень', about: 'Енергія станції по днях тижня', component: EnergyWeek, station: true, widths: ANY },
+      { id: 'energyMonths', title: 'Енергія по місяцях', about: 'Підсумки станції по місяцях', component: EnergyMonths, station: true, widths: ANY },
+      { id: 'energyLosses', title: 'Втрати за тиждень', about: 'Що станція витратила сама на себе', component: EnergyLosses, station: true, widths: ANY },
+      { id: 'energyCost', title: 'Вартість зарядки', about: 'Ціна зарядки від мережі, тариф і зони', component: EnergyCost, station: true, widths: ANY },
+      { id: 'energyBattery', title: 'Батарея', about: 'Цикли й ємність батареї станції', component: EnergyBattery, station: true, widths: ANY },
     ] satisfies BlockDef[]
   ).map((b) => [b.id, b]),
 )

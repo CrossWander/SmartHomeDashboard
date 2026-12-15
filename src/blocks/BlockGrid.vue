@@ -1,33 +1,44 @@
 <script setup lang="ts">
 // A screen's blocks on a grid. While every block takes a whole row it lays out as the page did before blocks. When some
 // stand side by side, the rows are a few pixels each and every block spans as many as it is tall: a narrow one sits next
-// to a tall wide one with no hole under it.
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+// to a tall wide one with no hole under it. In edit mode it draws the draft, a bar over every block and the catalog.
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { stationLabels, useStationInputs } from '../devices/core/overview'
 import { useStations } from '../devices/core/stations'
-import { columnsFor, layoutOf, layouts, span, type Screen } from './layout'
+import AddBlock from './AddBlock.vue'
+import BlockBar from './BlockBar.vue'
+import { draft, editing, resetEditing, stopEditing } from './editing'
+import { add, columnsFor, layoutOf, layouts, move, remove, setStation, setWidth, span, type Screen, type Width } from './layout'
 import { BLOCKS, known } from './registry'
 import StationScope from './StationScope.vue'
 
 const props = defineProps<{ screen: Screen; mode: 'simple' | 'detail' }>()
 const { list, current } = useStations()
 const inputs = useStationInputs()
+const on = computed(() => editing.value === props.screen)
+
+const labels = computed(() => stationLabels(inputs.value.map((x) => x.input)))
+const nameOf = (st: unknown) => labels.value[inputs.value.findIndex((x) => x.st === st)]
+// The stations a block on Огляд may be set to: those that have joined (they have an id).
+const stationOptions = computed(() => list.value.flatMap((s) => (s.id.value ? [{ id: s.id.value, name: nameOf(s) }] : [])))
 
 const items = computed(() => {
-  const labels = stationLabels(inputs.value.map((x) => x.input))
   const many = inputs.value.length > 1
-  return layoutOf(layouts.value, props.screen, known).map((p, i) => {
+  return (on.value ? draft.value : layoutOf(layouts.value, props.screen, known)).map((p, i) => {
     const def = BLOCKS[p.block]
     // Only on Огляд a block may name a station; the station page shows its own.
-    const st = !def.station ? null : props.screen === 'home' && p.station ? (list.value.find((s) => s.id.value === p.station) ?? null) : current.value
-    const name = st ? labels[inputs.value.findIndex((x) => x.st === st)] : undefined
+    const own = props.screen === 'home' && def.station
+    const st = !def.station ? null : own && p.station ? (list.value.find((s) => s.id.value === p.station) ?? null) : current.value
+    const name = st ? nameOf(st) : undefined
     return {
       key: `${i}:${p.block}:${p.station ?? ''}`,
       p,
       def,
       st,
       name,
-      label: props.screen === 'home' && many ? name : undefined,
+      own,
+      gone: def.station && !st,
+      label: own && many ? name : undefined,
       cardProps: def.props?.({ mode: props.mode, stations: inputs.value.map((x) => x.st) }) ?? {},
     }
   })
@@ -84,36 +95,100 @@ function cellStyle(it: (typeof items.value)[number]) {
   }
   return s
 }
+
+// What changed, for a screen reader: the bars' buttons say what they do, this says where the block went.
+const said = ref('')
+const titleOf = (i: number) => BLOCKS[draft.value[i].block].title
+async function focusIn(i: number, pick: string) {
+  await nextTick()
+  const cell = grid.value?.querySelectorAll(':scope > .cell')[i]
+  ;(cell?.querySelector<HTMLElement>(`${pick}:not(:disabled)`) ?? cell?.querySelector<HTMLElement>('button:not(:disabled)'))?.focus()
+}
+function moveBy(i: number, by: -1 | 1) {
+  const j = i + by
+  draft.value = move(draft.value, i, j)
+  said.value = `Блок «${titleOf(j)}» — ${j + 1} з ${draft.value.length}`
+  void focusIn(j, `[data-dir="${by}"]`)
+}
+function dropAt(i: number) {
+  said.value = `«${titleOf(i)}» прибрано`
+  draft.value = remove(draft.value, i)
+  void focusIn(Math.min(i, draft.value.length - 1), 'button')
+}
+function addBlock(id: string) {
+  const def = BLOCKS[id]
+  draft.value = add(draft.value, { block: id, width: Math.max(...def.widths) as Width })
+  said.value = `Додано «${def.title}» — ${draft.value.length} з ${draft.value.length}`
+  void focusIn(draft.value.length - 1, 'button')
+}
+function reset() {
+  if (confirm('Повернути розкладку як була?')) resetEditing()
+}
 </script>
 
 <template>
-  <div ref="grid" class="blocks" :class="{ packed }" :style="{ '--cols': cols, marginBottom: packed ? `${-gap}px` : undefined }">
-    <div v-for="it in items" :key="it.key" class="cell" :style="cellStyle(it)">
-      <!-- No whitespace text in .inner: an empty one must match :empty. Vue drops whitespace that holds a line break. -->
-      <div :ref="(el) => track(it.key, el as Element | null)" class="inner">
-        <template v-if="it.def.station">
-          <StationScope v-if="it.st" :station="it.st">
-            <p v-if="it.label" class="who">{{ it.label }}</p>
-            <section v-if="it.def.needsReading && !it.st.status.value" class="card nodata">
-              <p>{{ it.name }}: немає даних</p>
-            </section>
+  <div class="root">
+    <div v-if="on" class="tools" role="toolbar" aria-label="Розкладка">
+      <button type="button" @click="stopEditing(true)">Готово</button>
+      <button type="button" class="ghost" @click="stopEditing(false)">Скасувати</button>
+      <button type="button" class="ghost" @click="reset">Повернути як було</button>
+      <p class="sr-only" aria-live="polite">{{ said }}</p>
+    </div>
+    <div ref="grid" class="blocks" :class="{ packed, editing: on }" :style="{ '--cols': cols, marginBottom: packed ? `${-gap}px` : undefined }">
+      <div v-for="(it, i) in items" :key="it.key" class="cell" :style="cellStyle(it)">
+        <div :ref="(el) => track(it.key, el as Element | null)" class="box">
+          <template v-if="on">
+            <BlockBar
+              :title="it.def.title"
+              :index="i"
+              :count="items.length"
+              :widths="it.def.widths"
+              :width="it.p.width"
+              :stations="it.own && stationOptions.length ? stationOptions : undefined"
+              :station="it.p.station"
+              @move="(by) => moveBy(i, by)"
+              @width="(w) => (draft = setWidth(draft, i, w))"
+              @station="(id) => (draft = setStation(draft, i, id))"
+              @remove="dropAt(i)"
+            />
+            <p v-if="it.gone" class="ph">Станцію «{{ it.p.station }}» прибрано</p>
+            <p v-else class="ph empty-ph">{{ it.def.title }} — зараз порожньо</p>
+          </template>
+          <!-- No whitespace text in .inner: an empty one must match :empty. Vue drops whitespace that holds a line break. -->
+          <div class="inner" :inert="on || undefined">
+            <template v-if="it.def.station">
+              <StationScope v-if="it.st" :station="it.st">
+                <p v-if="it.label" class="who">{{ it.label }}</p>
+                <section v-if="it.def.needsReading && !it.st.status.value" class="card nodata">
+                  <p>{{ it.name }}: немає даних</p>
+                </section>
+                <component :is="it.def.component" v-else v-bind="it.cardProps" />
+              </StationScope>
+            </template>
             <component :is="it.def.component" v-else v-bind="it.cardProps" />
-          </StationScope>
-        </template>
-        <component :is="it.def.component" v-else v-bind="it.cardProps" />
+          </div>
+        </div>
       </div>
     </div>
+    <AddBlock v-if="on" :on="items.map((it) => it.p.block)" @add="addBlock" />
   </div>
 </template>
 
 <style scoped>
+.root { display: flex; flex-direction: column; gap: var(--blocks-gap, 24px); }
 /* The page sets the gap between its sections: --blocks-gap (Огляд's 24 px by default). */
 .blocks { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: var(--blocks-gap, 24px) 12px; }
 .blocks.packed { grid-auto-rows: 4px; grid-auto-flow: dense; row-gap: 0; }
 .cell { min-width: 0; }
-/* A block with nothing to say takes no place and no gap. */
-.cell:has(> .inner:empty), .cell:has(> .inner > .who:only-child) { display: none; }
-.inner { display: flow-root; }
+/* A block with nothing to say takes no place and no gap; in edit mode it stays, to be moved or taken away. */
+.blocks:not(.editing) > .cell:has(> .box > .inner:empty),
+.blocks:not(.editing) > .cell:has(> .box > .inner > .who:only-child) { display: none; }
+.box, .inner { display: flow-root; }
+.editing .box { padding: 6px; border-radius: 20px; outline: 1px dashed var(--line-2); }
+.ph { margin: 0; padding: 18px; border-radius: 16px; background: var(--surface); color: var(--muted); }
+.empty-ph { display: none; }
+.box:has(> .inner:empty) > .empty-ph { display: block; }
 .who { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .nodata p { margin: 0; color: var(--text-2); }
+.tools { position: sticky; top: 8px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line-2); box-shadow: 0 6px 20px rgb(0 0 0 / 0.25); }
 </style>

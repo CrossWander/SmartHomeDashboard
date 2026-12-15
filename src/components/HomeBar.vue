@@ -11,11 +11,14 @@ export const NAV = [
 <script setup lang="ts">
 // The top bar of every page but the wall (mockup 1): the name, the sections, the level of detail, the theme, the account, the clock.
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { editing, startEditing } from '../blocks/editing'
+import type { Screen } from '../blocks/layout'
 import AccountButton from './AccountButton.vue'
 import { shown, theme } from './theme'
 
 const mode = defineModel<'simple' | 'detail'>('mode', { required: true })
-defineProps<{ page: string }>()
+// editable: the screen whose blocks the pencil changes; none — the page has no layout to change.
+defineProps<{ page: string; editable?: Screen | null }>()
 
 const now = ref(new Date())
 let tick = 0
@@ -38,7 +41,7 @@ const dark = computed(() => shown.value === 'dark') // the button offers the oth
         <a v-for="n in NAV" :key="n.id" :href="n.href" :aria-current="page === n.id ? 'page' : undefined">{{ n.label }}</a>
       </nav>
     </div>
-    <div class="right">
+    <div class="right" :class="{ tight: editable }">
       <!-- One chip, not two buttons: off is the short view, on adds every number; the name says what it adds. -->
       <button type="button" class="chip" :aria-pressed="mode === 'detail'" @click="mode = mode === 'detail' ? 'simple' : 'detail'">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -50,6 +53,18 @@ const dark = computed(() => shown.value === 'dark') // the button offers the oth
           <template v-if="dark"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></template>
           <path v-else d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
         </svg>
+      </button>
+      <button
+        v-if="editable"
+        type="button"
+        class="theme"
+        aria-label="Змінити розкладку"
+        title="Змінити розкладку"
+        :aria-pressed="editing === editable"
+        :disabled="editing === editable"
+        @click="startEditing(editable)"
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="M13.5 6.5l4 4" /></svg>
       </button>
       <div class="clock"><b>{{ time }}</b>{{ date }}</div>
       <AccountButton />
@@ -67,7 +82,10 @@ nav a[aria-current='page'] { background: var(--raised); color: var(--text); font
 .right { display: flex; align-items: center; gap: 14px; }
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 0 16px 0 12px; border-radius: 22px; background: transparent; color: var(--text); border: 1px solid var(--line-2); }
 .chip[aria-pressed='true'] { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); }
+.theme[aria-pressed='true'] { background: var(--raised); color: var(--text); }
 .theme { display: inline-flex; align-items: center; justify-content: center; width: 44px; padding: 0; background: transparent; color: var(--text-2); border: 1px solid var(--line); border-radius: 12px; }
+/* A phone with the pencil too: the buttons closer, so the date stays on one line. */
+@media (max-width: 400px) { .right.tight { gap: 8px; } }
 .clock { text-align: right; font-size: 13px; color: var(--muted); line-height: 1.3; }
 .clock b { display: block; font-size: 16px; color: var(--text); }
 /* A phone: the account goes to the empty corner by the name, so the level and the clock stay on one line as before. */

@@ -43,7 +43,8 @@ import StationSettingsList from './StationSettingsList.vue'
 import StationView from './StationView.vue'
 import ConnectionInfo from './ConnectionInfo.vue'
 import StationScope from '../blocks/StationScope.vue'
-import { layouts } from '../blocks/layout'
+import { layouts, remove } from '../blocks/layout'
+import { draft, editing, startEditing, stopEditing } from '../blocks/editing'
 import EnergyToday from './energy/EnergyToday.vue'
 import EnergyWeek from './energy/EnergyWeek.vue'
 import EnergyLosses from './energy/EnergyLosses.vue'
@@ -1274,5 +1275,54 @@ describe('Енергія cards as blocks', () => {
     } finally {
       st.wear.value = null
     }
+  })
+})
+
+describe('editing a layout', () => {
+  afterEach(() => {
+    stopEditing(false)
+    layouts.value = { v: 1 }
+  })
+
+  test('the pencil shows only where the layout can be changed', async () => {
+    expect(await render(HomeBar, { mode: 'simple', page: 'home', editable: 'home' })).toContain('aria-label="Змінити розкладку"')
+    expect(await render(HomeBar, { mode: 'simple', page: 'energy', editable: null })).not.toContain('Змінити розкладку')
+  })
+
+  test('edit mode gives every block its bar', async () => {
+    startEditing('home')
+    expect(editing.value).toBe('home')
+    const html = await render(HomeView, { mode: 'simple' })
+    for (const t of ['Зараз', 'Потребує уваги', 'Графік відключень', 'Пристрої']) {
+      expect(html).toContain(`aria-label="Посунути «${t}» раніше"`)
+      expect(html).toContain(`aria-label="Прибрати «${t}»"`)
+    }
+    expect(text(html)).toMatch(/Готово .*Скасувати .*Повернути як було/)
+    expect(text(html)).toMatch(/Додати блок/)
+  })
+
+  test('an empty block is a placeholder in edit mode', async () => {
+    expect(text(await render(HomeView, { mode: 'simple' }))).not.toMatch(/Потребує уваги/)
+    startEditing('home')
+    expect(text(await render(HomeView, { mode: 'simple' }))).toMatch(/Потребує уваги — зараз порожньо/)
+  })
+
+  test('a block of a removed station is said so in edit mode, and not drawn outside it', async () => {
+    layouts.value = { v: 1, home: [{ block: 'outages', width: 4, station: 'NOPE' }] }
+    expect(text(await render(HomeView, { mode: 'simple' }))).not.toMatch(/NOPE/)
+    startEditing('home')
+    expect(text(await render(HomeView, { mode: 'simple' }))).toMatch(/Станцію «NOPE» прибрано/)
+  })
+
+  test('Скасувати leaves the saved layout as it was, Готово keeps the draft', () => {
+    startEditing('home')
+    draft.value = remove(draft.value, 0)
+    stopEditing(false)
+    expect(layouts.value).toEqual({ v: 1 })
+    startEditing('home')
+    draft.value = remove(draft.value, 0)
+    stopEditing(true)
+    expect(layouts.value.home?.map((p) => p.block)).toEqual(['attention', 'schedule', 'devices'])
+    expect(editing.value).toBe(null)
   })
 })

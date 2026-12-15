@@ -8,6 +8,8 @@ import HomeView from './components/HomeView.vue'
 import SiteSettingsView from './components/SiteSettingsView.vue'
 import StationCheck from './components/StationCheck.vue'
 import WallView from './components/WallView.vue'
+import { stopEditing } from './blocks/editing'
+import type { Screen } from './blocks/layout'
 import { asking } from './devices/core/station'
 import { useStations } from './devices/core/stations'
 import { LINK } from './devices/core/transfer'
@@ -48,6 +50,12 @@ watch(route, syncHash, { immediate: true })
 // A settings link pasted into an open tab: it is taken on loading (main.ts), not lost to the home page.
 window.addEventListener('hashchange', () => (location.hash.startsWith(LINK) ? location.reload() : (route.value = parse(location.hash))))
 watch(mode, () => (route.value = parse(hashOf(route.value))))
+// Another page or level of detail leaves edit mode: the draft was for the screen that was shown.
+watch([route, mode], () => stopEditing(false))
+// The screen the pencil in the bar changes: Огляд, or the station tab once it has a reading to draw its blocks.
+const editable = computed<Screen | null>(() =>
+  route.value.page === 'home' ? 'home' : route.value.page === 'device' && route.value.tab === 'station' && useStations().current.value.status.value ? (mode.value === 'simple' ? 'station' : 'stationDetail') : null,
+)
 // The pages whose content starts at an h2: their name as a heading for screen readers (home and a station have one).
 const TITLES: Partial<Record<string, string>> = { energy: 'Енергія', devices: 'Пристрої', site: 'Налаштування', rooms: 'Кімнати' }
 // Another page starts at its top, and so do the keyboard and the screen reader: on its first heading,
@@ -88,7 +96,7 @@ const deviceTab = computed({
   <div :key="currentKey" class="page" :class="[`on-${route.page}`, { detail: mode === 'detail' }]">
     <WallView v-if="route.page === 'wall'" />
     <template v-else>
-      <HomeBar v-model:mode="mode" :page="route.page === 'device' ? 'devices' : route.page" />
+      <HomeBar v-model:mode="mode" :page="route.page === 'device' ? 'devices' : route.page" :editable="editable" />
       <!-- The page's own content: a landmark of its own, the header above it is the site's. -->
       <main class="content">
       <h1 v-if="TITLES[route.page]" class="sr-only">{{ TITLES[route.page] }}</h1>
