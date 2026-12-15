@@ -44,6 +44,12 @@ import StationView from './StationView.vue'
 import ConnectionInfo from './ConnectionInfo.vue'
 import StationScope from '../blocks/StationScope.vue'
 import { layouts } from '../blocks/layout'
+import EnergyToday from './energy/EnergyToday.vue'
+import EnergyWeek from './energy/EnergyWeek.vue'
+import EnergyLosses from './energy/EnergyLosses.vue'
+import EnergyCost from './energy/EnergyCost.vue'
+import EnergyBattery from './energy/EnergyBattery.vue'
+import EnergyMonths from './energy/EnergyMonths.vue'
 
 const render = (c: Component, props: Record<string, unknown>) => renderToString(createSSRApp({ render: () => h(c, props) }))
 const text = (html: string) => html.replace(/<!--.*?-->/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
@@ -1250,6 +1256,23 @@ describe('Станція from blocks', () => {
       inOrder(text(await render(StationView, { mode: 'detail' })), [/Заряд 62 %/, /Заряд і потужність/, /Показники · /, /Зв’язок/, /Налаштування станції/, /Події/])
     } finally {
       st.status.value = was
+    }
+  })
+})
+
+describe('Енергія cards as blocks', () => {
+  test('each card of Енергія renders as a block on its own', async () => {
+    expect(text(await render(EnergyToday, {}))).toMatch(/^ ?Енергія сьогодні Віддала станція/)
+    expect(text(await render(EnergyWeek, {}))).toMatch(/^ ?За тиждень День/)
+    expect(text(await render(EnergyLosses, {}))).toMatch(/^ ?Втрати за тиждень/)
+    expect(text(await render(EnergyCost, {}))).toMatch(/^ ?Вартість зарядки .*Тариф, грн за kWh/)
+    expect(text(await render(EnergyMonths, {})).trim()).toBe('') // no months recorded: nothing drawn
+    const st = useStation()
+    st.wear.value = { since: new Date(2026, 11, 1).getTime(), t: Date.now(), ref: 50, pct: 150 }
+    try {
+      expect(text(await render(EnergyBattery, {}))).toMatch(/^ ?Батарея .*Повних циклів 1,50/)
+    } finally {
+      st.wear.value = null
     }
   })
 })

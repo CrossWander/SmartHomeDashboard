@@ -5,6 +5,12 @@ import AttentionCard from '../components/AttentionCard.vue'
 import ConnectionInfo from '../components/ConnectionInfo.vue'
 import DetailPanelBlock from '../components/DetailPanelBlock.vue'
 import DevicesSection from '../components/DevicesSection.vue'
+import EnergyBattery from '../components/energy/EnergyBattery.vue'
+import EnergyCost from '../components/energy/EnergyCost.vue'
+import EnergyLosses from '../components/energy/EnergyLosses.vue'
+import EnergyMonths from '../components/energy/EnergyMonths.vue'
+import EnergyToday from '../components/energy/EnergyToday.vue'
+import EnergyWeek from '../components/energy/EnergyWeek.vue'
 import EventsCard from '../components/EventsCard.vue'
 import Glossary from '../components/Glossary.vue'
 import MetricsTable from '../components/MetricsTable.vue'
@@ -53,6 +59,12 @@ export const BLOCKS: Record<string, BlockDef> = Object.fromEntries(
       { id: 'connection', title: 'Підключення', component: ConnectionInfo, station: true, widths: ANY },
       { id: 'stationSettings', title: 'Налаштування станції', component: StationSettingsCard, station: true, widths: ANY },
       { id: 'events', title: 'Події', component: EventsCard, station: true, widths: ANY },
+      { id: 'energyToday', title: 'Енергія сьогодні', component: EnergyToday, station: true, widths: ANY },
+      { id: 'energyWeek', title: 'Енергія за тиждень', component: EnergyWeek, station: true, widths: ANY },
+      { id: 'energyMonths', title: 'Енергія по місяцях', component: EnergyMonths, station: true, widths: ANY },
+      { id: 'energyLosses', title: 'Втрати за тиждень', component: EnergyLosses, station: true, widths: ANY },
+      { id: 'energyCost', title: 'Вартість зарядки', component: EnergyCost, station: true, widths: ANY },
+      { id: 'energyBattery', title: 'Батарея', component: EnergyBattery, station: true, widths: ANY },
     ] satisfies BlockDef[]
   ).map((b) => [b.id, b]),
 )
