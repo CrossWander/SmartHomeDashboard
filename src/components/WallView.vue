@@ -4,7 +4,8 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import AddBlock from '../blocks/AddBlock.vue'
 import WallCanvas from '../blocks/WallCanvas.vue'
-import { clampBox, seedWall, wallLayout, type WallPlaced } from '../blocks/wall'
+import { BLOCKS } from '../blocks/registry'
+import { clampBox, MIDDLE, seedWall, wallLayout, type WallPlaced } from '../blocks/wall'
 import { useStation } from '../devices/core/stations'
 import { keepScreenOn, type Awake } from '../devices/core/wakeLock'
 import ConnectionBar from './ConnectionBar.vue'
@@ -28,7 +29,8 @@ function edit() {
     const b = el.getBoundingClientRect()
     return { block: el.dataset.block!, left: b.left - r.left, top: b.top - r.top, width: b.width, height: b.height }
   })
-  draft.value = wallLayout.value ?? seedWall(parts, { w: r.width, h: r.height })
+  const own = Object.values(BLOCKS).flatMap((b) => (b.screens?.join() === 'wall' ? [b.id] : []))
+  draft.value = wallLayout.value ?? seedWall(parts, { w: r.width, h: r.height }, own)
   on.value = true
 }
 function done() {
@@ -41,7 +43,7 @@ function reset() {
   on.value = false
 }
 // A new block in the middle of the screen, over the others.
-const addBlock = (id: string) => (draft.value = [...draft.value, clampBox({ block: id, x: 30, y: 35, w: 40, h: 30 })])
+const addBlock = (id: string) => (draft.value = [...draft.value, clampBox({ block: id, ...MIDDLE })])
 
 const awake = ref<Awake>('off')
 let screen: ReturnType<typeof keepScreenOn> | undefined

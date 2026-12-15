@@ -19,10 +19,17 @@ export function clampBox(b: WallPlaced): WallPlaced {
 export const moveBox = (b: WallPlaced, dx: number, dy: number, how: 'move' | 'size'): WallPlaced =>
   clampBox(how === 'move' ? { ...b, x: b.x + dx, y: b.y + dy } : { ...b, w: Math.min(b.w + dx, 100 - b.x), h: Math.min(b.h + dy, 100 - b.y) })
 
-/** The parts of today's wall, measured on the screen, as boxes: the first edit starts from what is seen. */
-export function seedWall(parts: { block: string; left: number; top: number; width: number; height: number }[], view: { w: number; h: number }): WallPlaced[] {
+/** Where a block with no place of its own lands: the middle of the screen, over the others. */
+export const MIDDLE = { x: 30, y: 35, w: 40, h: 30 }
+
+/**
+ * The parts of today's wall, measured on the screen, as boxes: the first edit starts from what is seen. A block of
+ * `every` that draws nothing now (no reading yet) is not lost: it lands in the middle, to be placed.
+ */
+export function seedWall(parts: { block: string; left: number; top: number; width: number; height: number }[], view: { w: number; h: number }, every: string[] = []): WallPlaced[] {
   const pc = (n: number, of: number) => (n / of) * 100
-  return parts.map((p) => clampBox({ block: p.block, x: pc(p.left, view.w), y: pc(p.top, view.h), w: pc(p.width, view.w), h: pc(p.height, view.h) }))
+  const seen = parts.map((p) => clampBox({ block: p.block, x: pc(p.left, view.w), y: pc(p.top, view.h), w: pc(p.width, view.w), h: pc(p.height, view.h) }))
+  return [...seen, ...every.filter((id) => !parts.some((p) => p.block === id)).map((block) => ({ block, ...MIDDLE }))]
 }
 
 /** The kept layout; no key, broken JSON or not a list — null, today's wall. Blocks this build does not know are left out. */

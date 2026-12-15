@@ -6,6 +6,14 @@ describe('the free wall', () => {
     expect(seedWall([{ block: 'wallClock', left: 40, top: 30, width: 400, height: 80 }], { w: 800, h: 600 })).toEqual([{ block: 'wallClock', x: 5, y: 5, w: 50, h: 13.5 }])
   })
 
+  test('seedWall puts a wall block that draws nothing now in the middle, to be placed', () => {
+    const parts = [{ block: 'wallClock', left: 40, top: 30, width: 400, height: 80 }]
+    expect(seedWall(parts, { w: 800, h: 600 }, ['wallClock', 'wallCharge'])).toEqual([
+      { block: 'wallClock', x: 5, y: 5, w: 50, h: 13.5 },
+      { block: 'wallCharge', x: 30, y: 35, w: 40, h: 30 },
+    ])
+  })
+
   test('seedWall keeps a part below the fold on the screen', () => {
     expect(seedWall([{ block: 'wallFlow', left: 0, top: 700, width: 800, height: 60 }], { w: 800, h: 600 })).toEqual([{ block: 'wallFlow', x: 0, y: 90, w: 100, h: 10 }])
   })
