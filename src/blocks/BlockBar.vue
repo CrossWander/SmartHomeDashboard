@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The bar over a block in edit mode: its name, earlier and later, its width, its station, away. Every change by a button:
-// dragging is a shortcut, not the only way.
+// dragging by the handle is a shortcut, not the only way, so the handle is hidden from a screen reader.
 import type { Width } from './layout'
 
 const props = defineProps<{
@@ -13,7 +13,7 @@ const props = defineProps<{
   stations?: { id: string; name: string }[]
   station?: string
 }>()
-const emit = defineEmits<{ move: [by: -1 | 1]; width: [w: Width]; station: [id: string | undefined]; remove: [] }>()
+const emit = defineEmits<{ move: [by: -1 | 1]; width: [w: Width]; station: [id: string | undefined]; remove: []; grab: [e: PointerEvent] }>()
 
 const WIDTH: Record<Width, string> = { 1: '¼ ширини', 2: '½ ширини', 3: '¾ ширини', 4: 'Уся ширина' }
 const onStation = (e: Event) => emit('station', (e.target as HTMLSelectElement).value || undefined)
@@ -22,7 +22,10 @@ const onWidth = (e: Event) => emit('width', Number((e.target as HTMLSelectElemen
 
 <template>
   <div class="bar">
-    <b class="name">{{ title }}</b>
+    <div class="head">
+      <span class="grip" aria-hidden="true" @pointerdown="emit('grab', $event)">⠿</span>
+      <b class="name">{{ title }}</b>
+    </div>
     <div class="tools">
       <button type="button" class="ghost icon" data-dir="-1" :disabled="index === 0" :aria-label="`Посунути «${title}» раніше`" @click="emit('move', -1)">←</button>
       <button type="button" class="ghost icon" data-dir="1" :disabled="index === props.count - 1" :aria-label="`Посунути «${title}» далі`" @click="emit('move', 1)">→</button>
@@ -39,8 +42,12 @@ const onWidth = (e: Event) => emit('width', Number((e.target as HTMLSelectElemen
 </template>
 
 <style scoped>
-.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; margin-bottom: 8px; padding: 6px 6px 6px 12px; border-radius: 12px; background: var(--raised); border: 1px solid var(--line-2); }
+.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; margin-bottom: 8px; padding: 6px; border-radius: 12px; background: var(--raised); border: 1px solid var(--line-2); }
+.head { display: flex; align-items: center; gap: 2px; min-width: 0; }
 .name { font-size: 14px; min-width: 0; overflow-wrap: anywhere; }
+/* Only the handle takes the touch from the page: elsewhere a finger still scrolls. */
+.grip { display: grid; place-items: center; flex: none; width: 32px; height: 44px; border-radius: 8px; font-size: 18px; color: var(--muted); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.grip:active { cursor: grabbing; }
 .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .icon { min-width: 44px; padding: 0; }
 select { min-height: 44px; max-width: 100%; padding: 0 8px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--bg); color: var(--text); font-size: 14px; }

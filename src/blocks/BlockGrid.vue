@@ -2,11 +2,12 @@
 // A screen's blocks on a grid. While every block takes a whole row it lays out as the page did before blocks. When some
 // stand side by side, the rows are a few pixels each and every block spans as many as it is tall: a narrow one sits next
 // to a tall wide one with no hole under it. In edit mode it draws the draft, a bar over every block and the catalog.
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { stationLabels, useStationInputs } from '../devices/core/overview'
 import { useStations } from '../devices/core/stations'
 import AddBlock from './AddBlock.vue'
 import BlockBar from './BlockBar.vue'
+import { dropIndex, dropPlace, type Box } from './drag'
 import { draft, editing, resetEditing, stopEditing } from './editing'
 import { add, columnsFor, layoutOf, layouts, move, remove, setStation, setWidth, span, type Screen, type Width } from './layout'
 import { BLOCKS, known } from './registry'
@@ -84,7 +85,10 @@ onMounted(() => {
   ro.observe(grid.value!)
   for (const el of byKey.values()) ro.observe(el)
 })
-onBeforeUnmount(() => ro?.disconnect())
+onBeforeUnmount(() => {
+  ro?.disconnect()
+  stopDrag?.()
+})
 
 function cellStyle(it: (typeof items.value)[number]) {
   const s: Record<string, string> = { gridColumn: `span ${span(it.p.width, cols.value)}` }
@@ -121,6 +125,62 @@ function addBlock(id: string) {
   said.value = `Додано «${def.title}» — ${draft.value.length} з ${draft.value.length}`
   void focusIn(draft.value.length - 1, 'button')
 }
+// Dragging by a bar's handle. The pointer is followed frame by frame: near the window's edge the page scrolls, and the
+// line shows where the block will land. Escape, a lost pointer or leaving edit mode puts nothing anywhere.
+const EDGE = 48 // px from the top or bottom of the window where the page starts to scroll
+const lifted = ref<number | null>(null)
+const line = ref<Record<string, string> | null>(null)
+let stopDrag: (() => void) | undefined
+watch(on, (v) => v || stopDrag?.())
+const boxes = (): Box[] => items.value.map((it) => byKey.get(it.key)!.getBoundingClientRect())
+function lineAt(bs: Box[], x: number, y: number, from: number) {
+  if (dropIndex(bs, x, y, from) === from) return null
+  const { i, after, beside } = dropPlace(bs, x, y)
+  const b = bs[i]
+  // Halfway across the gap: 12 px beside a block, the page's gap above and below it.
+  return beside
+    ? { left: `${(after ? b.left + b.width + 6 : b.left - 6) - 2}px`, top: `${b.top}px`, width: '4px', height: `${b.height}px` }
+    : { left: `${b.left}px`, top: `${(after ? b.top + b.height + gap.value / 2 : b.top - gap.value / 2) - 2}px`, width: `${b.width}px`, height: '4px' }
+}
+function grab(from: number, e: PointerEvent) {
+  if (e.button !== 0 || stopDrag) return
+  e.preventDefault()
+  const el = e.target as HTMLElement
+  el.setPointerCapture(e.pointerId)
+  let [x, y] = [e.clientX, e.clientY]
+  let frame = 0
+  const onMove = (ev: PointerEvent) => ([x, y] = [ev.clientX, ev.clientY])
+  const onKey = (ev: KeyboardEvent) => ev.key === 'Escape' && end(false)
+  const tick = () => {
+    const by = y < EDGE ? y - EDGE : y > innerHeight - EDGE ? y - innerHeight + EDGE : 0
+    if (by) scrollBy(0, Math.round(by / 3))
+    line.value = lineAt(boxes(), x, y, from)
+    frame = requestAnimationFrame(tick)
+  }
+  function end(drop: boolean) {
+    cancelAnimationFrame(frame)
+    el.removeEventListener('pointermove', onMove)
+    el.removeEventListener('pointerup', onUp)
+    el.removeEventListener('lostpointercapture', onLost)
+    removeEventListener('keydown', onKey)
+    stopDrag = undefined
+    lifted.value = null
+    line.value = null
+    const to = drop && on.value ? dropIndex(boxes(), x, y, from) : from
+    if (to === from) return
+    draft.value = move(draft.value, from, to)
+    said.value = `Блок «${titleOf(to)}» — ${to + 1} з ${draft.value.length}`
+  }
+  const onUp = () => end(true)
+  const onLost = () => end(false)
+  el.addEventListener('pointermove', onMove)
+  el.addEventListener('pointerup', onUp)
+  el.addEventListener('lostpointercapture', onLost)
+  addEventListener('keydown', onKey)
+  stopDrag = () => end(false)
+  lifted.value = from
+  tick()
+}
 function reset() {
   if (confirm('Повернути розкладку як була?')) resetEditing()
 }
@@ -135,7 +195,7 @@ function reset() {
       <p class="sr-only" aria-live="polite">{{ said }}</p>
     </div>
     <div ref="grid" class="blocks" :class="{ packed, editing: on }" :style="{ '--cols': cols, marginBottom: packed ? `${-gap}px` : undefined }">
-      <div v-for="(it, i) in items" :key="it.key" class="cell" :style="cellStyle(it)">
+      <div v-for="(it, i) in items" :key="it.key" class="cell" :class="{ lifted: lifted === i }" :style="cellStyle(it)">
         <div :ref="(el) => track(it.key, el as Element | null)" class="box">
           <template v-if="on">
             <BlockBar
@@ -150,6 +210,7 @@ function reset() {
               @width="(w) => (draft = setWidth(draft, i, w))"
               @station="(id) => (draft = setStation(draft, i, id))"
               @remove="dropAt(i)"
+              @grab="(e) => grab(i, e)"
             />
             <p v-if="it.gone" class="ph">Станцію «{{ it.p.station }}» прибрано</p>
             <p v-else class="ph empty-ph">{{ it.def.title }} — зараз порожньо</p>
@@ -170,6 +231,7 @@ function reset() {
         </div>
       </div>
     </div>
+    <div v-if="line" class="drop-line" :style="line" aria-hidden="true" />
     <AddBlock v-if="on" :on="items.map((it) => it.p.block)" @add="addBlock" />
   </div>
 </template>
@@ -190,5 +252,7 @@ function reset() {
 .box:has(> .inner:empty) > .empty-ph { display: block; }
 .who { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .nodata p { margin: 0; color: var(--text-2); }
+.lifted { opacity: 0.45; }
+.drop-line { position: fixed; z-index: 6; border-radius: 2px; background: var(--info); pointer-events: none; }
 .tools { position: sticky; top: 8px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line-2); box-shadow: 0 6px 20px rgb(0 0 0 / 0.25); }
 </style>
