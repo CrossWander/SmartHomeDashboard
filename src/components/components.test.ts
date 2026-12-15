@@ -41,6 +41,7 @@ import { telegram } from '../devices/core/telegram'
 import StationAbout from './StationAbout.vue'
 import StationSettingsList from './StationSettingsList.vue'
 import StationView from './StationView.vue'
+import WallView from './WallView.vue'
 import ConnectionInfo from './ConnectionInfo.vue'
 import StationScope from '../blocks/StationScope.vue'
 import { layouts, remove } from '../blocks/layout'
@@ -1209,6 +1210,13 @@ describe('Огляд from blocks', () => {
     expect(text(await render(HomeView, { mode: 'simple' })).match(/Пристрої · /g)).toHaveLength(2)
   })
 
+  test('a wall block in a grid layout is not drawn', async () => {
+    layouts.value = { v: 1, home: [{ block: 'wallClock', width: 4 }, { block: 'devices', width: 4 }] }
+    const html = await render(HomeView, { mode: 'simple' })
+    expect(html).not.toMatch(/data-block="wallClock"/)
+    expect(text(html)).toMatch(/Пристрої · /)
+  })
+
   test('a block of a station this device has not got is not drawn', async () => {
     layouts.value = { v: 1, home: [{ block: 'outages', width: 4, station: 'NOPE' }, { block: 'devices', width: 4 }] }
     const t = text(await render(HomeView, { mode: 'simple' }))
@@ -1324,5 +1332,34 @@ describe('editing a layout', () => {
     stopEditing(true)
     expect(layouts.value.home?.map((p) => p.block)).toEqual(['attention', 'schedule', 'devices'])
     expect(editing.value).toBe(null)
+  })
+})
+
+describe('the wall from blocks', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 15, 15, 19))
+    vi.stubGlobal('document', { documentElement: {} }) // no full screen in Node
+  })
+  afterEach(() => vi.useRealTimers())
+
+  test('the wall is drawn from its blocks and says the same', async () => {
+    const st = useStation()
+    const { list } = useStations()
+    const [was, wasState] = [st.status.value, st.state.value]
+    st.status.value = status({ soc: 62, outTotal: 420, inTotal: 35, minutesLeft: 91 })
+    st.state.value = 'connected'
+    const one = (id: string) => ({ ...st, id: ref<string | null>(id), deviceName: ref<string | null>(id) }) as Station
+    try {
+      const html = await render(WallView, {})
+      expect(text(html)).toBe(' 15:19 вівторок, 15 грудня Вийти Світла немає — дім працює від станції Заряд 62 % Заряду вистачить до 16:50 Віддає 420 W · отримує 35 W Торкніться екрана, щоб він не гас. Сценарії працюють, поки сторінка відкрита. ')
+      expect(html).toMatch(/data-block="wallCharge"/)
+      list.value = [one('POWER-0084'), one('POWER-0099')]
+      expect(text(await render(WallView, {}))).toBe(' 15:19 вівторок, 15 грудня Вийти Світла немає — дім працює від станцій POWER-0084 62 % вистачить до 16:50 POWER-0099 62 % вистачить до 16:50 Віддають 840 W · отримують 70 W Торкніться екрана, щоб він не гас. Сценарії працюють, поки сторінка відкрита. ')
+    } finally {
+      list.value = []
+      st.status.value = was
+      st.state.value = wasState
+    }
   })
 })

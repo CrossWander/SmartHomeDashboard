@@ -21,6 +21,10 @@ import StationChart from '../components/StationChart.vue'
 import StationFlowBlock from '../components/StationFlowBlock.vue'
 import StationSettingsCard from '../components/StationSettingsCard.vue'
 import type { Station } from '../devices/core/station'
+import WallCharge from '../components/wall/WallCharge.vue'
+import WallClock from '../components/wall/WallClock.vue'
+import WallFlow from '../components/wall/WallFlow.vue'
+import WallHeadline from '../components/wall/WallHeadline.vue'
 import type { Width } from './layout'
 
 export type BlockDef = {
@@ -67,8 +71,14 @@ export const BLOCKS: Record<string, BlockDef> = Object.fromEntries(
       { id: 'energyLosses', title: 'Втрати за тиждень', about: 'Що станція витратила сама на себе', component: EnergyLosses, station: true, widths: ANY },
       { id: 'energyCost', title: 'Вартість зарядки', about: 'Ціна зарядки від мережі, тариф і зони', component: EnergyCost, station: true, widths: ANY },
       { id: 'energyBattery', title: 'Батарея', about: 'Цикли й ємність батареї станції', component: EnergyBattery, station: true, widths: ANY },
+      // The wall's own: their text grows with the block, so they are only for the wall.
+      { id: 'wallClock', title: 'Годинник', about: 'Час і дата великими цифрами', component: WallClock, station: false, widths: ANY, screens: ['wall'] },
+      { id: 'wallHeadline', title: 'Заголовок', about: 'Є світло чи ні — одним рядком', component: WallHeadline, station: false, widths: ANY, screens: ['wall'] },
+      { id: 'wallCharge', title: 'Заряд і час', about: 'Заряд кожної станції і на скільки його вистачить', component: WallCharge, station: false, widths: ANY, screens: ['wall'] },
+      { id: 'wallFlow', title: 'Потоки', about: 'Скільки станції віддають і отримують, коли світло за графіком', component: WallFlow, station: false, widths: ANY, screens: ['wall'] },
     ] satisfies BlockDef[]
   ).map((b) => [b.id, b]),
 )
 
-export const known = (id: string): Width[] | undefined => BLOCKS[id]?.widths
+/** The widths of a block a grid can show; a wall's own block — none: the grid does not draw it. */
+export const known = (id: string): Width[] | undefined => ((BLOCKS[id]?.screens ?? ['grid']).includes('grid') ? BLOCKS[id].widths : undefined)
