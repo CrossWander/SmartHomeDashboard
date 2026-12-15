@@ -45,6 +45,7 @@ import WallView from './WallView.vue'
 import ConnectionInfo from './ConnectionInfo.vue'
 import StationScope from '../blocks/StationScope.vue'
 import { layouts, remove } from '../blocks/layout'
+import { wallLayout } from '../blocks/wall'
 import { draft, editing, startEditing, stopEditing } from '../blocks/editing'
 import EnergyToday from './energy/EnergyToday.vue'
 import EnergyWeek from './energy/EnergyWeek.vue'
@@ -1352,14 +1353,32 @@ describe('the wall from blocks', () => {
     const one = (id: string) => ({ ...st, id: ref<string | null>(id), deviceName: ref<string | null>(id) }) as Station
     try {
       const html = await render(WallView, {})
-      expect(text(html)).toBe(' 15:19 вівторок, 15 грудня Вийти Світла немає — дім працює від станції Заряд 62 % Заряду вистачить до 16:50 Віддає 420 W · отримує 35 W Торкніться екрана, щоб він не гас. Сценарії працюють, поки сторінка відкрита. ')
+      expect(text(html)).toBe(' 15:19 вівторок, 15 грудня Змінити Вийти Світла немає — дім працює від станції Заряд 62 % Заряду вистачить до 16:50 Віддає 420 W · отримує 35 W Торкніться екрана, щоб він не гас. Сценарії працюють, поки сторінка відкрита. ')
       expect(html).toMatch(/data-block="wallCharge"/)
       list.value = [one('POWER-0084'), one('POWER-0099')]
-      expect(text(await render(WallView, {}))).toBe(' 15:19 вівторок, 15 грудня Вийти Світла немає — дім працює від станцій POWER-0084 62 % вистачить до 16:50 POWER-0099 62 % вистачить до 16:50 Віддають 840 W · отримують 70 W Торкніться екрана, щоб він не гас. Сценарії працюють, поки сторінка відкрита. ')
+      expect(text(await render(WallView, {}))).toBe(' 15:19 вівторок, 15 грудня Змінити Вийти Світла немає — дім працює від станцій POWER-0084 62 % вистачить до 16:50 POWER-0099 62 % вистачить до 16:50 Віддають 840 W · отримують 70 W Торкніться екрана, щоб він не гас. Сценарії працюють, поки сторінка відкрита. ')
     } finally {
       list.value = []
       st.status.value = was
       st.state.value = wasState
+    }
+  })
+
+  test('a wall laid out freely draws its boxes, and only the blocks it knows', async () => {
+    wallLayout.value = [
+      { block: 'wallHeadline', x: 0, y: 0, w: 100, h: 20 },
+      { block: 'gone', x: 0, y: 20, w: 50, h: 50 },
+      { block: 'glossary', x: 50, y: 20, w: 50, h: 80 },
+    ]
+    try {
+      const html = await render(WallView, {})
+      expect(html).toMatch(/data-block="wallHeadline"/)
+      expect(html).not.toMatch(/data-block="wallClock"/) // today's parts are not drawn
+      expect(html).toMatch(/left:50%;top:20%;width:50%;height:80%;/)
+      expect(text(html)).toMatch(/Що означають ці слова\?/)
+      expect(text(html)).toMatch(/Змінити .*Вийти/)
+    } finally {
+      wallLayout.value = null
     }
   })
 })
