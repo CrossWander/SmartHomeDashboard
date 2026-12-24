@@ -5,12 +5,13 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { stationLabels, useStationInputs } from '../devices/core/overview'
 import { useStations } from '../devices/core/stations'
+import { activeSkin, blockView, placedOn } from '../skins/skins'
 import AddBlock from './AddBlock.vue'
 import BlockBar from './BlockBar.vue'
 import { dropIndex, dropPlace, type Box } from './drag'
 import { draft, editing, resetEditing, stopEditing } from './editing'
-import { add, columnsFor, layoutOf, layouts, move, remove, setStation, setWidth, span, type Columns, type Screen, type Width } from './layout'
-import { BLOCKS, known } from './registry'
+import { add, columnsFor, move, remove, setStation, setWidth, span, type Columns, type Screen, type Width } from './layout'
+import { BLOCKS } from './registry'
 import StationScope from './StationScope.vue'
 
 const props = defineProps<{ screen: Screen; mode: 'simple' | 'detail' }>()
@@ -25,7 +26,7 @@ const stationOptions = computed(() => list.value.flatMap((s) => (s.id.value ? [{
 
 const items = computed(() => {
   const many = inputs.value.length > 1
-  return (on.value ? draft.value : layoutOf(layouts.value, props.screen, known)).map((p, i) => {
+  return (on.value ? draft.value : placedOn(props.screen)).map((p, i) => {
     const def = BLOCKS[p.block]
     // Only on Огляд a block may name a station; the station page shows its own.
     const own = props.screen === 'home' && def.station
@@ -35,6 +36,7 @@ const items = computed(() => {
       key: `${i}:${p.block}:${p.station ?? ''}`,
       p,
       def,
+      view: blockView(activeSkin.value, p.block)!,
       st,
       name,
       own,
@@ -120,9 +122,8 @@ function dropAt(i: number) {
   void focusIn(Math.min(i, draft.value.length - 1), 'button')
 }
 function addBlock(id: string) {
-  const def = BLOCKS[id]
-  draft.value = add(draft.value, { block: id, width: Math.max(...def.widths) as Width })
-  said.value = `Додано «${def.title}» — ${draft.value.length} з ${draft.value.length}`
+  draft.value = add(draft.value, { block: id, width: Math.max(...blockView(activeSkin.value, id)!.widths) as Width })
+  said.value = `Додано «${BLOCKS[id].title}» — ${draft.value.length} з ${draft.value.length}`
   void focusIn(draft.value.length - 1, 'button')
 }
 // Dragging by a bar's handle. The pointer is followed frame by frame: near the window's edge the page scrolls, and the
@@ -202,7 +203,7 @@ function reset() {
               :title="it.def.title"
               :index="i"
               :count="items.length"
-              :widths="it.def.widths"
+              :widths="it.view.widths"
               :width="it.p.width"
               :stations="it.own && stationOptions.length ? stationOptions : undefined"
               :station="it.p.station"
@@ -223,10 +224,10 @@ function reset() {
                 <section v-if="it.def.needsReading && !it.st.status.value" class="card nodata">
                   <p>{{ it.name }}: немає даних</p>
                 </section>
-                <component :is="it.def.component" v-else v-bind="it.cardProps" />
+                <component :is="it.view.component" v-else v-bind="it.cardProps" />
               </StationScope>
             </template>
-            <component :is="it.def.component" v-else v-bind="it.cardProps" />
+            <component :is="it.view.component" v-else v-bind="it.cardProps" />
           </div>
         </div>
       </div>

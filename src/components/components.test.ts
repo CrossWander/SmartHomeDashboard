@@ -47,7 +47,9 @@ import StationScope from '../blocks/StationScope.vue'
 import { layouts, remove } from '../blocks/layout'
 import { wallLayout } from '../blocks/wall'
 import { BLOCKS } from '../blocks/registry'
-import { draft, editing, startEditing, stopEditing } from '../blocks/editing'
+import { draft, editing, resetEditing, startEditing, stopEditing } from '../blocks/editing'
+import { DEFAULT_LOOK, look } from '../skins/look'
+import { SKINS } from '../skins/skins'
 import EnergyToday from './energy/EnergyToday.vue'
 import EnergyWeek from './energy/EnergyWeek.vue'
 import EnergyLosses from './energy/EnergyLosses.vue'
@@ -1228,6 +1230,35 @@ describe('Огляд from blocks', () => {
     const html = await render(HomeView, { mode: 'simple' })
     expect(html).not.toMatch(/data-block="wallClock"/)
     expect(text(html)).toMatch(/Пристрої · /)
+  })
+
+  test('Огляд draws a block through the skin on screen, and a saved layout outlives a change of skin', async () => {
+    const was = { ...SKINS.halcyon }
+    layouts.value = { v: 2, home: [{ block: 'devices', width: 6 }] }
+    SKINS.halcyon.blocks = { devices: { component: { render: () => h('p', 'намальовано скіном') }, widths: [12] } }
+    SKINS.halcyon.defaults = { home: [{ block: 'now', width: 12 }] }
+    look.value = { ...DEFAULT_LOOK, skin: 'halcyon' }
+    try {
+      const drawn = text(await render(HomeView, { mode: 'simple' }))
+      expect(drawn).toMatch(/намальовано скіном/)
+      expect(drawn).not.toMatch(/Пристрої · /)
+      startEditing('home')
+      expect(draft.value).toEqual([{ block: 'devices', width: 12 }]) // the width the skin's card holds
+      stopEditing(false)
+      look.value = DEFAULT_LOOK
+      expect(text(await render(HomeView, { mode: 'simple' }))).toMatch(/Пристрої · /)
+      expect(layouts.value.home).toEqual([{ block: 'devices', width: 6 }])
+      // Nothing saved: the skin's own layout, and «Повернути як було» comes back to it.
+      look.value = { ...DEFAULT_LOOK, skin: 'halcyon' }
+      startEditing('home')
+      resetEditing()
+      const t = text(await render(HomeView, { mode: 'simple' }))
+      expect(t).toMatch(/Сонце/)
+      expect(t).not.toMatch(/намальовано скіном/)
+    } finally {
+      Object.assign(SKINS.halcyon, was)
+      look.value = DEFAULT_LOOK
+    }
   })
 
   test('a block of a station this device has not got is not drawn', async () => {

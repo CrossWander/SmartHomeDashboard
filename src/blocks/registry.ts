@@ -1,5 +1,5 @@
-// Every card a screen can be made of. A screen draws a block through here, not by importing the card: a skin will
-// swap the component of a block by its id.
+// Every card a screen can be made of. A screen draws a block through here, not by importing the card: a skin
+// (skins/skins.ts) swaps the component of a block by its id.
 import type { Component } from 'vue'
 import AttentionCard from '../components/AttentionCard.vue'
 import ConnectionInfo from '../components/ConnectionInfo.vue'
