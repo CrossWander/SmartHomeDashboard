@@ -17,8 +17,10 @@ import LookPanel from '../skins/LookPanel.vue'
 import AccountButton from './AccountButton.vue'
 
 const mode = defineModel<'simple' | 'detail'>('mode', { required: true })
-// editable: the screen whose blocks the pencil changes; none — the page has no layout to change.
-defineProps<{ page: string; editable?: Screen | null }>()
+// page: as in App.vue; a station's own page («device») is among the devices. editable: the screen whose blocks the pencil
+// changes; none — the page has no layout to change.
+const props = defineProps<{ page: string; editable?: Screen | null }>()
+const section = computed(() => (props.page === 'device' ? 'devices' : props.page))
 
 const now = ref(new Date())
 let tick = 0
@@ -37,7 +39,7 @@ const date = computed(() => DATE.format(now.value))
         <svg width="30" height="28" viewBox="40 56 432 400" aria-hidden="true"><path d="M256 92 L436 254 H392 V416 H120 V254 H76 Z" fill="#6AA8FF" stroke="#6AA8FF" stroke-width="36" stroke-linejoin="round" /><path d="M284 176 L196 300 H252 L230 388 L320 252 H264 Z" fill="#F2B84B" stroke="#F2B84B" stroke-width="14" stroke-linejoin="round" /></svg>Розумний дім
       </div>
       <nav aria-label="Розділи">
-        <a v-for="n in NAV" :key="n.id" :href="n.href" :aria-current="page === n.id ? 'page' : undefined">{{ n.label }}</a>
+        <a v-for="n in NAV" :key="n.id" :href="n.href" :aria-current="section === n.id ? 'page' : undefined">{{ n.label }}</a>
       </nav>
     </div>
     <div class="right" :class="{ tight: editable }">

@@ -47,6 +47,7 @@ import { layouts, remove } from '../blocks/layout'
 import { wallLayout } from '../blocks/wall'
 import { BLOCKS } from '../blocks/registry'
 import { draft, editing, resetEditing, startEditing, stopEditing } from '../blocks/editing'
+import HalcyonBar from '../skins/halcyon/HalcyonBar.vue'
 import LookPanel from '../skins/LookPanel.vue'
 import { DEFAULT_LOOK, look } from '../skins/look'
 import { SKINS } from '../skins/skins'
@@ -853,6 +854,49 @@ describe('HomeBar', () => {
     expect(text(detail)).toMatch(/Деталі/)
     expect(detail).toMatch(/<button[^>]*aria-label="Тема"[^>]*popovertarget="look"/)
     expect(detail).toMatch(/<div id="look" popover/)
+    expect(await render(HomeBar, { mode: 'simple', page: 'device' })).toMatch(/href="#devices" aria-current="page"/) // a station is among the devices
+  })
+})
+
+describe('HalcyonBar', () => {
+  const bar = (props: Record<string, unknown>) => render(HalcyonBar, { mode: 'simple', page: 'home', ...props })
+  const links = (html: string, nav: string) => [...(html.match(new RegExp(`<nav[^>]*aria-label="${nav}".*?</nav>`, 's'))?.[0] ?? '').matchAll(/<a([^>]*)>(.*?)<\/a>/gs)]
+
+  test('the rail links every section by its whole name and marks the one shown; a station is among the devices', async () => {
+    const rail = links(await bar({ page: 'energy' }), 'Розділи')
+    expect(rail.map(([, a]) => a.match(/href="([^"]*)"/)?.[1])).toEqual(['#', '#energy', '#devices', '#rooms', '#site'])
+    expect(rail.map(([, a]) => a.match(/aria-label="([^"]*)"/)?.[1])).toEqual(['Огляд', 'Енергія', 'Пристрої', 'Кімнати', 'Налаштування'])
+    expect(rail.map(([, a]) => /aria-current="page"/.test(a))).toEqual([false, true, false, false, false])
+    expect(links(await bar({ page: 'device' }), 'Розділи').map(([, a]) => /aria-current="page"/.test(a))).toEqual([false, false, true, false, false])
+  })
+
+  test('the pills: Огляд, every station by its name, Енергія, Стіна', async () => {
+    const { list, current, select } = useStations()
+    const one = (id: string) => ({ ...useStation(), id: ref<string | null>(id), deviceName: ref<string | null>(id) }) as Station
+    const was = current.value
+    list.value = [one('POWER-0084'), one('POWER-0099')]
+    select(list.value[1])
+    try {
+      const pills = links(await bar({ page: 'device' }), 'Швидкий перехід')
+      expect(pills.map(([, , t]) => text(t).trim())).toEqual(['Огляд', 'POWER-0084', 'POWER-0099', 'Енергія', 'Стіна'])
+      expect(pills.map(([, a]) => /aria-current="page"/.test(a))).toEqual([false, false, true, false, false])
+      expect(links(await bar({}), 'Швидкий перехід').map(([, a]) => /aria-current="page"/.test(a))).toEqual([true, false, false, false, false])
+    } finally {
+      list.value = []
+      select(was)
+    }
+    // No station yet: no pill for the one that is not there.
+    expect(links(await bar({}), 'Швидкий перехід').map(([, , t]) => text(t).trim())).toEqual(['Огляд', 'Енергія', 'Стіна'])
+  })
+
+  test('the pencil only where the layout can be changed; «Детально» says its state; the theme’s panel is there', async () => {
+    const html = await bar({ mode: 'detail', editable: 'home' })
+    expect(html).toMatch(/<button[^>]*aria-label="Змінити розкладку"/)
+    expect(html).toMatch(/<button[^>]*aria-label="Детально"[^>]*aria-pressed="true"/)
+    expect(html).toMatch(/<div id="look" popover/)
+    const plain = await bar({ editable: null })
+    expect(plain).not.toMatch(/Змінити розкладку/)
+    expect(plain).toMatch(/<button[^>]*aria-label="Детально"[^>]*aria-pressed="false"/)
   })
 })
 

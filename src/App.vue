@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch, type Component } from 'vue'
 import DevicePage, { DETAIL_ONLY, DEVICE_TABS, type Tab } from './components/DevicePage.vue'
 import DevicesSection from './components/DevicesSection.vue'
 import EnergyView from './components/EnergyView.vue'
@@ -8,13 +8,17 @@ import HomeView from './components/HomeView.vue'
 import SiteSettingsView from './components/SiteSettingsView.vue'
 import StationCheck from './components/StationCheck.vue'
 import WallView from './components/WallView.vue'
-import { look } from './skins/look'
+import HalcyonBar from './skins/halcyon/HalcyonBar.vue'
+import { look, type SkinId } from './skins/look'
 import { stopEditing } from './blocks/editing'
 import type { Screen } from './blocks/layout'
 import { asking } from './devices/core/station'
 import { useStations } from './devices/core/stations'
 import { LINK } from './devices/core/transfer'
 import { watchTitle } from './devices/core/tabTitle'
+
+// The top bar is each skin's own; the pages under it are the same.
+const BARS: Record<SkinId, Component> = { classic: HomeBar, halcyon: HalcyonBar }
 
 type Mode = 'simple' | 'detail'
 const mode = ref<Mode>(localStorage.getItem('smd-mode') === 'detail' ? 'detail' : 'simple')
@@ -97,7 +101,7 @@ const deviceTab = computed({
   <div :key="currentKey" class="page" :class="[`on-${route.page}`, { detail: mode === 'detail' }]">
     <WallView v-if="route.page === 'wall'" />
     <template v-else>
-      <HomeBar v-model:mode="mode" :page="route.page === 'device' ? 'devices' : route.page" :editable="editable" />
+      <component :is="BARS[look.skin]" v-model:mode="mode" :page="route.page" :editable="editable" />
       <!-- The page's own content: a landmark of its own, the header above it is the site's. -->
       <main class="content">
       <h1 v-if="TITLES[route.page]" class="sr-only">{{ TITLES[route.page] }}</h1>

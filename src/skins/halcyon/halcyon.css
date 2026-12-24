@@ -12,6 +12,13 @@
     radial-gradient(900px 600px at 105% 110%, var(--spot-2) 0%, transparent 60%);
 }
 
+/* Room for the rail at the left of the window, on a phone for the bar at its bottom; the wall has neither. At 1280 px the
+   page keeps the 1150 px its twelve columns need, with a scrollbar too. */
+:root[data-skin='halcyon'] #app:has(.hbar) { max-width: 1296px; padding: 14px 16px 40px 88px; }
+@media (max-width: 600px) {
+  :root[data-skin='halcyon'] #app:has(.hbar) { padding: 12px 14px calc(96px + env(safe-area-inset-bottom)); }
+}
+
 /* What is chosen is in the accent, on the small switches too (their raised button is the page's colour in some palettes);
    the knob of a switch reads on any accent; the wall's bar shows what is empty. «body» outweighs the cards' own rules. */
 :root[data-skin='halcyon'] body .seg button[aria-pressed='true'] { background: var(--accent); color: var(--ink); }
