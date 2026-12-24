@@ -356,7 +356,7 @@ const KEYS = [
 .titles { grid-column: span 24; height: 30px; }
 .tab { grid-column: span 24; height: 30px; }
 /* The row names stay put while the hours scroll under them on a phone, over the shade and the outages. */
-.rl { position: sticky; left: 0; z-index: 3; align-self: stretch; display: flex; align-items: center; background: var(--surface); font-size: 14px; color: var(--text-2); }
+.rl { position: sticky; left: 0; z-index: 3; align-self: stretch; display: flex; align-items: center; background: var(--surface-solid); font-size: 14px; color: var(--text-2); }
 .hour { padding: 6px 0 12px; text-align: center; font-size: 13px; color: var(--muted); }
 .icon { display: flex; justify-content: center; padding: 12px 0; }
 .soc { padding: 12px 0; text-align: center; font-size: 13px; font-weight: 600; }

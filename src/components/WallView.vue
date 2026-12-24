@@ -132,6 +132,6 @@ footer { font-size: 13px; }
 .edit { margin-top: auto; }
 .edit.up { order: -1; margin-top: 0; }
 .free footer { margin-top: auto; }
-.edit { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: min(100%, 760px); max-height: 80vh; overflow: auto; padding: 8px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line-2); box-shadow: 0 6px 20px rgb(0 0 0 / 0.25); }
+.edit { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: min(100%, 760px); max-height: 80vh; overflow: auto; padding: 8px; border-radius: 14px; background: var(--surface-solid); border: 1px solid var(--line-2); box-shadow: 0 6px 20px rgb(0 0 0 / 0.25); }
 .edit :deep(.add) { flex-basis: 100%; padding: 8px; }
 </style>

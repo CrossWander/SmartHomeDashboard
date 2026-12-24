@@ -255,5 +255,5 @@ function reset() {
 .nodata p { margin: 0; color: var(--text-2); }
 .lifted { opacity: 0.45; }
 .drop-line { position: fixed; z-index: 6; border-radius: 2px; background: var(--info); pointer-events: none; }
-.tools { position: sticky; top: 8px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line-2); box-shadow: 0 6px 20px rgb(0 0 0 / 0.25); }
+.tools { position: sticky; top: 8px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px; border-radius: 14px; background: var(--surface-solid); border: 1px solid var(--line-2); box-shadow: 0 6px 20px rgb(0 0 0 / 0.25); }
 </style>

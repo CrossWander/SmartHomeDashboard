@@ -24,7 +24,7 @@ onMounted(() => box.value?.showModal?.()) // modal: the page behind waits for th
 </template>
 
 <style scoped>
-.check { max-width: 420px; padding: 24px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--text); }
+.check { max-width: 420px; padding: 24px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface-solid); color: var(--text); }
 .check::backdrop { background: rgba(0, 0, 0, 0.55); }
 h2 { margin: 0 0 10px; }
 p { margin: 0 0 12px; line-height: 1.45; color: var(--text-2); }

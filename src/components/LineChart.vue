@@ -246,6 +246,6 @@ svg { display: block; touch-action: pan-y; }
 .bridge { fill: none; stroke-width: 1.5; stroke-dasharray: 4 4; opacity: 0.6; }
 .gap-note { position: absolute; display: flex; align-items: center; justify-content: center; padding: 0 8px; text-align: center; font-size: 12px; line-height: 1.3; color: var(--muted); overflow: hidden; pointer-events: none; }
 .cross { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
-.dot { stroke: var(--surface); stroke-width: 2; }
+.dot { stroke: var(--surface-solid); stroke-width: 2; }
 .tip { position: absolute; top: 8px; width: 150px; padding: 8px 10px; border-radius: 10px; background: var(--raised); border: 1px solid var(--line); font-size: 13px; pointer-events: none; }
 </style>

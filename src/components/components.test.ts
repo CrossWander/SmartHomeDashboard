@@ -32,7 +32,6 @@ import SiteSettingsView from './SiteSettingsView.vue'
 import TelegramCard from './TelegramCard.vue'
 import AccountButton from './AccountButton.vue'
 import HomeBar from './HomeBar.vue'
-import { shown } from './theme'
 import StationCheck from './StationCheck.vue'
 import { cloud } from '../devices/core/cloud/cloud'
 import DiagnosticsView from './DiagnosticsView.vue'
@@ -48,6 +47,7 @@ import { layouts, remove } from '../blocks/layout'
 import { wallLayout } from '../blocks/wall'
 import { BLOCKS } from '../blocks/registry'
 import { draft, editing, resetEditing, startEditing, stopEditing } from '../blocks/editing'
+import LookPanel from '../skins/LookPanel.vue'
 import { DEFAULT_LOOK, look } from '../skins/look'
 import { SKINS } from '../skins/skins'
 import EnergyToday from './energy/EnergyToday.vue'
@@ -844,20 +844,50 @@ describe('StationCheck', () => {
 })
 
 describe('HomeBar', () => {
-  test('one «Деталі» chip, pressed in the detailed view; the theme button offers the other theme', async () => {
+  test('one «Деталі» chip, pressed in the detailed view; the theme button opens the look’s panel', async () => {
     vi.stubGlobal('location', { search: '', hash: '' })
     const chip = /<button type="button" class="chip" aria-pressed="(\w+)"/
     expect((await render(HomeBar, { mode: 'simple', page: 'home' })).match(chip)?.[1]).toBe('false')
     const detail = await render(HomeBar, { mode: 'detail', page: 'home' })
     expect(detail.match(chip)?.[1]).toBe('true')
     expect(text(detail)).toMatch(/Деталі/)
-    expect(detail).toMatch(/aria-label="Світла тема"/) // no page in the tests: dark, as without a system preference
-    shown.value = 'light'
-    try {
-      expect(await render(HomeBar, { mode: 'simple', page: 'home' })).toMatch(/aria-label="Темна тема"/)
-    } finally {
-      shown.value = 'dark'
-    }
+    expect(detail).toMatch(/<button[^>]*aria-label="Тема"[^>]*popovertarget="look"/)
+    expect(detail).toMatch(/<div id="look" popover/)
+  })
+})
+
+describe('LookPanel', () => {
+  afterEach(() => (look.value = DEFAULT_LOOK))
+  const PALETTES = ['Modern', 'Night', 'Mono', 'Mission', 'Tactile', 'Dot', 'Minimal', 'Condensed', 'Glass', 'Monochrome', 'Porcelain']
+  const pressed = (html: string) => [...html.matchAll(/aria-pressed="true"[^>]*>(.*?)<\/button>/gs)].map((m) => text(m[1]).trim())
+
+  test('in Класичний it offers the skins and light or dark, no palettes', async () => {
+    const html = await render(LookPanel, {})
+    expect(text(html)).toMatch(/Halcyon .*Класичний .*Світла .*Темна .*Як у системі/)
+    expect(text(html)).not.toMatch(/Porcelain|Змінити кольори/)
+    expect(pressed(html)).toEqual(['Класичний', 'Як у системі'])
+  })
+
+  test('in Halcyon it lists the eleven palettes and the five colours, each as it is now', async () => {
+    look.value = { ...DEFAULT_LOOK, skin: 'halcyon', palette: 'dot', mode: 'dark', colors: { dot: { warn: '#7b61ff' }, modern: { ok: '#123456' } } }
+    const html = await render(LookPanel, {})
+    const t = text(html)
+    for (const p of PALETTES) expect(t).toContain(` ${p} `)
+    expect(t).toMatch(/Night лише темна/)
+    expect(pressed(html)).toEqual(['Halcyon', 'Темна', 'Dot'])
+    const colors = [...html.matchAll(/<label[^>]*>(.*?)<\/label>/gs)].map((m) => [text(m[1]).trim(), m[1].match(/value="(#\w+)"/)?.[1]])
+    // Dot's own accent, green, red and cyan; the user's «Без світла».
+    expect(colors).toEqual([['Акцент', '#ff6a50'], ['Світло є', '#5fcf8f'], ['Без світла', '#7b61ff'], ['Тривога', '#ff6b5e'], ['Вхід', '#6fd3ff']])
+    expect(t).toMatch(/Повернути кольори теми/)
+    look.value = { ...look.value, palette: 'glass' }
+    expect(text(await render(LookPanel, {}))).not.toMatch(/Повернути кольори теми/)
+  })
+
+  test('Night with «Світла» chosen says why it stays dark', async () => {
+    look.value = { ...DEFAULT_LOOK, skin: 'halcyon', palette: 'night', mode: 'light' }
+    expect(text(await render(LookPanel, {}))).toMatch(/У Night немає світлих кольорів/)
+    look.value = { ...look.value, mode: 'dark' }
+    expect(text(await render(LookPanel, {}))).not.toMatch(/немає світлих кольорів/)
   })
 })
 

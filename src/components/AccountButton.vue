@@ -50,7 +50,7 @@ const close = () => (open.value = false)
 .dot.syncing { background: var(--muted); }
 .dot.error { background: var(--warn); }
 /* Under the button where the browser can anchor it, else at the top right of the window. */
-.menu { display: none; position: fixed; inset: 72px 16px auto auto; margin: 0; width: max-content; max-width: min(320px, calc(100vw - 32px)); padding: 16px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); color: var(--text); box-shadow: 0 12px 32px rgb(0 0 0 / 45%); }
+.menu { display: none; position: fixed; inset: 72px 16px auto auto; margin: 0; width: max-content; max-width: min(320px, calc(100vw - 32px)); padding: 16px; border-radius: 14px; background: var(--surface-solid); border: 1px solid var(--line); color: var(--text); box-shadow: 0 12px 32px rgb(0 0 0 / 45%); }
 @supports (anchor-name: --a) {
   .menu { position-anchor: --account; inset: calc(anchor(bottom) + 8px) auto auto auto; right: anchor(right); }
 }

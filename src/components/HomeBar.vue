@@ -13,8 +13,8 @@ export const NAV = [
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { editing, startEditing } from '../blocks/editing'
 import type { Screen } from '../blocks/layout'
+import LookPanel from '../skins/LookPanel.vue'
 import AccountButton from './AccountButton.vue'
-import { shown, theme } from './theme'
 
 const mode = defineModel<'simple' | 'detail'>('mode', { required: true })
 // editable: the screen whose blocks the pencil changes; none — the page has no layout to change.
@@ -28,7 +28,6 @@ const TIME = new Intl.DateTimeFormat('uk-UA', { hour: '2-digit', minute: '2-digi
 const DATE = new Intl.DateTimeFormat('uk-UA', { weekday: 'short', day: 'numeric', month: 'long' })
 const time = computed(() => TIME.format(now.value))
 const date = computed(() => DATE.format(now.value))
-const dark = computed(() => shown.value === 'dark') // the button offers the other one
 </script>
 
 <template>
@@ -48,12 +47,7 @@ const dark = computed(() => shown.value === 'dark') // the button offers the oth
           <path v-if="mode === 'detail'" d="M5 12.5l4.5 4.5L19 7.5" /><path v-else d="M12 6v12M6 12h12" />
         </svg>Деталі
       </button>
-      <button type="button" class="theme" :aria-label="dark ? 'Світла тема' : 'Темна тема'" :title="dark ? 'Світла тема' : 'Темна тема'" @click="theme = dark ? 'light' : 'dark'">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <template v-if="dark"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></template>
-          <path v-else d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
-        </svg>
-      </button>
+      <LookPanel class="theme" />
       <button
         v-if="editable"
         type="button"
@@ -82,8 +76,8 @@ nav a[aria-current='page'] { background: var(--raised); color: var(--text); font
 .right { display: flex; align-items: center; gap: 14px; }
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 0 16px 0 12px; border-radius: 22px; background: transparent; color: var(--text); border: 1px solid var(--line-2); }
 .chip[aria-pressed='true'] { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); }
-.theme[aria-pressed='true'] { background: var(--raised); color: var(--text); }
-.theme { display: inline-flex; align-items: center; justify-content: center; width: 44px; padding: 0; background: transparent; color: var(--text-2); border: 1px solid var(--line); border-radius: 12px; }
+.right :deep(.theme) { display: inline-flex; align-items: center; justify-content: center; width: 44px; padding: 0; background: transparent; color: var(--text-2); border: 1px solid var(--line); border-radius: 12px; }
+.right :deep(.theme[aria-pressed='true']) { background: var(--raised); color: var(--text); }
 /* A phone with the pencil too: the buttons closer, so the date stays on one line. */
 @media (max-width: 400px) { .right.tight { gap: 8px; } }
 .clock { text-align: right; font-size: 13px; color: var(--muted); line-height: 1.3; }
