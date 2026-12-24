@@ -36,9 +36,9 @@ const stations = computed(() => {
       </a>
     </nav>
     <nav class="pills" aria-label="Швидкий перехід">
-      <a href="#" :aria-current="page === 'home' ? 'page' : undefined">Огляд</a>
+      <a class="twice" href="#" :aria-current="page === 'home' ? 'page' : undefined">Огляд</a>
       <a v-for="s in stations" :key="s.st.id.value!" href="#station" :aria-current="page === 'device' && s.st === current ? 'page' : undefined" @click="select(s.st)">{{ s.name }}</a>
-      <a href="#energy" :aria-current="page === 'energy' ? 'page' : undefined">Енергія</a>
+      <a class="twice" href="#energy" :aria-current="page === 'energy' ? 'page' : undefined">Енергія</a>
       <a href="#wall">Стіна</a>
     </nav>
     <div class="tools">
@@ -102,7 +102,10 @@ a:focus-visible { outline-offset: -2px; } /* inside: the pills are cut off at th
   .tools { gap: 6px; }
   .account { position: static; }
   .account :deep(.menu) { inset: 72px 14px auto auto; }
-  .pills { grid-area: 2 / 1 / auto / -1; justify-self: start; max-width: 100%; } /* under the row of the name and the buttons */
+  /* Under the name and the buttons, whole: what the bar below has too is left out, and what has no room in a row wraps. */
+  .pills { grid-area: 2 / 1 / auto / -1; justify-self: start; flex-wrap: wrap; border-radius: 25px; }
+  .pills a { padding: 0 14px; }
+  .pills .twice { display: none; }
   .rail { z-index: 6; left: 12px; right: 12px; top: auto; bottom: calc(12px + env(safe-area-inset-bottom)); width: auto; flex-direction: row; justify-content: space-between; gap: 0; padding: 6px; background: var(--surface-solid); box-shadow: 0 10px 30px rgb(0 0 0 / 30%); }
   .hbar:has(.who) .rail { padding-bottom: 6px; }
   .rail a { flex: 1 1 0; min-width: 0; width: auto; height: 50px; align-content: center; gap: 3px; border-radius: 14px; font-size: 11px; }

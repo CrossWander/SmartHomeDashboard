@@ -63,4 +63,10 @@ h1 { font-size: 26px; font-weight: 800; line-height: 1.25; letter-spacing: -0.01
 .v { font-family: var(--display); font-size: 26px; font-weight: 700; }
 .n { font-size: 12px; color: var(--muted); }
 p { margin: 0; }
+/* A 320 px phone: the three numbers whole, each in its column. */
+@media (max-width: 359px) {
+  .now { padding: 18px; }
+  .stats { gap: 8px; }
+  .v { font-size: 20px; }
+}
 </style>

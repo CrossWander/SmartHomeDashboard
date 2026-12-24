@@ -123,8 +123,9 @@ h3 span { font-weight: 500; color: var(--muted); }
 .who { display: flex; align-items: center; gap: 12px; }
 .icon { display: flex; align-items: center; justify-content: center; flex: none; width: 42px; height: 42px; border-radius: 12px; background: var(--raised); color: var(--text-2); }
 .names { flex: 1; min-width: 0; }
-.name { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sub { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Whole, on a second line when there is no room: its end is what tells two stations apart. */
+.name { font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
+.sub { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
 .state { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; }
 .state.ok { color: var(--ok); }
 .state.info { color: var(--info); }
