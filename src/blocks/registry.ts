@@ -48,9 +48,9 @@ export type BlockDef = {
 // Every card of the site works on a 320 px phone, but several lay out by the window, not by their box: in a quarter of a
 // wide grid they keep the wide layout and their numbers overlap. Those are offered no narrower than they hold (measured
 // in Chrome at 1070–1920 px); a narrower width kept from before snaps to the nearest one allowed.
-const ANY: Width[] = [1, 2, 3, 4]
-const HALF: Width[] = [2, 3, 4]
-const WIDE: Width[] = [3, 4]
+const ANY: Width[] = [3, 4, 6, 8, 9, 12]
+const HALF: Width[] = [6, 8, 9, 12]
+const WIDE: Width[] = [9, 12]
 const withMode = ({ mode }: { mode: 'simple' | 'detail' }) => ({ mode })
 
 export const BLOCKS: Record<string, BlockDef> = Object.fromEntries(

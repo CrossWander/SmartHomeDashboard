@@ -1197,7 +1197,7 @@ describe('StationScope', () => {
 })
 
 describe('Огляд from blocks', () => {
-  afterEach(() => (layouts.value = { v: 1 }))
+  afterEach(() => (layouts.value = { v: 2 }))
   const at = (t: string, re: RegExp) => t.search(re)
 
   test('Огляд by default shows its cards in today’s order', async () => {
@@ -1208,30 +1208,30 @@ describe('Огляд from blocks', () => {
   })
 
   test('the same block twice renders twice', async () => {
-    layouts.value = { v: 1, home: [{ block: 'devices', width: 4 }, { block: 'devices', width: 4 }] }
+    layouts.value = { v: 2, home: [{ block: 'devices', width: 12 }, { block: 'devices', width: 12 }] }
     expect(text(await render(HomeView, { mode: 'simple' })).match(/Пристрої · /g)).toHaveLength(2)
   })
 
   test('a card laid out by the window is not offered narrower than it holds', () => {
     // Measured in Chrome at 1070–1920 px: narrower, its numbers overlap or its table runs into the next column.
     const narrowest = (id: string) => Math.min(...BLOCKS[id].widths)
-    expect(['now', 'schedule', 'detailPanel', 'metrics', 'energyLosses', 'energyBattery'].map(narrowest)).toEqual([2, 2, 3, 2, 2, 2])
+    expect(['now', 'schedule', 'detailPanel', 'metrics', 'energyLosses', 'energyBattery'].map(narrowest)).toEqual([6, 6, 9, 6, 6, 6])
   })
 
   test('a block this build does not know is left out, the rest drawn', async () => {
-    layouts.value = { v: 1, home: [{ block: 'weather', width: 4 }, { block: 'devices', width: 4 }] }
+    layouts.value = { v: 2, home: [{ block: 'weather', width: 12 }, { block: 'devices', width: 12 }] }
     expect(text(await render(HomeView, { mode: 'simple' }))).toMatch(/Пристрої · /)
   })
 
   test('a wall block in a grid layout is not drawn', async () => {
-    layouts.value = { v: 1, home: [{ block: 'wallClock', width: 4 }, { block: 'devices', width: 4 }] }
+    layouts.value = { v: 2, home: [{ block: 'wallClock', width: 12 }, { block: 'devices', width: 12 }] }
     const html = await render(HomeView, { mode: 'simple' })
     expect(html).not.toMatch(/data-block="wallClock"/)
     expect(text(html)).toMatch(/Пристрої · /)
   })
 
   test('a block of a station this device has not got is not drawn', async () => {
-    layouts.value = { v: 1, home: [{ block: 'outages', width: 4, station: 'NOPE' }, { block: 'devices', width: 4 }] }
+    layouts.value = { v: 2, home: [{ block: 'outages', width: 12, station: 'NOPE' }, { block: 'devices', width: 12 }] }
     const t = text(await render(HomeView, { mode: 'simple' }))
     expect(t).not.toMatch(/Останні відключення/)
     expect(t).toMatch(/Пристрої · /)
@@ -1242,7 +1242,7 @@ describe('Огляд from blocks', () => {
     const one = (id: string) => ({ ...useStation(), id: ref<string | null>(id), deviceName: ref<string | null>(id) }) as Station
     list.value = [one('POWER-0084'), one('POWER-0099')]
     try {
-      layouts.value = { v: 1, home: [{ block: 'outages', width: 4, station: 'POWER-0099' }] }
+      layouts.value = { v: 2, home: [{ block: 'outages', width: 12, station: 'POWER-0099' }] }
       expect(text(await render(HomeView, { mode: 'simple' }))).toMatch(/POWER-0099 Останні відключення/)
     } finally {
       list.value = []
@@ -1251,7 +1251,7 @@ describe('Огляд from blocks', () => {
 })
 
 describe('Станція from blocks', () => {
-  afterEach(() => (layouts.value = { v: 1 }))
+  afterEach(() => (layouts.value = { v: 2 }))
   const inOrder = (t: string, res: RegExp[]) => {
     const at = res.map((re) => t.search(re))
     expect(at.every((i) => i >= 0)).toBe(true)
@@ -1302,7 +1302,7 @@ describe('Енергія cards as blocks', () => {
 describe('editing a layout', () => {
   afterEach(() => {
     stopEditing(false)
-    layouts.value = { v: 1 }
+    layouts.value = { v: 2 }
   })
 
   test('the pencil shows only where the layout can be changed', async () => {
@@ -1329,7 +1329,7 @@ describe('editing a layout', () => {
   })
 
   test('a block of a removed station is said so in edit mode, and not drawn outside it', async () => {
-    layouts.value = { v: 1, home: [{ block: 'outages', width: 4, station: 'NOPE' }] }
+    layouts.value = { v: 2, home: [{ block: 'outages', width: 12, station: 'NOPE' }] }
     expect(text(await render(HomeView, { mode: 'simple' }))).not.toMatch(/NOPE/)
     startEditing('home')
     expect(text(await render(HomeView, { mode: 'simple' }))).toMatch(/Станцію «NOPE» прибрано/)
@@ -1339,7 +1339,7 @@ describe('editing a layout', () => {
     startEditing('home')
     draft.value = remove(draft.value, 0)
     stopEditing(false)
-    expect(layouts.value).toEqual({ v: 1 })
+    expect(layouts.value).toEqual({ v: 2 })
     startEditing('home')
     draft.value = remove(draft.value, 0)
     stopEditing(true)

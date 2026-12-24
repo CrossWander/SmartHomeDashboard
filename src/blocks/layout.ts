@@ -2,58 +2,64 @@
 // like the other settings of the house. Pure apart from `layouts`, which reads and writes the key.
 import { ref, watch } from 'vue'
 
-export type Width = 1 | 2 | 3 | 4
+/** Twelfths of the page: a quarter, a third, a half, two thirds, three quarters, all of it. */
+export type Width = 3 | 4 | 6 | 8 | 9 | 12
 /** station: the id (Bluetooth name) of the station the block shows; none — the current one. */
 export type Placed = { block: string; width: Width; station?: string }
 export type Screen = 'home' | 'station' | 'stationDetail'
-export type Layouts = { v: 1; home?: Placed[]; station?: Placed[]; stationDetail?: Placed[] }
+export type Layouts = { v: 2; home?: Placed[]; station?: Placed[]; stationDetail?: Placed[] }
 
 const SCREENS: Screen[] = ['home', 'station', 'stationDetail']
 
 /** Today's pages: a screen not changed by the user looks as it did before blocks. */
 export const DEFAULTS: Record<Screen, Placed[]> = {
   home: [
-    { block: 'now', width: 4 },
-    { block: 'attention', width: 4 },
-    { block: 'schedule', width: 4 },
-    { block: 'devices', width: 4 },
+    { block: 'now', width: 12 },
+    { block: 'attention', width: 12 },
+    { block: 'schedule', width: 12 },
+    { block: 'devices', width: 12 },
   ],
   station: [
-    { block: 'flow', width: 4 },
-    { block: 'outages', width: 4 },
-    { block: 'glossary', width: 4 },
+    { block: 'flow', width: 12 },
+    { block: 'outages', width: 12 },
+    { block: 'glossary', width: 12 },
   ],
   stationDetail: [
-    { block: 'detailPanel', width: 4 },
-    { block: 'stationChart', width: 4 },
-    { block: 'metrics', width: 3 },
-    { block: 'connection', width: 1 },
-    { block: 'stationSettings', width: 1 },
+    { block: 'detailPanel', width: 12 },
+    { block: 'stationChart', width: 12 },
+    { block: 'metrics', width: 9 },
+    { block: 'connection', width: 3 },
+    { block: 'stationSettings', width: 3 },
     // ¾ under the table: a quarter here would drop into the hole under the shorter table, leaving ½ empty beside it.
-    { block: 'events', width: 3 },
+    { block: 'events', width: 9 },
   ],
 }
 
-/** Only the shape: broken JSON, another version or a screen that is not a list are dropped. The blocks are checked by layoutOf. */
+/** v: 1 counted the width in quarters, 1 to 4. */
+const inTwelfths = (list: Placed[]) => list.map((p) => (typeof p?.width === 'number' ? { ...p, width: (p.width * 3) as Width } : p))
+
+/** Only the shape: broken JSON, a later version or a screen that is not a list are dropped. The blocks are checked by layoutOf. */
 export function readLayouts(raw: string | null): Layouts {
+  const ls: Layouts = { v: 2 }
   try {
     const o = JSON.parse(raw ?? 'null')
-    if (!o || o.v !== 1) return { v: 1 }
-    const ls: Layouts = { v: 1 }
-    for (const s of SCREENS) if (Array.isArray(o[s])) ls[s] = o[s]
-    return ls
+    if (o?.v === 1 || o?.v === 2) for (const s of SCREENS) if (Array.isArray(o[s])) ls[s] = o.v === 1 ? inTwelfths(o[s]) : o[s]
   } catch {
-    return { v: 1 }
+    // broken: every screen by default
   }
+  return ls
 }
 
-/** The blocks of a screen that this version of the site knows, each in a width it allows. */
-export function layoutOf(ls: Layouts, screen: Screen, known: (block: string) => Width[] | undefined): Placed[] {
-  const list = ls[screen] ?? DEFAULTS[screen]
+/**
+ * The blocks of a screen that can be drawn, each in a width it allows; defaults: what the screen shows until the user
+ * changes it.
+ */
+export function layoutOf(ls: Layouts, screen: Screen, known: (block: string) => Width[] | undefined, defaults: Placed[] = DEFAULTS[screen]): Placed[] {
+  const list = ls[screen] ?? defaults
   return list.flatMap((p) => {
     const widths = typeof p?.block === 'string' ? known(p.block) : undefined
     if (!widths?.length) return []
-    const want = typeof p.width === 'number' ? p.width : 4
+    const want = typeof p.width === 'number' ? p.width : 12
     const width = widths.reduce((best, w) => (Math.abs(w - want) < Math.abs(best - want) ? w : best))
     return [{ block: p.block, width, ...(typeof p.station === 'string' ? { station: p.station } : {}) }]
   })
@@ -75,17 +81,18 @@ export function setStation(list: Placed[], i: number, station?: string): Placed[
 export const add = (list: Placed[], p: Placed): Placed[] => [...list, p]
 export const remove = (list: Placed[], i: number): Placed[] => list.filter((_, j) => j !== i)
 
-/** Columns a block takes: on a narrower grid a wide one takes them all. */
-export const span = (width: Width, cols: 1 | 2 | 4): number => Math.min(width, cols)
-/** Columns for a grid this wide: a quarter or a half no narrower than a 320 px phone's page (288 px) gives a card. */
-export const columnsFor = (px: number): 1 | 2 | 4 => (px >= 1150 ? 4 : px >= 600 ? 2 : 1)
+export type Columns = 1 | 2 | 12
+/** Columns a block takes: its twelfths on the widest grid; of two, a third or a quarter takes one, a wider block both. */
+export const span = (width: Width, cols: Columns): number => (cols === 12 ? width : cols === 2 && width > 4 ? 2 : 1)
+/** Columns for a grid this wide: a quarter of the twelve or one of two, no narrower than a 320 px phone's page (288 px) gives a card. */
+export const columnsFor = (px: number): Columns => (px >= 1150 ? 12 : px >= 600 ? 2 : 1)
 
 const KEY = 'smd-layout'
 function read(): Layouts {
   try {
     return readLayouts(localStorage.getItem(KEY))
   } catch {
-    return { v: 1 }
+    return { v: 2 }
   }
 }
 

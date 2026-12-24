@@ -15,7 +15,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ move: [by: -1 | 1]; width: [w: Width]; station: [id: string | undefined]; remove: []; grab: [e: PointerEvent] }>()
 
-const WIDTH: Record<Width, string> = { 1: '¼ ширини', 2: '½ ширини', 3: '¾ ширини', 4: 'Уся ширина' }
+const WIDTH: Record<Width, string> = { 3: '¼ ширини', 4: '⅓ ширини', 6: '½ ширини', 8: '⅔ ширини', 9: '¾ ширини', 12: 'Уся ширина' }
 const onStation = (e: Event) => emit('station', (e.target as HTMLSelectElement).value || undefined)
 const onWidth = (e: Event) => emit('width', Number((e.target as HTMLSelectElement).value) as Width)
 </script>

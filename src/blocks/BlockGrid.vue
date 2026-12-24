@@ -9,7 +9,7 @@ import AddBlock from './AddBlock.vue'
 import BlockBar from './BlockBar.vue'
 import { dropIndex, dropPlace, type Box } from './drag'
 import { draft, editing, resetEditing, stopEditing } from './editing'
-import { add, columnsFor, layoutOf, layouts, move, remove, setStation, setWidth, span, type Screen, type Width } from './layout'
+import { add, columnsFor, layoutOf, layouts, move, remove, setStation, setWidth, span, type Columns, type Screen, type Width } from './layout'
 import { BLOCKS, known } from './registry'
 import StationScope from './StationScope.vue'
 
@@ -47,7 +47,7 @@ const items = computed(() => {
 
 const ROW = 4 // px: a block ends at most this much lower than its content
 const grid = ref<HTMLElement>()
-const cols = ref<1 | 2 | 4>(4)
+const cols = ref<Columns>(12)
 const gap = ref(0)
 const heights = reactive<Record<string, number>>({})
 const packed = computed(() => items.value.some((it) => span(it.p.width, cols.value) < cols.value))
