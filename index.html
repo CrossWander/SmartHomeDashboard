@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0E1013">
 <meta name="description" content="Заряд станції FOSSiBOT і до котрої години його вистачить">
-<!-- The theme before the first paint, else a light one flashes dark; components/theme.ts keeps it after. -->
-<script>try{var t=localStorage.getItem('smd-theme');document.documentElement.dataset.theme=t==='light'||t==='dark'?t:matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'}catch(e){}</script>
+<!-- The look before the first paint, else a light one flashes dark and a palette the classic colours; skins/look.ts keeps it after. -->
+<script>try{var s=localStorage,j=function(k){try{return JSON.parse(s.getItem(k))}catch(e){}},l=j('smd-look'),r=document.documentElement,h=!!l&&l.skin==='halcyon',p=l&&l.palette||'modern',t=l?l.mode:s.getItem('smd-theme');t=h&&p==='night'?'dark':t==='light'||t==='dark'?t:matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';r.dataset.theme=t;r.dataset.skin=h?'halcyon':'classic';r.dataset.palette=p;var v=h&&(j('smd-look-vars')||{})[t]||{};for(var k in v)r.style.setProperty(k,v[k])}catch(e){}</script>
 <link rel="icon" href="/SmartHomeDashboard/favicon.ico" sizes="48x48">
 <link rel="icon" href="/SmartHomeDashboard/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/SmartHomeDashboard/apple-touch-icon-180x180.png">
