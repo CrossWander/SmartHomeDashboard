@@ -27,6 +27,9 @@ import { outageLine } from './OutagesCard.vue'
 import RunwayCard from './RunwayCard.vue'
 import ScheduleCard from './ScheduleCard.vue'
 import ScenarioList from './ScenarioList.vue'
+import ScenarioTiles from './ScenarioTiles.vue'
+import BatteryDial from './BatteryDial.vue'
+import { permission, useScenarios } from '../devices/core/scenarios'
 import SettingsView from './SettingsView.vue'
 import SiteSettingsView from './SiteSettingsView.vue'
 import TelegramCard from './TelegramCard.vue'
@@ -373,6 +376,80 @@ describe('ScenarioList', () => {
     const html = await render(ScenarioList, { mode: 'simple' })
     expect(html.match(/role="switch"/g)).toHaveLength(9)
     expect(text(html)).toMatch(/^ ?Станція повідомила про помилку/)
+  })
+})
+
+describe('ScenarioTiles', () => {
+  const tiles = (html: string) => [...html.matchAll(/<button([^>]*)>(.*?)<\/button>/gs)].map(([, a, t]) => [text(t).trim(), /aria-pressed="true"/.test(a)])
+
+  test('the four main notifications as tiles, each with its state; the rest by the link', async () => {
+    const { rules } = useScenarios()
+    const rule = (id: string) => rules.value.find((r) => r.id === id)!
+    const was = rules.value.map((r) => r.on)
+    for (const id of ['grid-lost', 'grid-back', 'low']) rule(id).on = true
+    rule('charged').on = false
+    try {
+      const html = await render(ScenarioTiles, {})
+      expect(tiles(html)).toEqual([['Світло зникло увімкнено', true], ['Світло є увімкнено', true], ['Мало заряду нижче 20 %', true], ['Повний заряд вимкнено', false]])
+      expect(text(html)).toMatch(/Сценарії 3 з 4 увімкнено/)
+      expect(html).toMatch(/<a[^>]*href="#site"[^>]*aria-label="Усі сценарії"/)
+      rule('low').on = false
+      expect(tiles(await render(ScenarioTiles, {}))[2]).toEqual(['Мало заряду вимкнено', false])
+      // Its field emptied in «Налаштування»: switched on, it still never fires.
+      rule('low').on = true
+      Object.assign(rule('low').when[0], { pct: '' })
+      expect(tiles(await render(ScenarioTiles, {}))[2]).toEqual(['Мало заряду вкажіть поріг', true])
+    } finally {
+      Object.assign(rule('low').when[0], { pct: 20 })
+      rules.value.forEach((r, i) => (r.on = was[i]))
+    }
+  })
+  test('nowhere to send them yet: said, with the way to allow it', async () => {
+    const was = permission.value
+    try {
+      permission.value = 'default'
+      expect(text(await render(ScenarioTiles, {}))).toMatch(/Сповіщення ще не дозволені — нічого не прийде\. Дозволити/)
+      telegram.value = { token: 't', chat: '1', name: 'n' }
+      expect(text(await render(ScenarioTiles, {}))).not.toMatch(/не дозволені/)
+      telegram.value = { token: '', chat: '', name: '' }
+      permission.value = 'granted'
+      expect(text(await render(ScenarioTiles, {}))).not.toMatch(/не дозволені/)
+    } finally {
+      telegram.value = { token: '', chat: '', name: '' }
+      permission.value = was
+    }
+  })
+})
+
+describe('BatteryDial', () => {
+  const dial = (s: ReturnType<typeof status> | null, o: Record<string, unknown> = {}) => {
+    const st = { ...useStation(), status: ref(s), settings: ref(settings), live: ref(true), lastUpdate: ref(new Date(2026, 11, 24, 15, 19).getTime()), deviceName: ref('POWER-0084'), ...o } as unknown as Station
+    return renderToString(createSSRApp({ render: () => h(StationScope, { station: st }, () => h(BatteryDial)) }))
+  }
+  const lit = (html: string) => (html.match(/<line[^>]*class="on"/g) ?? []).length
+
+  test('the charge as a dial of sixty ticks, how long it lasts, and what comes in, goes out and where it stops', async () => {
+    const html = await dial(status({ soc: 41, outTotal: 420, minutesLeft: 146 }))
+    expect(text(html)).toMatch(/Батарея .*Від батареї 41 % до 17:45 · 0,84 kWh 0 W Вхід 420 W Вихід 100 % Межа/)
+    expect(html.match(/<line/g)).toHaveLength(61)
+    expect(lit(html)).toBe(25) // 0, 1⅔ … 40 %
+    expect(html).toMatch(/class="[^"]*\bwarn\b/)
+  })
+  test('charging: when it is full, or at its limit; on the grid with nothing to charge — no time', async () => {
+    const charging = { gridHz: 50, acIn: 600, inTotal: 600, outTotal: 50, minutesToFull: 190 }
+    expect(text(await dial(status({ soc: 62, ...charging })))).toMatch(/Заряджається 62 % повна о 18:29 · 1,27 kWh/)
+    expect(text(await dial(status({ soc: 62, ...charging }), { settings: ref({ ...settings, chargeLimit: 80 }) }))).toMatch(/до 80 % о 18:29 · 1,27 kWh .* 80 % Межа/)
+    expect(text(await dial(status({ soc: 100, gridHz: 50, acIn: 50, inTotal: 50, outTotal: 50 })))).toMatch(/Від мережі 100 % 2,05 kWh/)
+  })
+  test('over two days: said so, never a clock of the wrong day; empty: no tick is lit', async () => {
+    expect(text(await dial(status({ soc: 80, outTotal: 10, minutesLeft: 60 * 60 })))).toMatch(/80 % понад 2 доби · 1,64 kWh/)
+    expect(lit(await dial(status({ soc: 0 })))).toBe(0)
+  })
+  test('old numbers say so; the limit not read yet is a dash', async () => {
+    const t = text(await dial(status({ soc: 41, outTotal: 420, minutesLeft: 146 }), { live: ref(false), settings: ref(null) }))
+    expect(t).toMatch(/Немає зв’язку 41 %/)
+    expect(t).toMatch(/це дані на 15:19/)
+    expect(t).toMatch(/— Межа/)
   })
 })
 
@@ -1434,6 +1511,23 @@ describe('Огляд from blocks', () => {
     } finally {
       Object.assign(SKINS.halcyon, was)
       look.value = DEFAULT_LOOK
+    }
+  })
+
+  test('Halcyon’s new blocks are the site’s own: a layout holding them draws in «Класичний» too', async () => {
+    const { current, list, select } = useStations()
+    const was = current.value
+    list.value = [{ ...useStation(), id: ref('POWER-0084'), status: ref(status({ soc: 41, outTotal: 420, minutesLeft: 146 })), live: ref(true) } as unknown as Station]
+    select(list.value[0])
+    try {
+      layouts.value = { v: 2, home: [{ block: 'scenarios', width: 4 }, { block: 'battery', width: 4 }] }
+      expect(look.value.skin).toBe('classic')
+      expect(text(await render(HomeView, { mode: 'simple' }))).toMatch(/Сценарії .*Батарея .*41 %/)
+      const titles = Object.values(BLOCKS).map((b) => b.title)
+      expect(titles.filter((t, i) => titles.indexOf(t) !== i)).toEqual([]) // edit mode tells blocks apart by the title
+    } finally {
+      list.value = []
+      select(was)
     }
   })
 

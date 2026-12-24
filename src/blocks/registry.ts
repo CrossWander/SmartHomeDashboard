@@ -2,6 +2,7 @@
 // (skins/skins.ts) swaps the component of a block by its id.
 import type { Component } from 'vue'
 import AttentionCard from '../components/AttentionCard.vue'
+import BatteryDial from '../components/BatteryDial.vue'
 import ConnectionInfo from '../components/ConnectionInfo.vue'
 import DetailPanelBlock from '../components/DetailPanelBlock.vue'
 import DevicesSection from '../components/DevicesSection.vue'
@@ -16,6 +17,7 @@ import Glossary from '../components/Glossary.vue'
 import MetricsTable from '../components/MetricsTable.vue'
 import NowCard from '../components/NowCard.vue'
 import OutagesCard from '../components/OutagesCard.vue'
+import ScenarioTiles from '../components/ScenarioTiles.vue'
 import ScheduleCard from '../components/ScheduleCard.vue'
 import StationChart from '../components/StationChart.vue'
 import StationFlowBlock from '../components/StationFlowBlock.vue'
@@ -60,6 +62,8 @@ export const BLOCKS: Record<string, BlockDef> = Object.fromEntries(
       { id: 'attention', title: 'Потребує уваги', about: 'Що зі станціями потребує уваги; коли нічого — не видно', component: AttentionCard, station: false, widths: ANY },
       { id: 'schedule', title: 'Графік відключень', about: 'Графік ДТЕК і заряд станцій по годинах', component: ScheduleCard, station: false, widths: HALF, props: ({ stations }) => ({ stations, askQueue: true }) },
       { id: 'devices', title: 'Пристрої', about: 'Картки всіх станцій', component: DevicesSection, station: false, widths: ANY, props: withMode },
+      { id: 'scenarios', title: 'Сценарії', about: 'Головні сповіщення плитками: увімкнути чи вимкнути дотиком', component: ScenarioTiles, station: false, widths: [4, 6, 8, 9, 12] },
+      { id: 'battery', title: 'Заряд батареї', about: 'Заряд шкалою, на скільки вистачить, вхід, вихід і межа', component: BatteryDial, station: true, needsReading: true, widths: ANY },
       { id: 'flow', title: 'Потоки енергії', about: 'Схема потоків енергії станції', component: StationFlowBlock, station: true, needsReading: true, widths: ANY },
       { id: 'outages', title: 'Відключення', about: 'Останні відключення, які бачила станція', component: OutagesCard, station: true, widths: ANY },
       { id: 'glossary', title: 'Словничок', about: 'Що означають слова на сторінці станції', component: Glossary, station: false, widths: ANY },

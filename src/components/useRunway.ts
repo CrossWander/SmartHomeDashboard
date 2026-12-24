@@ -1,10 +1,11 @@
-// What the runway card and the «Потоки енергії» card both say: how long the charge lasts, and whether it
-// reaches the power return the user typed in. One place, so the two never count differently.
+// What the runway card, the «Потоки енергії» card and the dial say: how long the charge lasts, whether it reaches the
+// power return the user typed in, and what the station runs from. One place, so they never count differently.
 import { computed, ref, watch } from 'vue'
 import { returnClock, returnIsScheduled, returnMoment, setReturnClock } from '../devices/core/powerReturn'
 import { useSchedule } from '../devices/core/schedule'
 import { clock, dayClock, formatDuration, headline, runwayOf, vsPowerReturn } from '../devices/core/runway'
 import type { BatteryDraw } from '../devices/core/energy'
+import { flowOf } from '../devices/fossibot/flow'
 import type { Status } from '../devices/fossibot/protocol'
 
 const LONG = 48 * 60
@@ -56,5 +57,14 @@ export function useRunway(p: { status: Status; stale?: boolean; asOf?: number | 
   })
   // The queue whose schedule gave the time, while nothing is typed: the field says where it came from.
   const scheduled = computed(() => (returnIsScheduled(clockNow.value) ? useSchedule().queue.value : ''))
-  return { returnAt, runway, head, big, grid, vs, sub, scheduled }
+  const state = computed(() => {
+    const f = flowOf(p.status, p.limit)
+    if (p.stale) return { text: 'Немає зв’язку', tone: 'muted' }
+    // Says the same as the heading: a few watts from the battery are still «Від батареї», and the sun carrying the load is not «Без навантаження».
+    if (f.net < -4 || runway.value.kind === 'discharging') return { text: 'Від батареї', tone: 'warn' }
+    if (f.net > 4) return { text: p.status.balancing ? 'Вирівнює комірки' : 'Заряджається', tone: 'info' }
+    if (f.grid.on) return { text: 'Від мережі', tone: 'ok' }
+    return f.solar.on && f.outW > 0 ? { text: 'Від сонця', tone: 'ok' } : { text: 'Без навантаження', tone: 'muted' }
+  })
+  return { returnAt, runway, head, big, grid, vs, sub, scheduled, state }
 }

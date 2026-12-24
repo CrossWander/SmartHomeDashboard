@@ -17,18 +17,10 @@ import { useRunway } from './useRunway'
 // draw: what the battery really gives over the last 30 minutes, when it is counted; instant: the same now, from the station's forecast.
 const props = defineProps<{ status: Status; stale?: boolean; asOf?: number | null; limit?: number; draw?: BatteryDraw | null; instant?: BatteryDraw | null }>()
 const flow = computed(() => flowOf(props.status, props.limit))
-const { returnAt, runway, head, grid, vs, sub, scheduled } = useRunway(props)
+const { returnAt, runway, head, grid, vs, sub, scheduled, state } = useRunway(props)
 const { drawLine, idleHint } = useDrawLines(props)
 
-const state = computed(() => {
-  const f = flow.value
-  if (props.stale) return { text: 'Немає зв’язку', tone: 'muted' }
-  // Says the same as the heading: a few watts from the battery are still «Від батареї», and the sun carrying the load is not «Без навантаження».
-  if (f.net < -4 || runway.value.kind === 'discharging') return { text: 'Від батареї', tone: 'warn' }
-  if (f.net > 4) return { text: props.status.balancing ? 'Вирівнює комірки' : 'Заряджається', tone: 'info' }
-  if (f.grid.on) return { text: 'Від мережі', tone: 'ok' }
-  return f.solar.on && f.outW > 0 ? { text: 'Від сонця', tone: 'ok' } : { text: 'Без навантаження', tone: 'muted' }
-})
+
 const battery = computed(() => {
   const n = flow.value.net
   // What the appliances take, not the battery's loss: next to «З батареї йде» the two would read as one number.
