@@ -24,6 +24,9 @@ const nameOf = (st: unknown) => labels.value[inputs.value.findIndex((x) => x.st 
 // The stations a block on Огляд may be set to: those that have joined (they have an id).
 const stationOptions = computed(() => list.value.flatMap((s) => (s.id.value ? [{ id: s.id.value, name: nameOf(s) }] : [])))
 
+// The new visitor: a card of the station there is not yet has nothing to say on Огляд.
+const nobody = computed(() => props.screen === 'home' && inputs.value.every((x) => x.input.blank))
+
 const items = computed(() => {
   const many = inputs.value.length > 1
   return (on.value ? draft.value : placedOn(props.screen)).map((p, i) => {
@@ -221,7 +224,7 @@ function reset() {
           <!-- No whitespace text in .inner: an empty one must match :empty. Vue drops whitespace that holds a line break. -->
           <div class="inner" :inert="on || undefined">
             <template v-if="it.def.station">
-              <StationScope v-if="it.st" :station="it.st">
+              <StationScope v-if="it.st && !nobody" :station="it.st">
                 <p v-if="it.label" class="who">{{ it.label }}</p>
                 <section v-if="it.def.needsReading && !it.st.status.value" class="card nodata">
                   <p>{{ it.name }}: немає даних</p>

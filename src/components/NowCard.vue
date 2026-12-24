@@ -67,6 +67,7 @@ p { margin: 0; }
 @media (max-width: 359px) {
   .now { padding: 18px; }
   .stats { gap: 8px; }
+  .k { font-size: 12px; }
   .v { font-size: 20px; }
 }
 </style>

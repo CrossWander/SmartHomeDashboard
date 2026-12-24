@@ -39,6 +39,13 @@ function onTints(v: Record<string, string>) {
     for (const b of ['--ok-bg', '--warn-bg', '--warn-soft', '--band']) expect(contrast(v[a], v[b]), `${a} on ${b}`).toBeGreaterThanOrEqual(4.5)
 }
 
+test.each(ALL)('%s %s: a tile filled with a status reads at both its ends, in any colour the user picks', (p, m) => {
+  for (const edits of [{}, { ok: '#777777', warn: '#767676' }, { ok: '#ffffff', warn: '#000000' }]) {
+    const v = skinVars(p, m, edits)
+    for (const k of ['ok', 'warn']) for (const end of [`--${k}-fill`, `--${k}-lit`]) expect(contrast(v[`--on-${k}`], v[end]), `${end} ${v[end]}`).toBeGreaterThanOrEqual(4.5)
+  }
+})
+
 test('the empty part of a bar shows on the page and on a card, in every palette', () => {
   for (const [p, m] of ALL) {
     const t = PALETTES[p].modes[m]!

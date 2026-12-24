@@ -51,6 +51,9 @@ import { wallLayout } from '../blocks/wall'
 import { BLOCKS } from '../blocks/registry'
 import { draft, editing, resetEditing, startEditing, stopEditing } from '../blocks/editing'
 import HalcyonBar from '../skins/halcyon/HalcyonBar.vue'
+import HalcyonAttention from '../skins/halcyon/HalcyonAttention.vue'
+import HalcyonDevices from '../skins/halcyon/HalcyonDevices.vue'
+import HalcyonEnergyWeek from '../skins/halcyon/HalcyonEnergyWeek.vue'
 import HalcyonNow from '../skins/halcyon/HalcyonNow.vue'
 import HalcyonScheduleCompact from '../skins/halcyon/HalcyonScheduleCompact.vue'
 import LookPanel from '../skins/LookPanel.vue'
@@ -979,7 +982,7 @@ describe('HalcyonBar', () => {
   })
 })
 
-describe('Halcyon’s «Зараз» and «Світло по годинах»', () => {
+describe('Halcyon’s «Огляд»', () => {
   // On line, on battery since 13:00, every minute recorded; what the station spends itself is known from the samples.
   const from = new Date(2026, 11, 24, 13, 0).getTime()
   const station = () =>
@@ -991,7 +994,7 @@ describe('Halcyon’s «Зараз» and «Світло по годинах»', 
     }) as unknown as Station
   const off = (...hours: [number, number][]) => Array.from({ length: 48 }, (_, i) => !hours.some(([a, b]) => i / 2 >= a && i / 2 < b))
   // At 15:19 in the queue 14.1: an outage 13–17 now, 00–02 tomorrow.
-  async function show(c: Component, props: Record<string, unknown>, st?: Station, days: Record<string, boolean[]> = { '2026-12-24': off([13, 17]), '2026-12-25': off([0, 2]) }, state: 'ok' | 'emergency' = 'ok') {
+  async function show(c: Component, props: Record<string, unknown>, st?: Station | Station[], days: Record<string, boolean[]> = { '2026-12-24': off([13, 17]), '2026-12-25': off([0, 2]) }, state: 'ok' | 'emergency' = 'ok') {
     vi.useFakeTimers({ now: new Date(2026, 11, 24, 15, 19).getTime() })
     const { list, current, select } = useStations()
     const was = current.value
@@ -1002,8 +1005,8 @@ describe('Halcyon’s «Зараз» and «Світло по годинах»', 
     sch.state.value = state
     ownSamples('card-test', true).value = Array(10).fill(45)
     if (st) {
-      list.value = [st]
-      select(st)
+      list.value = [st].flat()
+      select(list.value[0])
     }
     try {
       return await render(c, props)
@@ -1067,9 +1070,107 @@ describe('Halcyon’s «Зараз» and «Світло по годинах»', 
     expect(none).toMatch(/<a href="#site"[^>]*>Налаштуваннях<\/a>/)
     expect(text(await show(HalcyonScheduleCompact, { stations: [] }, undefined, {}))).toMatch(/черга 14\.1 Завантажую графік…/)
   })
-  test('Halcyon draws them on «Огляд», the compact card down to a third of the page', () => {
-    expect(SKINS.halcyon.blocks.now?.widths).toEqual([8, 9, 12])
-    expect(SKINS.halcyon.blocks.schedule?.widths).toEqual([4, 6, 8, 9, 12])
+  // The second one, not named by the user either: charging through the cloud, another device holds its Bluetooth.
+  const second = () =>
+    Object.assign(station(), {
+      id: ref('POWER-0099'), deviceName: ref('POWER-0099'), state: ref('idle'),
+      status: ref(status({ soc: 78, gridHz: 50, acIn: 400, inTotal: 400, outTotal: 50, minutesToFull: 190 })),
+    })
+
+  test('a tile per station: what it runs on, the charge and the power, for how long and by what link; «Додати станцію»', async () => {
+    const html = await show(HalcyonDevices, { mode: 'simple' }, [station(), second()])
+    const tiles = [...html.matchAll(/<a class="([^"]*)" href="([^"]*)"[^>]*>(.*?)<\/a>/gs)].map((m) => [m[1].split(' ').sort().join(' '), m[2], text(m[3]).trim()])
+    expect(tiles).toEqual([
+      ['tile warm', '#station', 'Від батареї 41 % Заряд 200 W Вихід POWER-0084 вистачить до 17:45 · Bluetooth'],
+      ['green tile', '#station', 'Заряджається 78 % Заряд +400 W Вхід POWER-0099 повна о 18:29 · з хмари'],
+    ])
+    expect(text(html)).toMatch(/Станції і пристрої 2 з 2 на зв’язку/)
+    expect(text(html)).toMatch(/Додати станцію виберіть її у списку Bluetooth/)
+    expect(text(html)).not.toMatch(/Home Assistant|Мережа/)
+    expect(text(await show(HalcyonDevices, { mode: 'detail' }, station()))).toMatch(/Вхід 0 W Вихід 200 W Мережа немає bluetooth: POWER-0084/)
+  })
+  test('a station that wants a look says so on its tile; one off line is neither warm nor green', async () => {
+    const low = Object.assign(station(), { status: ref(status({ soc: 12, outTotal: 200, minutesLeft: 12 })) })
+    const gone = Object.assign(second(), { live: ref(false), lastUpdate: ref(null) })
+    const html = await show(HalcyonDevices, { mode: 'simple' }, [low, gone])
+    expect(text(html)).toMatch(/1 з 2 на зв’язку .*Потребує уваги 12 %/)
+    expect(html).toMatch(/<a class="tile" /)
+  })
+  test('no station yet: only the tile to add one', async () => {
+    const blank = Object.assign(station(), { status: ref(null), state: ref('idle'), live: ref(false), id: ref(null), deviceName: ref(null), history: ref([]) })
+    expect(text(await show(HalcyonDevices, { mode: 'simple' }, blank)).trim()).toBe('Станції і пристрої + Додати станцію виберіть її у списку Bluetooth')
+  })
+
+  test('the week: what the station gave in seven days, a bar a day, and the day picked in figures', async () => {
+    const st = station()
+    const html = await show({ render: () => h(StationScope, { station: st }, () => h(HalcyonEnergyWeek)) }, {}, st)
+    const t = text(html)
+    expect(t).toMatch(/Енергія за 7 днів 0,46 kWh віддала станція 200 W зараз/) // 139 min at 200 W
+    const bars = [...html.matchAll(/<button([^>]*)>(.*?)<\/button>/gs)].map(([, a, x]) => [text(x).trim(), /aria-pressed="true"/.test(a), /\bnone\b/.test(a)])
+    expect(bars.map((b) => b[0])).toEqual(['— Пт', '— Сб', '— Нд', '— Пн', '— Вт', '— Ср', '0,5 Чт'])
+    expect(bars.map((b) => b[1])).toEqual([false, false, false, false, false, false, true])
+    expect(bars.map((b) => b[2])).toEqual([true, true, true, true, true, true, false])
+    expect(t).toMatch(/Сьогодні записано 2 год 19 хв Віддала станція 0,46 kWh Прийняла 0,00 kWh Без світла 2 год 19 хв/)
+  })
+
+  test('a week with nothing recorded has no total, not a zero', async () => {
+    const st = Object.assign(station(), { history: ref([]) })
+    expect(text(await show({ render: () => h(StationScope, { station: st }, () => h(HalcyonEnergyWeek)) }, {}, st))).toMatch(/за 7 днів — віддала станція/)
+  })
+
+  test('the new visitor sees no cards of a station there is not', async () => {
+    look.value = { ...DEFAULT_LOOK, skin: 'halcyon' }
+    try {
+      const blank = Object.assign(station(), { status: ref(null), state: ref('idle'), live: ref(false), id: ref(null), deviceName: ref(null), history: ref([]) })
+      const t = text(await show(HomeView, { mode: 'simple' }, blank))
+      expect(t).toMatch(/Станцій ще немає/)
+      expect(t).toMatch(/Додати станцію/)
+      expect(t).not.toMatch(/немає даних|за 7 днів/)
+    } finally {
+      look.value = DEFAULT_LOOK
+    }
+  })
+
+  test('what wants a look, and under it only what the site knows of itself', async () => {
+    const low = Object.assign(station(), { status: ref(status({ soc: 12, outTotal: 200, minutesLeft: 12 })) })
+    cloud.state.value = 'on'
+    cloud.synced.value = new Date(2026, 11, 24, 15, 15).getTime()
+    try {
+      const html = await show(HalcyonAttention, {}, low)
+      const t = text(html)
+      expect(t).toMatch(/Потрібна увага Станція .* Відкрити/)
+      expect(html).toMatch(/<a[^>]*href="#station"[^>]*>Відкрити<\/a>/)
+      expect(t).toMatch(/Bluetooth на зв’язку Хмара синхронізовано о 15:15 Telegram не налаштовано/)
+      expect(t).not.toMatch(/Резервна копія/)
+      // Not everything answers: «Усе гаразд» would be said of what nobody sees.
+      expect(text(await show(HalcyonAttention, {}, [Object.assign(station(), { status: ref(status({ soc: 90, gridHz: 50 })) }), Object.assign(second(), { live: ref(false) })]))).toMatch(/^\s*Зв’язок Bluetooth 1 з 2 на зв’язку/)
+      cloud.state.value = 'error'
+      expect(text(await show(HalcyonAttention, {}, station(), {}))).toMatch(/^\s*Зв’язок .*Хмара не синхронізується/)
+      cloud.state.value = 'off' // built without the cloud's keys: no row to promise one
+      const calm = text(await show(HalcyonAttention, {}, station(), {}))
+      expect(calm).toMatch(/Усе гаразд/)
+      expect(calm).not.toMatch(/Хмара|Відкрити/)
+    } finally {
+      cloud.state.value = 'off'
+      cloud.synced.value = null
+    }
+  })
+
+  test('laid out by default as in the mockup: the hero with the schedule and the scenarios, then the rest', async () => {
+    look.value = { ...DEFAULT_LOOK, skin: 'halcyon' }
+    try {
+      const t = text(await show(HomeView, { mode: 'simple' }, station()))
+      const order = [/Четвер, 24 грудня/, /Світло по годинах/, /Сценарії/, /Станції і пристрої/, /Батарея/, /Енергія/, /Усе гаразд|Потрібна увага/].map((re) => t.search(re))
+      expect(order.every((i) => i >= 0)).toBe(true)
+      expect(order).toEqual([...order].sort((a, b) => a - b))
+    } finally {
+      look.value = DEFAULT_LOOK
+    }
+    expect(SKINS.halcyon.defaults.home?.map((p) => [p.block, p.width])).toEqual([
+      ['now', 8], ['schedule', 4], ['scenarios', 4], ['devices', 8], ['battery', 4], ['energyWeek', 8], ['attention', 4],
+    ])
+    // Each holds the width it is given there.
+    for (const p of SKINS.halcyon.defaults.home!) expect((SKINS.halcyon.blocks[p.block]?.widths ?? BLOCKS[p.block].widths), p.block).toContain(p.width)
   })
 })
 

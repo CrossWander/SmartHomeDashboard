@@ -1,10 +1,11 @@
 <script setup lang="ts">
 // "Пристрої" of mockup 1: device cards by group — a card per station; Home Assistant devices will come in as the same DeviceCard.
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { stationCard, useStationInputs } from '../devices/core/overview'
 import { useStations } from '../devices/core/stations'
 import { arcPath } from '../devices/fossibot/flow'
 import { flowView } from './flowView'
+import { useAddStation } from './useAddStation'
 
 defineProps<{ mode: 'simple' | 'detail' }>()
 const stations = useStations()
@@ -26,16 +27,7 @@ const ARC = { r: 44, c: 48, minDeg: 14 }
 const dash = (soc: number) => `${((soc / 100) * CIRC).toFixed(1)} ${CIRC.toFixed(1)}`
 const ringColor = (soc: number) => (soc <= 20 ? 'var(--err-fill)' : 'var(--ok-fill)')
 
-// Another station: picked in the browser's device list right from here (the list opens only on a tap), then opened.
-const adding = ref(false)
-const addError = ref('')
-async function add() {
-  adding.value = true
-  const why = await stations.add()
-  adding.value = false
-  addError.value = why ?? ''
-  if (why === null) location.hash = '#station'
-}
+const { adding, error: addError, add } = useAddStation()
 
 // Status icons of the mockup, by tone.
 const ICON = {

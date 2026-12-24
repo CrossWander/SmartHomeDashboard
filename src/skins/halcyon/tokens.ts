@@ -34,6 +34,8 @@ export function skinVars(id: PaletteId, mode: 'light' | 'dark', edits: Edits): R
   // Lines and the empty part of a bar, to show both on the page and on a card. Counted from the text over the one of the
   // two nearer to it: in some palettes surface-2 is the very colour of the page.
   const under = contrast(t.text, card) < contrast(t.text, t.bg) ? card : t.bg
+  // A tile filled with a status: black or white on it, and its lit corner away from those words, so they read on both ends.
+  const lit = (c: string) => mix(inkOn(c) === '#000000' ? '#ffffff' : '#000000', c, 22)
   const infoText = text(info)
   const accentText = text(edits.accent ?? t['accent-text'])
   const font = fontStack(p.font)
@@ -60,11 +62,15 @@ export function skinVars(id: PaletteId, mode: 'light' | 'dark', edits: Edits): R
     '--muted-2': neutral(t.faint),
     '--ok': text(ok, okPanel),
     '--ok-fill': ok,
+    '--ok-lit': lit(ok),
+    '--on-ok': inkOn(ok),
     '--ok-dim': tint(ok, 45),
     '--ok-bg': okPanel,
     '--ok-line': tint(ok, 40),
     '--warn': text(warn, warnPanel),
     '--warn-fill': warn,
+    '--warn-lit': lit(warn),
+    '--on-warn': inkOn(warn),
     '--warn-bg': warnPanel,
     '--warn-line': tint(warn, 40),
     '--warn-soft': warnPanel,

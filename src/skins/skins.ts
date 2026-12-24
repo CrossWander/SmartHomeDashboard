@@ -4,6 +4,9 @@
 import { computed, type Component } from 'vue'
 import { DEFAULTS, layoutOf, layouts, type Placed, type Screen, type Width } from '../blocks/layout'
 import { BLOCKS, known } from '../blocks/registry'
+import HalcyonAttention from './halcyon/HalcyonAttention.vue'
+import HalcyonDevices from './halcyon/HalcyonDevices.vue'
+import HalcyonEnergyWeek from './halcyon/HalcyonEnergyWeek.vue'
 import HalcyonNow from './halcyon/HalcyonNow.vue'
 import HalcyonScheduleCompact from './halcyon/HalcyonScheduleCompact.vue'
 import { look, type SkinId } from './look'
@@ -19,8 +22,21 @@ export const SKINS: Record<SkinId, Skin> = {
     blocks: {
       now: { component: HalcyonNow, widths: [8, 9, 12] },
       schedule: { component: HalcyonScheduleCompact, widths: [4, 6, 8, 9, 12] },
+      devices: { component: HalcyonDevices, widths: [6, 8, 9, 12] },
+      energyWeek: { component: HalcyonEnergyWeek, widths: [4, 6, 8, 9, 12] },
+      attention: { component: HalcyonAttention, widths: [4, 6, 8, 9, 12] },
     },
-    defaults: {},
+    defaults: {
+      home: [
+        { block: 'now', width: 8 },
+        { block: 'schedule', width: 4 },
+        { block: 'scenarios', width: 4 },
+        { block: 'devices', width: 8 },
+        { block: 'battery', width: 4 },
+        { block: 'energyWeek', width: 8 },
+        { block: 'attention', width: 4 },
+      ],
+    },
   },
   classic: { id: 'classic', title: 'Класичний', blocks: {}, defaults: {} },
 }

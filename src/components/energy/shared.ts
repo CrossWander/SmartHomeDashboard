@@ -12,7 +12,7 @@ export function useMinute() {
   return now
 }
 
-export const num = (v: number) => v.toFixed(2).replace('.', ',')
+export const num = (v: number, digits = 2) => v.toFixed(digits).replace('.', ',')
 export const kwh = (v: number) => `${num(v)} kWh`
 /** «Сьогодні», «Учора», «Пн, 8 груд.»: the day of a moment, capitalised. */
 export function dayName(t: number, now: number) {
