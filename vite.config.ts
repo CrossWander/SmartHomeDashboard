@@ -56,10 +56,11 @@ export default defineConfig({
       strategies: 'injectManifest',
       srcDir: 'src',
       filename: 'sw.ts',
-      // Fonts only for Latin and Cyrillic: the app must look the same offline. Not Firebase (170 KB gzipped): only a
+      // Fonts only for Latin and Cyrillic, and only those every page has: the app must look the same offline (a palette's
+      // own font sw.ts keeps once it is used). Not Firebase (170 KB gzipped): only a
       // device that signed in fetches it, and the cloud needs the network anyway.
       injectManifest: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg}', '**/*-{latin,cyrillic}-wght-normal-*.woff2'],
+        globPatterns: ['**/*.{js,css,html,ico,png,svg}', '**/{inter,manrope}-{latin,cyrillic}-wght-normal-*.woff2'],
         globIgnores: ['**/firebase-*.js'],
       },
       // The globs above already take every icon: listing them again only doubled entries in the precache list.

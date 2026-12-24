@@ -2,6 +2,8 @@
 // device only (smd-look): neither the account nor the settings link carries it, a phone, a computer and the wall may want
 // different ones. index.html sets it before the first paint; the old smd-theme is read until a look is stored.
 import { ref, watch } from 'vue'
+import { PALETTES, type Font } from './halcyon/palettes'
+import { skinVars } from './halcyon/tokens'
 
 export type SkinId = 'classic' | 'halcyon'
 export const PALETTE_IDS = ['modern', 'night', 'mono', 'mission', 'tactile', 'dot', 'minimal', 'condensed', 'glass', 'monochrome', 'porcelain'] as const
@@ -68,12 +70,42 @@ export const look = ref<Look>(read())
 /** The mode on screen now. */
 export const shown = ref<'light' | 'dark'>('dark')
 
+// A palette's font is fetched when the palette is shown; each falls back to Inter until then, and for good where it has
+// no Cyrillic.
+const FONTS: Record<NonNullable<Font>, () => Promise<unknown>> = {
+  figtree: () => import('@fontsource-variable/figtree/wght.css'),
+  'jetbrains-mono': () => import('@fontsource-variable/jetbrains-mono/wght.css'),
+  nunito: () => import('@fontsource-variable/nunito/wght.css'),
+  doto: () => import('@fontsource-variable/doto/wght.css'),
+}
+
+// Both modes' colours of the palette, for index.html to put in place before the first paint.
+const VARS = 'smd-look-vars'
+function paint(root: HTMLElement) {
+  const { skin, palette, colors } = look.value
+  const edits = colors[palette] ?? {}
+  const both = skin === 'halcyon' ? { light: skinVars(palette, 'light', edits), dark: skinVars(palette, 'dark', edits) } : null
+  const vars: Record<string, string> = both?.[shown.value] ?? {}
+  // Nothing else sets variables on <html>: what is there and not in the palette is of the look before.
+  for (const k of [...root.style]) if (k.startsWith('--') && !(k in vars)) root.style.removeProperty(k)
+  for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v)
+  try {
+    if (both) localStorage.setItem(VARS, JSON.stringify(both))
+    else localStorage.removeItem(VARS)
+  } catch {
+    // the next visit paints a moment later
+  }
+  const font = both && PALETTES[palette].font
+  if (font) FONTS[font]().catch(() => {}) // no network: Inter
+}
+
 const systemLight = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: light)') : null
 function apply() {
   shown.value = shownOf(look.value, !!systemLight?.matches)
   if (typeof document === 'undefined') return // the tests render without a page
   const root = document.documentElement
   Object.assign(root.dataset, { theme: shown.value, skin: look.value.skin, palette: look.value.palette })
+  paint(root)
   // The browser's bar on a phone takes the page's background; a frame later, when the dev server has put the styles in.
   requestAnimationFrame(() =>
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(root).getPropertyValue('--bg').trim()),

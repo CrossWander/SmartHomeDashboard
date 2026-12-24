@@ -19,6 +19,18 @@ addPlugins([
 precacheAndRoute(self.__WB_MANIFEST)
 cleanupOutdatedCaches()
 registerRoute(new NavigationRoute(createHandlerBoundToURL('index.html')))
+// The font of a palette (skins/look.ts) is not among them: it is fetched when the palette is first chosen, and kept.
+registerRoute(
+  ({ url, sameOrigin }) => sameOrigin && url.pathname.endsWith('.woff2'),
+  async ({ request }) => {
+    const kept = await caches.open('smd-fonts')
+    const hit = await kept.match(request)
+    if (hit) return hit
+    const r = await fetch(request)
+    if (await whole(r)) await kept.put(request, r.clone())
+    return r
+  },
+)
 // A new version takes over at once (registerType autoUpdate): a page left white by a bad one heals on the next reload.
 void self.skipWaiting()
 clientsClaim()

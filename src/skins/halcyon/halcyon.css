@@ -1,0 +1,26 @@
+/* What Halcyon changes on every page. Its colours, font and corners come as variables on <html> (tokens.ts). */
+
+/* The page lit from above and from its lower corner. Fixed: on a long page the light stays on the screen. */
+:root[data-skin='halcyon'] body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(1400px 700px at 50% -20%, var(--spot-1) 0%, transparent 65%),
+    radial-gradient(900px 600px at 105% 110%, var(--spot-2) 0%, transparent 60%);
+}
+
+/* Glass: brighter spots behind cards that let them through; where the browser cannot blur, the cards are solid. */
+:root[data-skin='halcyon'][data-palette='glass'] body::before {
+  background:
+    radial-gradient(900px 620px at 12% 0%, var(--spot-1) 0%, transparent 70%),
+    radial-gradient(900px 700px at 96% 88%, var(--spot-2) 0%, transparent 70%);
+}
+@supports (backdrop-filter: blur(1px)) {
+  :root[data-skin='halcyon'][data-palette='glass'] .card { backdrop-filter: blur(14px); }
+}
+@supports not (backdrop-filter: blur(1px)) {
+  :root[data-skin='halcyon'][data-palette='glass'] { --surface: var(--surface-solid) !important; }
+}

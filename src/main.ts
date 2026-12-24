@@ -9,6 +9,7 @@ import { LINK, applySettings, readSettingsLink, settingsQuestion } from './devic
 import '@fontsource-variable/inter/wght.css'
 import '@fontsource-variable/manrope/wght.css'
 import './styles.css'
+import './skins/halcyon/halcyon.css'
 import './components/theme'
 
 // A settings link from another device: asked, put in place, and the site opens afresh on its «Налаштування».
