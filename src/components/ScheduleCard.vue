@@ -5,14 +5,16 @@
 // field for it: the user did not find it in «Налаштування». «Змінити чергу» opens the same field with the queue in it. The chevron
 // folds it to now and the next two things that happen, one setting for every page. «Фактично»: today as the stations saw
 // it, against the schedule.
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { actualDay, factWeek, loadFactDays } from '../devices/core/actual'
-import { batteryOf, chargePlan, houseForecast, type Battery, type ChargePlan } from '../devices/core/hourly'
+import { chargePlan, type ChargePlan } from '../devices/core/hourly'
 import { clock } from '../devices/core/runway'
 import { when } from '../devices/core/scenarios'
 import { lightAt, useSchedule, validQueue } from '../devices/core/schedule'
 import type { Station } from '../devices/core/station'
+import { chargeWhy, dayEndOf, dayPos, scheduleProblem } from './scheduleCompact'
 import { scheduleFolded } from './scheduleFolded'
+import { useHouseForecast } from './useHouseForecast'
 
 const props = defineProps<{ stations: Station[]; askQueue?: boolean }>()
 const { queue, days, fetched, state } = useSchedule()
@@ -35,12 +37,7 @@ function setQueue() {
   editing.value = false
 }
 
-const now = ref(Date.now())
-let tick = 0
-onMounted(() => (tick = window.setInterval(() => (now.value = Date.now()), 60_000)))
-onUnmounted(() => clearInterval(tick))
-
-const batteries = computed(() => props.stations.map((st) => batteryOf(st, now.value, days.value)).filter((b): b is Battery => b !== null))
+const { now, batteries, f } = useHouseForecast(() => props.stations)
 const many = computed(() => props.stations.length > 1)
 // The marker at now: with every station switched off its charge is the one last seen, so it says when — another day in full.
 const nowLabel = computed(() => {
@@ -48,26 +45,7 @@ const nowLabel = computed(() => {
   if (seen === null) return `зараз ${clock(new Date(now.value))}`
   return `востаннє ${new Date(seen).toDateString() === new Date(now.value).toDateString() ? clock(new Date(seen)) : when(seen, now.value)}`
 })
-// The house's charge at a past minute, from the stations' recorded minutes; null when none of them was recorded then.
-// A station read once a minute, not held (a background tab's timers wake once a minute), lands a minute or two off.
-const NEAR = [0, -1, 1, -2, 2].map((k) => k * 60_000)
-const recorded = computed(() => {
-  const maps = props.stations.map((st) => ({ cap: st.driver.capacityWh, soc: new Map(st.history.value.map((p) => [p.t, p.soc])) }))
-  return (t: number) => {
-    let wh = 0
-    let cap = 0
-    for (const m of maps) {
-      const s = NEAR.map((d) => m.soc.get(t + d)).find((v) => v !== undefined)
-      if (s !== undefined) (wh += s * m.cap), (cap += m.cap)
-    }
-    return cap ? Math.round(wh / cap) : null
-  }
-})
-const f = computed(() => {
-  const live = props.stations.filter((st) => st.status.value && st.live.value)
-  const lightNow = live.length ? live.some((st) => st.status.value!.gridHz > 0) : null
-  return houseForecast(days.value, now.value, lightNow, batteries.value, recorded.value)
-})
+
 // While there is power and an outage ahead: what each grid charge power gives by it, station by station.
 const plans = computed(() => {
   const by = f.value.chargeBy
@@ -92,16 +70,8 @@ const chain = computed(() => {
   const since = fact.value?.since
   return since != null && c[0]?.icon === 'off' ? [{ ...c[0], when: `зараз · з ${clock(new Date(since))}` }, ...c.slice(1)] : c
 })
-// The day's end by the calendar: 23 or 25 hours on the days the clocks change.
-const dayEnd = computed(() => (view.value ? new Date(view.value.start).setDate(new Date(view.value.start).getDate() + 1) : 0))
-// Where a moment falls by the clock, not by the time gone by: the columns are the 24 hours of the clock, also on
-// the days it is moved (by elapsed time an outage at 08:00 would sit under 07:00 the day the clocks go forward).
-const pos = (t: number) => {
-  if (t <= view.value.start) return 0
-  if (t >= dayEnd.value) return 100
-  const d = new Date(t)
-  return ((d.getHours() * 60 + d.getMinutes()) / 1440) * 100
-}
+const dayEnd = computed(() => (view.value ? dayEndOf(view.value.start) : 0))
+const pos = (t: number) => dayPos(t, view.value.start)
 const at = (t: number) => `${pos(t)}%`
 const span = (from: number, to: number) => `${pos(to) - pos(from)}%`
 const nowAt = computed(() => (view.value && now.value >= view.value.start && now.value < dayEnd.value ? at(now.value) : null))
@@ -122,24 +92,8 @@ onMounted(toNow)
 // Each source on its own: a getter making a new array would fire at every reading and pull the day back under the finger.
 watch([dayIdx, () => f.value.days.length, scheduleFolded], toNow)
 
-// With no hours to show: loading, failed, emergency outages, or no such queue.
-const problem = computed(() => {
-  if (state.value === 'no-queue') return `У графіку ДнЕМ немає черги ${queue.value}.`
-  if (f.value.days.length) return ''
-  if (state.value === 'error') return 'Не вдалося завантажити графік. Спробую знову за 15 хв.'
-  if (state.value === 'emergency') return 'Діють екстрені відключення — графіка зараз немає, світло можуть вимкнути будь-коли.'
-  return fetched.value ? 'Графіка на сьогодні ще немає.' : 'Завантажую графік…'
-})
-
-// No station connected here ever (a new visitor who typed the queue): there is none to be off line.
-const noStation = computed(() => !props.stations.some((st) => st.deviceName.value))
-const why = computed(() =>
-  noStation.value
-    ? 'Підключіть станцію — і тут буде її заряд по годинах.'
-    : f.value.charge === 'offline'
-    ? `${many.value ? 'Жодна станція не на зв’язку' : 'Станція не на зв’язку'} з сайтом — тому заряд далі не рахую. Підключіть її, і він з’явиться тут.`
-    : 'Ще не знаю, скільки станція бере сама, — заряд далі порахую після першого відключення, яке побачить сайт.',
-)
+const problem = computed(() => scheduleProblem(state.value, queue.value, !!fetched.value, f.value.days.length > 0))
+const why = computed(() => chargeWhy(f.value.charge, props.stations.some((st) => st.deviceName.value), many.value))
 const footnote = computed(() => {
   const past = 'Заряд до зараз — як його записав сайт («—»: даних від станції тоді не було)'
   if (f.value.charge !== 'ok') return `${past}.`
@@ -304,7 +258,7 @@ const KEYS = [
           </tbody>
         </table>
       </div>
-      <p v-if="f.charge !== 'ok'" class="why">{{ why }}</p>
+      <p v-if="why" class="why">{{ why }}</p>
       <!-- With today's hours shown, the emergency outages the file declares are tomorrow's. -->
       <p v-if="noTomorrow && state === 'emergency'" class="foot warn">На завтра оголошено екстрені відключення — графіка немає, світло можуть вимкнути будь-коли.</p>
       <p v-else-if="noTomorrow" class="foot">Графік на завтра ДТЕК ще не опублікував — він з’явиться тут, щойно вийде.</p>

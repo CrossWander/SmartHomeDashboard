@@ -1,0 +1,63 @@
+// What a card of the schedule says in a line: for Halcyon's compact one, and what the site's own card shares with it.
+import type { Forecast, Need } from '../devices/core/hourly'
+import { dayClock } from '../devices/core/runway'
+
+export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+
+/** Midnight after a day's start, by the calendar: a day has 23 or 25 hours when the clocks change. */
+export const dayEndOf = (start: number) => new Date(start).setDate(new Date(start).getDate() + 1)
+
+/**
+ * Where a moment falls in its day, %, by the clock, not by the time gone by: the columns are the 24 hours of the clock,
+ * also on the days it is moved (by elapsed time an outage at 08:00 would sit under 07:00 the day the clocks go forward).
+ */
+export function dayPos(t: number, start: number): number {
+  if (t <= start) return 0
+  if (t >= dayEndOf(start)) return 100
+  const d = new Date(t)
+  return ((d.getHours() * 60 + d.getMinutes()) / 1440) * 100
+}
+
+/** With no hours to show: loading, failed, emergency outages, or no such queue; '' when there are some. */
+export function scheduleProblem(state: string, queue: string, fetched: boolean, hasDays: boolean): string {
+  if (state === 'no-queue') return `У графіку ДнЕМ немає черги ${queue}.`
+  if (hasDays) return ''
+  if (state === 'error') return 'Не вдалося завантажити графік. Спробую знову за 15 хв.'
+  if (state === 'emergency') return 'Діють екстрені відключення — графіка зараз немає, світло можуть вимкнути будь-коли.'
+  return fetched ? 'Графіка на сьогодні ще немає.' : 'Завантажую графік…'
+}
+
+/** Why there is no charge ahead. known: a station was connected here once; a new visitor has none to be off line. */
+export function chargeWhy(charge: Forecast['charge'], known: boolean, many: boolean): string {
+  if (charge === 'ok') return ''
+  if (!known) return 'Підключіть станцію — і тут буде її заряд по годинах.'
+  return charge === 'offline'
+    ? `${many ? 'Жодна станція не на зв’язку' : 'Станція не на зв’язку'} з сайтом — тому заряд далі не рахую. Підключіть її, і він з’явиться тут.`
+    : 'Ще не знаю, скільки станція бере сама, — заряд далі порахую після першого відключення, яке побачить сайт.'
+}
+
+/** The next outage of «На кожне відключення»: not the one going on. */
+export const nextNeed = (f: Forecast): Need | null => f.needs.find((n) => !n.when.startsWith('зараз')) ?? null
+
+/**
+ * The card in three lines: the light now and until when, the charge now and at that moment (✓ — it will last the outage),
+ * the first outage it will not last.
+ */
+export function compactStatus(f: Forecast, now: number): { title: string; pill: { text: string; ok: boolean } | null; warn: string | null } {
+  const outages = f.days.flatMap((d) => d.outages)
+  const i = outages.findIndex((o) => o.from <= now && now < o.to)
+  let till = outages.find((o) => o.from > now)?.from
+  if (i >= 0) {
+    // Cut at midnight, it goes on in the next day; at the end of the last day published nobody knows until when.
+    till = outages[i + 1]?.from === outages[i].to ? outages[i + 1].to : outages[i].to
+    if (till === dayEndOf(f.days.at(-1)!.start)) till = undefined
+  }
+  // No station on line sees the grid: the light is only what the schedule says.
+  const planned = f.charge === 'offline' || f.seenAt !== null ? 'за графіком ' : ''
+  const short = f.needs.find((n) => !n.ok)
+  return {
+    title: cap(`${planned}${i >= 0 ? 'без світла' : 'світло є'}${till === undefined ? '' : ` до ${dayClock(new Date(till), now)}`}`),
+    pill: f.verdict && f.socNow !== null && f.socNext !== null ? { text: `${f.socNow} % → ≈ ${f.socNext} % ${f.verdict.ok ? '✓' : '✗'}`, ok: f.verdict.ok } : null,
+    warn: short ? `${cap(short.when.replace(' — до', ' до'))} — ${short.tip}` : null,
+  }
+}

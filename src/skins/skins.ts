@@ -4,6 +4,8 @@
 import { computed, type Component } from 'vue'
 import { DEFAULTS, layoutOf, layouts, type Placed, type Screen, type Width } from '../blocks/layout'
 import { BLOCKS, known } from '../blocks/registry'
+import HalcyonNow from './halcyon/HalcyonNow.vue'
+import HalcyonScheduleCompact from './halcyon/HalcyonScheduleCompact.vue'
 import { look, type SkinId } from './look'
 
 /** widths: how narrow the skin's card holds; none — as the site's own. */
@@ -11,7 +13,15 @@ export type BlockSkin = { component: Component; widths?: Width[] }
 export type Skin = { id: SkinId; title: string; blocks: Partial<Record<string, BlockSkin>>; defaults: Partial<Record<Screen, Placed[]>> }
 
 export const SKINS: Record<SkinId, Skin> = {
-  halcyon: { id: 'halcyon', title: 'Halcyon', blocks: {}, defaults: {} },
+  halcyon: {
+    id: 'halcyon',
+    title: 'Halcyon',
+    blocks: {
+      now: { component: HalcyonNow, widths: [8, 9, 12] },
+      schedule: { component: HalcyonScheduleCompact, widths: [4, 6, 8, 9, 12] },
+    },
+    defaults: {},
+  },
   classic: { id: 'classic', title: 'Класичний', blocks: {}, defaults: {} },
 }
 export const activeSkin = computed(() => SKINS[look.value.skin])

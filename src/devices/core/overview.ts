@@ -214,7 +214,7 @@ export function stationCard(i: Input): DeviceCard {
 
 // For the pages: the same inputs from the app-wide station, recounted every half minute so the
 // durations ("Світла немає 2 год 14 хв") keep running between station updates.
-function useNow(ms = 30_000) {
+export function useNow(ms = 30_000) {
   const now = ref(Date.now())
   let t = 0
   onMounted(() => (t = window.setInterval(() => (now.value = Date.now()), ms)))

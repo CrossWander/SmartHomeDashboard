@@ -71,6 +71,8 @@ export type Forecast = {
   charge: 'ok' | 'offline' | 'unknown'
   /** The house's charge now; null with no station on line. */
   socNow: number | null
+  /** The house's charge when the light next changes, the moment the verdict is about; null without a verdict. */
+  socNext: number | null
   /** Every station switched off: when the site last saw them (the earliest), socNow is from then; null otherwise. */
   seenAt: number | null
   /** Folded: now, then the next two things that happen. */
@@ -269,7 +271,7 @@ export function houseForecast(
 
   const chargeBy = target && !target.now ? target.start : null
   const charge: Forecast['charge'] = !batteries.length ? 'offline' : batteries.some((b) => b.ownW === null) ? 'unknown' : 'ok'
-  if (charge !== 'ok') return { days: views, lead, verdict: null, charge, socNow, seenAt, chain: chainOf(null, []), chargeBy, needs: [] }
+  if (charge !== 'ok') return { days: views, lead, verdict: null, charge, socNow, socNext: null, seenAt, chain: chainOf(null, []), chargeBy, needs: [] }
 
   // Minute by minute, each station on its own (one may run out while another lasts). A station switched off feeds
   // nothing in the outage now; in the ones after the power is back it is on again and takes its outageW.
@@ -319,8 +321,10 @@ export function houseForecast(
   const counted = (now: boolean) => seenAt === null || (!now && batteries.every((b) => b.seenAt === undefined || b.outageW != null))
 
   let verdict: Forecast['verdict'] = null
+  let socNext: number | null = null
   if (target?.end && counted(target.now)) {
     const { start, end } = target
+    socNext = house(target.now ? end : start)
     const bad = shortIn(start, end)
     if (!bad) {
       const where = many ? 'у станціях' : 'у станції'
@@ -380,7 +384,7 @@ export function houseForecast(
         tip: !bad ? '' : [charge, keep].filter(Boolean).join(' або ') || 'не вистачить навіть без навантаження',
       }
     })
-  return { days: views, lead, verdict, charge, socNow, seenAt, chain: chainOf(house, sims), chargeBy, needs }
+  return { days: views, lead, verdict, charge, socNow, socNext, seenAt, chain: chainOf(house, sims), chargeBy, needs }
 }
 
 /** «Якщо поставити на зарядку зараз»: what each grid charge power of a station gives by the next outage. */

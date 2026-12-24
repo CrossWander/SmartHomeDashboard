@@ -48,6 +48,8 @@ import { wallLayout } from '../blocks/wall'
 import { BLOCKS } from '../blocks/registry'
 import { draft, editing, resetEditing, startEditing, stopEditing } from '../blocks/editing'
 import HalcyonBar from '../skins/halcyon/HalcyonBar.vue'
+import HalcyonNow from '../skins/halcyon/HalcyonNow.vue'
+import HalcyonScheduleCompact from '../skins/halcyon/HalcyonScheduleCompact.vue'
 import LookPanel from '../skins/LookPanel.vue'
 import { DEFAULT_LOOK, look } from '../skins/look'
 import { SKINS } from '../skins/skins'
@@ -897,6 +899,100 @@ describe('HalcyonBar', () => {
     const plain = await bar({ editable: null })
     expect(plain).not.toMatch(/Змінити розкладку/)
     expect(plain).toMatch(/<button[^>]*aria-label="Детально"[^>]*aria-pressed="false"/)
+  })
+})
+
+describe('Halcyon’s «Зараз» and «Світло по годинах»', () => {
+  // On line, on battery since 13:00, every minute recorded; what the station spends itself is known from the samples.
+  const from = new Date(2026, 11, 24, 13, 0).getTime()
+  const station = () =>
+    ({
+      ...useStation(),
+      status: ref(status({ soc: 41, outTotal: 200, minutesLeft: 146 })), settings: ref(settings), state: ref('connected'), live: ref(true), lastUpdate: ref(Date.now()), id: ref('POWER-0084'), deviceName: ref('POWER-0084'),
+      history: ref(Array.from({ length: 139 }, (_, i) => ({ t: from + i * 60_000, soc: 68 - i * 0.2, inW: 0, outW: 200, grid: false }))),
+      driver: { id: 'card-test', model: 'FOSSiBOT F2400', capacityWh: 2048, acOn: () => true, chargeSteps: [300, 500, 700, 900, 1100] },
+    }) as unknown as Station
+  const off = (...hours: [number, number][]) => Array.from({ length: 48 }, (_, i) => !hours.some(([a, b]) => i / 2 >= a && i / 2 < b))
+  // At 15:19 in the queue 14.1: an outage 13–17 now, 00–02 tomorrow.
+  async function show(c: Component, props: Record<string, unknown>, st?: Station, days: Record<string, boolean[]> = { '2026-12-24': off([13, 17]), '2026-12-25': off([0, 2]) }, state: 'ok' | 'emergency' = 'ok') {
+    vi.useFakeTimers({ now: new Date(2026, 11, 24, 15, 19).getTime() })
+    const { list, current, select } = useStations()
+    const was = current.value
+    const sch = useSchedule()
+    sch.queue.value = '14.1'
+    await nextTick() // the queue's watcher empties the days first
+    sch.days.value = days
+    sch.state.value = state
+    ownSamples('card-test', true).value = Array(10).fill(45)
+    if (st) {
+      list.value = [st]
+      select(st)
+    }
+    try {
+      return await render(c, props)
+    } finally {
+      list.value = []
+      select(was)
+      ownSamples('card-test', true).value = []
+      sch.queue.value = ''
+      await nextTick()
+      vi.useRealTimers()
+    }
+  }
+
+  /** Each bar: what kind it is, and what it says under the mouse. */
+  const barsOf = (html: string) => [...html.matchAll(/<i class="([^"]*\bbar\b[^"]*)"[^>]*title="([^"]*)"/g)].map((m) => [m[1].split(' ').sort().join(' '), m[2]])
+
+  test('the banner as the hero, the three numbers, and the next outage with what it needs', async () => {
+    const t = text(await show(HalcyonNow, { mode: 'simple' }, station()))
+    expect(t).toMatch(/Четвер, 24 грудня · 15:19/)
+    expect(t).toMatch(/Світла немає 2 год 19 хв Дім працює від станції\. Заряду вистачить приблизно на 2 год 26 хв — до 17:45\. За графіком світло повернеться ~17:00\./)
+    expect(t).toMatch(/Наступне відключення Завтра 00:00–02:00 треба ≥ \d+ %, буде ≈ \d+ %/)
+    expect(t).toMatch(/41 % Заряд 200 W Споживання 0 W Сонце/)
+    expect(t).not.toMatch(/рег\./)
+    expect(text(await show(HalcyonNow, { mode: 'detail' }, station()))).toMatch(/41 % Заряд 0,84 з 2,05 kWh · рег\. 56/)
+  })
+  test('no station yet: the banner alone, dashes for the numbers, no next outage', async () => {
+    const blank = Object.assign(station(), { status: ref(null), state: ref('idle'), live: ref(false), id: ref(null), deviceName: ref(null), history: ref([]) })
+    const t = text(await show(HalcyonNow, { mode: 'simple' }, blank))
+    expect(t).toMatch(/Станцій ще немає Додайте станцію/)
+    expect(t).toMatch(/— Заряд — Споживання — Сонце/)
+    expect(t).not.toMatch(/Наступне відключення/)
+  })
+  test('the compact card: the state now, the charge until the light is back, a bar an hour', async () => {
+    const st = station()
+    const html = await show(HalcyonScheduleCompact, { stations: [st] }, st)
+    const t = text(html)
+    expect(t).toMatch(/Світло по годинах черга 14\.1/)
+    expect(t).toMatch(/Без світла до 17:00 41 % → ≈ \d+ % ✓/)
+    expect(t).toMatch(/00 .*06 .*12 .*18/)
+    const bars = barsOf(html)
+    expect(bars).toHaveLength(24)
+    expect(bars[2]).toEqual(['bar none', '02:00 — світло є, немає даних про заряд'])
+    expect(bars[13]).toEqual(['bar off', '13:00 — без світла, 68 %'])
+    expect(bars[16]).toEqual(['bar fore off', expect.stringMatching(/^16:00 — без світла, ≈ \d+ %$/)])
+    expect(html).toMatch(/class="limit" style="bottom:10%/)
+    expect(html).toMatch(/class="now" style="left:63\.8/) // 15:19 of the 24 hours
+  })
+  test('no station: the light by the schedule still shows, and how to see the charge', async () => {
+    const html = await show(HalcyonScheduleCompact, { stations: [], askQueue: true })
+    expect(text(html)).toMatch(/За графіком без світла до 17:00 .*Підключіть станцію — і тут буде її заряд по годинах\./)
+    expect(barsOf(html)[16]).toEqual(['bar fore none off', '16:00 — без світла, заряд не рахую'])
+    expect(html).not.toMatch(/class="limit"/)
+  })
+  test('emergency outages called for tomorrow are said when nothing nearer is wrong', async () => {
+    const st = station()
+    expect(text(await show(HalcyonScheduleCompact, { stations: [st] }, st, { '2026-12-24': off([13, 17]) }, 'emergency'))).toMatch(/На завтра оголошено екстрені відключення/)
+  })
+  test('what is missing when there is no queue or no schedule', async () => {
+    const none = await render(HalcyonScheduleCompact, { stations: [], askQueue: true })
+    expect(text(none)).toMatch(/Вкажіть свою чергу в Налаштуваннях/)
+    expect(none).toMatch(/<a href="#site"[^>]*>Налаштуваннях<\/a>/)
+    expect(text(await show(HalcyonScheduleCompact, { stations: [] }, undefined, {}))).toMatch(/черга 14\.1 Завантажую графік…/)
+  })
+  test('Halcyon draws them on «Огляд», the compact card down to a third of the page', () => {
+    expect(SKINS.halcyon.blocks.now?.widths).toEqual([8, 9, 12])
+    expect(SKINS.halcyon.blocks.schedule?.widths).toEqual([4, 6, 8, 9, 12])
   })
 })
 

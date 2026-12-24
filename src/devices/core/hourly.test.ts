@@ -54,6 +54,7 @@ describe('houseForecast', () => {
     expect(f.days[1].hours[0].soc).toBe(88)
     expect(f.lead).toBe('О 14:00 світло зникне на 4 год.')
     expect(f.verdict).toEqual({ ok: true, head: 'Заряду вистачить:', text: 'о 14:00 у станції буде близько 88 %, а коли світло повернеться о 18:00 — близько 69 %.' })
+    expect(f.socNext).toBe(88) // the charge when the light next changes: at 14:00
   })
 
   test('another day is said before the «о»: «завтра о 01:00», never «о завтра 01:00»', () => {
