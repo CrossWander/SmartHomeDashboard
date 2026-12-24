@@ -238,7 +238,7 @@ i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin
 .plot { position: relative; }
 svg { display: block; touch-action: pan-y; }
 .grid line { stroke: var(--track); stroke-width: 1; }
-.grid line.base { stroke: #2E333C; }
+.grid line.base { stroke: var(--axis, #2E333C); }
 .band { fill: var(--band); } /* over the fill attribute: the theme's colour */
 .axis text { fill: var(--muted); font-size: 11px; }
 .line { fill: none; stroke-linejoin: round; stroke-linecap: round; }
@@ -247,5 +247,5 @@ svg { display: block; touch-action: pan-y; }
 .gap-note { position: absolute; display: flex; align-items: center; justify-content: center; padding: 0 8px; text-align: center; font-size: 12px; line-height: 1.3; color: var(--muted); overflow: hidden; pointer-events: none; }
 .cross { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
 .dot { stroke: var(--surface-solid); stroke-width: 2; }
-.tip { position: absolute; top: 8px; width: 150px; padding: 8px 10px; border-radius: 10px; background: var(--raised); border: 1px solid var(--line); font-size: 13px; pointer-events: none; }
+.tip { position: absolute; top: 8px; width: 150px; padding: 8px 10px; border-radius: 10px; background: var(--raised-solid); border: 1px solid var(--line); font-size: 13px; pointer-events: none; }
 </style>

@@ -6,7 +6,7 @@ import { arcPath, type Flow } from '../devices/fossibot/flow'
 const props = defineProps<{ flow: Flow }>()
 const CIRC = 2 * Math.PI * 90
 const dash = computed(() => `${((props.flow.soc / 100) * CIRC).toFixed(1)} ${CIRC.toFixed(1)}`)
-const ringColor = computed(() => (props.flow.soc <= 20 ? 'var(--err)' : 'var(--ok)'))
+const ringColor = computed(() => (props.flow.soc <= 20 ? 'var(--err-fill)' : 'var(--ok-fill)'))
 const inArc = computed(() => arcPath(props.flow.inW, 'in'))
 const outArc = computed(() => arcPath(props.flow.outW, 'out'))
 </script>
@@ -20,8 +20,8 @@ const outArc = computed(() => arcPath(props.flow.outW, 'out'))
     </div>
     <svg viewBox="0 0 300 300" role="img" :aria-label="`Заряд ${flow.soc} %; вхід ${flow.inW} W; вихід ${flow.outW} W`">
       <circle cx="150" cy="150" r="116" stroke="var(--raised)" stroke-width="8" fill="none" />
-      <path v-if="inArc" :d="inArc" stroke="var(--info)" stroke-width="8" stroke-linecap="round" fill="none" />
-      <path v-if="outArc" :d="outArc" stroke="var(--warn)" stroke-width="8" stroke-linecap="round" fill="none" />
+      <path v-if="inArc" :d="inArc" stroke="var(--info-fill)" stroke-width="8" stroke-linecap="round" fill="none" />
+      <path v-if="outArc" :d="outArc" stroke="var(--warn-fill)" stroke-width="8" stroke-linecap="round" fill="none" />
       <circle cx="150" cy="150" r="90" stroke="var(--line)" stroke-width="14" fill="none" />
       <circle cx="150" cy="150" r="90" :stroke="ringColor" stroke-width="14" fill="none" stroke-linecap="round" :stroke-dasharray="dash" transform="rotate(-90 150 150)" />
       <text x="150" y="156" text-anchor="middle" class="pct">{{ flow.soc }} %</text>

@@ -365,7 +365,7 @@ const KEYS = [
 .fact div { position: absolute; top: 11px; height: 8px; }
 .fact div:first-child { border-radius: 4px 0 0 4px; }
 .fact div:last-child { border-radius: 0 4px 4px 0; }
-.k-off { background: #E8743B; }
+.k-off { background: var(--fact-off, #E8743B); }
 .k-on { background: var(--ok-dim); }
 .k-unseen { background: repeating-linear-gradient(135deg, #6B717C 0 3px, var(--surface) 3px 7px); }
 .factsum { display: flex; flex-direction: column; gap: 6px; }
@@ -377,7 +377,7 @@ const KEYS = [
 .chain { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 34px; margin: 0; padding: 0; list-style: none; }
 .chain li { position: relative; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 14px; background: var(--raised); }
 .chain li + li::before { content: '→'; position: absolute; left: -24px; font-size: 18px; color: var(--muted); }
-.chain li.alert { box-shadow: inset 0 0 0 1px #6B5223; }
+.chain li.alert { box-shadow: inset 0 0 0 1px var(--glow-warn, #6B5223); }
 .chain li.alert b { color: var(--warn); }
 .chain small { display: block; font-size: 12px; color: var(--muted); }
 .chain b { font-size: 15px; font-weight: 700; }
@@ -408,7 +408,7 @@ const KEYS = [
 .plan li small { font-size: 12px; color: var(--muted); }
 .plan li b { font-family: var(--display); font-size: 18px; font-weight: 700; }
 .plan li.full b { color: var(--ok); }
-.plan li.set { box-shadow: inset 0 0 0 1px #3B4A66; }
+.plan li.set { box-shadow: inset 0 0 0 1px var(--glow-info, #3B4A66); }
 .plan .note { font-size: 13px; color: var(--muted); }
 .why { margin: 0; padding: 12px 16px; border-radius: 12px; background: var(--raised); font-size: 14px; color: var(--text-2); }
 .foot { margin: 0; font-size: 13px; line-height: 1.5; color: var(--muted); }

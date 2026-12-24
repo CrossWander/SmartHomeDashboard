@@ -217,7 +217,7 @@ onBeforeUnmount(() => {
 .editing .slot { outline: 2px dashed var(--line-3); outline-offset: -1px; cursor: move; touch-action: none; user-select: none; -webkit-user-select: none; }
 .editing .slot:focus-visible { outline: 2px solid var(--info); }
 .canvas { isolation: isolate; } /* the bars of the blocks stay under the wall's own bar */
-.bar { position: absolute; left: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: 100%; padding: 4px 4px 4px 10px; border-radius: 10px; background: var(--raised); border: 1px solid var(--line-2); font-size: 13px; cursor: auto; }
+.bar { position: absolute; left: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: 100%; padding: 4px 4px 4px 10px; border-radius: 10px; background: var(--raised-solid); border: 1px solid var(--line-2); font-size: 13px; cursor: auto; }
 .bar select { min-height: 36px; padding: 0 6px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--bg); color: var(--text); }
 .bar.above { bottom: calc(100% + 2px); }
 .bar.under { top: calc(100% + 2px); }

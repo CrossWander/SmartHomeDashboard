@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { add, columnsFor, layoutOf, move, readLayouts, remove, setStation, setWidth, span, type Placed, type Width } from './layout'
+import { add, columnsFor, layoutOf, move, nearest, readLayouts, remove, setStation, setWidth, span, type Placed, type Width } from './layout'
 
 const TWELFTHS: Width[] = [3, 4, 6, 8, 9, 12]
 
@@ -25,20 +25,26 @@ test('a layout from before twelfths keeps every block in place at its width', ()
   expect(readLayouts('{"v":1,"home":[null,{"block":"now"},"x"]}')).toEqual({ v: 2, home: [null, { block: 'now' }, 'x'] })
 })
 
-test('layoutOf drops unknown blocks and snaps widths', () => {
-  const known = (b: string): Width[] | undefined => (b === 'now' ? [6, 8, 12] : undefined)
-  const ls = readLayouts(JSON.stringify({ v: 2, home: [{ block: 'x', width: 12 }, { block: 'now', width: 11 }, { width: 6 }, { block: 'now', width: 3 }, { block: 'now' }] }))
-  expect(layoutOf(ls, 'home', known).map((p) => p.width)).toEqual([12, 6, 12]) // no width at all — the whole row
+test('layoutOf drops unknown blocks and keeps the widths as the user set them', () => {
+  const ls = readLayouts(JSON.stringify({ v: 2, home: [{ block: 'x', width: 12 }, { block: 'now', width: 4 }, { width: 6 }, null, { block: 'now' }] }))
+  expect(layoutOf(ls, 'home', (b) => b === 'now').map((p) => p.width)).toEqual([4, 12]) // no width at all — the whole row
+})
+
+test('nearest: the width a card allows that is closest to the one set', () => {
+  expect(nearest([6, 8, 12], 4)).toBe(6)
+  expect(nearest([6, 8, 12], 9)).toBe(8)
+  expect(nearest([3, 4], 12)).toBe(4)
+  expect(nearest([3, 12], 9)).toBe(12)
 })
 
 test('layoutOf takes the defaults it is given while the screen is not saved', () => {
-  const known = (): Width[] => TWELFTHS
+  const known = () => true
   expect(layoutOf({ v: 2 }, 'home', known, [{ block: 'now', width: 8 }])).toEqual([{ block: 'now', width: 8 }])
   expect(layoutOf({ v: 2, home: [{ block: 'devices', width: 4 }] }, 'home', known, [{ block: 'now', width: 8 }])).toEqual([{ block: 'devices', width: 4 }])
 })
 
 test('layoutOf falls back to the defaults', () => {
-  expect(layoutOf({ v: 2 }, 'stationDetail', () => TWELFTHS).map((p) => p.block)).toEqual([
+  expect(layoutOf({ v: 2 }, 'stationDetail', () => true).map((p) => p.block)).toEqual([
     'detailPanel',
     'stationChart',
     'metrics',

@@ -51,19 +51,18 @@ export function readLayouts(raw: string | null): Layouts {
 }
 
 /**
- * The blocks of a screen that can be drawn, each in a width it allows; defaults: what the screen shows until the user
- * changes it.
+ * The blocks of a screen that can be drawn; defaults: what the screen shows until the user changes it. The widths stay as
+ * the user set them: how narrow a card holds is each skin's own, and `nearest` fits it when the block is drawn.
  */
-export function layoutOf(ls: Layouts, screen: Screen, known: (block: string) => Width[] | undefined, defaults: Placed[] = DEFAULTS[screen]): Placed[] {
-  const list = ls[screen] ?? defaults
-  return list.flatMap((p) => {
-    const widths = typeof p?.block === 'string' ? known(p.block) : undefined
-    if (!widths?.length) return []
-    const want = typeof p.width === 'number' ? p.width : 12
-    const width = widths.reduce((best, w) => (Math.abs(w - want) < Math.abs(best - want) ? w : best))
-    return [{ block: p.block, width, ...(typeof p.station === 'string' ? { station: p.station } : {}) }]
-  })
+export function layoutOf(ls: Layouts, screen: Screen, known: (block: string) => boolean, defaults: Placed[] = DEFAULTS[screen]): Placed[] {
+  return (ls[screen] ?? defaults).flatMap((p) =>
+    typeof p?.block === 'string' && known(p.block)
+      ? [{ block: p.block, width: typeof p.width === 'number' ? p.width : 12, ...(typeof p.station === 'string' ? { station: p.station } : {}) }]
+      : [],
+  )
 }
+/** Of the widths a card allows, the one closest to the one set. */
+export const nearest = (widths: Width[], want: Width): Width => widths.reduce((best, w) => (Math.abs(w - want) < Math.abs(best - want) ? w : best))
 
 export function move(list: Placed[], from: number, to: number): Placed[] {
   const next = list.slice()

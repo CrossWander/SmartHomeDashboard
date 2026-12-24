@@ -6,7 +6,7 @@ import type { Flow } from '../devices/fossibot/flow'
 const props = defineProps<{ flow: Flow; still?: boolean }>()
 const CIRC = 2 * Math.PI * 44
 const dash = computed(() => `${((props.flow.soc / 100) * CIRC).toFixed(1)} ${CIRC.toFixed(1)}`)
-const ringColor = computed(() => (props.flow.soc <= 20 ? 'var(--err)' : 'var(--ok)'))
+const ringColor = computed(() => (props.flow.soc <= 20 ? 'var(--err-fill)' : 'var(--ok-fill)'))
 const gaining = computed(() => props.flow.net > 4)
 </script>
 
@@ -50,7 +50,7 @@ const gaining = computed(() => props.flow.net > 4)
 .chip { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--raised); border: 1px solid transparent; font-size: 14px; color: var(--muted); }
 .chip b { font-weight: 500; white-space: nowrap; }
 .chip svg { flex: none; }
-.chip.live { color: var(--text); border-color: #6AA8FF55; }
+.chip.live { color: var(--text); border-color: var(--glow-info, #6AA8FF55); }
 .chip.live svg, .chip.live b { color: var(--info); font-weight: 700; }
 .grow { flex: 1; }
 .arrow { display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--idle); }
@@ -59,6 +59,8 @@ const gaining = computed(() => props.flow.net > 4)
 .arrow span { font-size: 13px; color: var(--muted); }
 .arrow.in.on { color: var(--info); }
 .arrow.out.on { color: var(--warn); }
+.arrow.in.on .dash { color: var(--info-fill); }
+.arrow.out.on .dash { color: var(--warn-fill); }
 .arrow.on span { color: inherit; font-weight: 700; }
 .dash { width: 100%; height: 3px; border-radius: 2px; background: currentColor; }
 .arrow.on .dash { background: repeating-linear-gradient(90deg, currentColor 0 8px, transparent 8px 15px); background-size: 15px 3px; animation: dash 0.9s linear infinite; }

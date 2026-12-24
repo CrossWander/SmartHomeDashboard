@@ -56,10 +56,10 @@ const ago = computed(() => {
 .msg { display: inline-flex; align-items: center; gap: 8px; }
 .msg-col { display: flex; flex-direction: column; gap: 2px; }
 .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
-.dot.ok { background: var(--ok); }
-.dot.warn { background: var(--warn); }
-.dot.err { background: var(--err); }
-.dot.info { background: var(--info); }
+.dot.ok { background: var(--ok-fill); }
+.dot.warn { background: var(--warn-fill); }
+.dot.err { background: var(--err-fill); }
+.dot.info { background: var(--info-fill); }
 .error { font-size: 13px; color: var(--err); }
 code { overflow-wrap: anywhere; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }

@@ -25,6 +25,5 @@ export function blockView(skin: Skin, id: string): { component: Component; width
 }
 export const defaultsOf = (skin: Skin, screen: Screen): Placed[] => skin.defaults[screen] ?? DEFAULTS[screen]
 
-/** A screen's blocks as the skin on screen draws them: the user's layout, or the skin's own until there is one. */
-export const placedOn = (screen: Screen): Placed[] =>
-  layoutOf(layouts.value, screen, (id) => blockView(activeSkin.value, id)?.widths, defaultsOf(activeSkin.value, screen))
+/** A screen's blocks: the user's layout, or that of the skin on screen until there is one. */
+export const placedOn = (screen: Screen): Placed[] => layoutOf(layouts.value, screen, (id) => !!known(id), defaultsOf(activeSkin.value, screen))

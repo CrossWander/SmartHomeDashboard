@@ -56,7 +56,7 @@ const before = computed(() => lastBefore(history.value, win.value.from))
 const SOC: Series[] = [{ name: 'заряд', color: 'var(--text)', value: (p) => p.soc, width: 2.5, dot: true }]
 const POWER: Series[] = [
   { name: 'вхід', color: 'var(--in-area)', value: (p) => p.inW, area: true },
-  { name: 'вихід', color: 'var(--warn)', value: (p) => p.outW, width: 1.5 },
+  { name: 'вихід', color: 'var(--warn-fill)', value: (p) => p.outW, width: 1.5 },
 ]
 const wMax = computed(() => Math.max(100, Math.ceil(Math.max(0, ...points.value.map((p) => Math.max(p.outW, p.inW))) / 100) * 100))
 </script>
@@ -68,7 +68,7 @@ const wMax = computed(() => Math.max(100, Math.ceil(Math.max(0, ...points.value.
       <div class="tools">
         <div class="key" aria-hidden="true">
           <span><i class="ln" style="background: var(--text)"></i>заряд, %</span>
-          <span><i class="ln" style="background: var(--warn)"></i>вихід, W</span>
+          <span><i class="ln" style="background: var(--warn-fill)"></i>вихід, W</span>
           <span><i class="sq" style="background: var(--in-area)"></i>вхід, W</span>
           <span><i class="sq off"></i>без світла</span>
         </div>

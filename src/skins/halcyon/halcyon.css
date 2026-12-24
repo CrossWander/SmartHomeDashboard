@@ -12,6 +12,12 @@
     radial-gradient(900px 600px at 105% 110%, var(--spot-2) 0%, transparent 60%);
 }
 
+/* What is chosen is in the accent, on the small switches too (their raised button is the page's colour in some palettes);
+   the knob of a switch reads on any accent; the wall's bar shows what is empty. «body» outweighs the cards' own rules. */
+:root[data-skin='halcyon'] body .seg button[aria-pressed='true'] { background: var(--accent); color: var(--ink); }
+:root[data-skin='halcyon'] .switch[aria-checked='true']::after { background: var(--ink); }
+:root[data-skin='halcyon'] body .wall .meter { background: var(--track); }
+
 /* Glass: brighter spots behind cards that let them through; where the browser cannot blur, the cards are solid. */
 :root[data-skin='halcyon'][data-palette='glass'] body::before {
   background:

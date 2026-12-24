@@ -8,6 +8,7 @@ import HomeView from './components/HomeView.vue'
 import SiteSettingsView from './components/SiteSettingsView.vue'
 import StationCheck from './components/StationCheck.vue'
 import WallView from './components/WallView.vue'
+import { look } from './skins/look'
 import { stopEditing } from './blocks/editing'
 import type { Screen } from './blocks/layout'
 import { asking } from './devices/core/station'
@@ -50,8 +51,8 @@ watch(route, syncHash, { immediate: true })
 // A settings link pasted into an open tab: it is taken on loading (main.ts), not lost to the home page.
 window.addEventListener('hashchange', () => (location.hash.startsWith(LINK) ? location.reload() : (route.value = parse(location.hash))))
 watch(mode, () => (route.value = parse(hashOf(route.value))))
-// Another page or level of detail leaves edit mode: the draft was for the screen that was shown.
-watch([route, mode], () => stopEditing(false))
+// Another page, level of detail or skin leaves edit mode: the draft was for the screen that was shown.
+watch([route, mode, () => look.value.skin], () => stopEditing(false))
 // The screen the pencil in the bar changes: Огляд, or the station tab once it has a reading to draw its blocks.
 const editable = computed<Screen | null>(() =>
   route.value.page === 'home' ? 'home' : route.value.page === 'device' && route.value.tab === 'station' && useStations().current.value.status.value ? (mode.value === 'simple' ? 'station' : 'stationDetail') : null,

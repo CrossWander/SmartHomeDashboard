@@ -1,7 +1,7 @@
 // How the site looks: the skin, its palette, light or dark, and the colours the user changed in a palette. Kept on this
 // device only (smd-look): neither the account nor the settings link carries it, a phone, a computer and the wall may want
 // different ones. index.html sets it before the first paint; the old smd-theme is read until a look is stored.
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { PALETTES, type Font } from './halcyon/palettes'
 import { skinVars } from './halcyon/tokens'
 
@@ -67,8 +67,11 @@ function read(): Look {
 }
 
 export const look = ref<Look>(read())
+const system = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: light)') : null
+export const systemLight = ref(!!system?.matches)
+system?.addEventListener('change', (e) => (systemLight.value = e.matches))
 /** The mode on screen now. */
-export const shown = ref<'light' | 'dark'>('dark')
+export const shown = computed(() => shownOf(look.value, systemLight.value))
 
 // A palette's font is fetched when the palette is shown; each falls back to Inter until then, and for good where it has
 // no Cyrillic.
@@ -99,9 +102,7 @@ function paint(root: HTMLElement) {
   if (font) FONTS[font]().catch(() => {}) // no network: Inter
 }
 
-const systemLight = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: light)') : null
 function apply() {
-  shown.value = shownOf(look.value, !!systemLight?.matches)
   if (typeof document === 'undefined') return // the tests render without a page
   const root = document.documentElement
   Object.assign(root.dataset, { theme: shown.value, skin: look.value.skin, palette: look.value.palette })
@@ -112,7 +113,7 @@ function apply() {
   )
 }
 apply()
-systemLight?.addEventListener('change', apply)
+watch(shown, apply)
 watch(look, (v) => {
   try {
     localStorage.setItem(KEY, JSON.stringify(v))
@@ -120,4 +121,8 @@ watch(look, (v) => {
     // not kept, but shown now
   }
   apply()
+})
+// Changed in another window of the site: taken over here too, or the next press here would write the old look back.
+globalThis.addEventListener?.('storage', (e) => {
+  if (e.key === KEY) look.value = read()
 })

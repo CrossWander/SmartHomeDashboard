@@ -25,11 +25,9 @@ function luminance(c: string): number {
   const [r, g, b] = parse(c).rgb.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4))
   return 0.2126 * r + 0.7152 * g + 0.0722 * b
 }
+const ratio = (x: number, y: number) => (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
 /** WCAG's ratio of two solid colours, 1 to 21. */
-export function contrast(a: string, b: string): number {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
-  return (hi + 0.05) / (lo + 0.05)
-}
+export const contrast = (a: string, b: string): number => ratio(luminance(a), luminance(b))
 
 /** On a fill: black or white, whichever reads better (one of them is always 4.5:1 or more). */
 export const inkOn = (fill: string): '#000000' | '#ffffff' => (contrast('#000000', fill) >= contrast('#ffffff', fill) ? '#000000' : '#ffffff')
@@ -39,7 +37,11 @@ export const inkOn = (fill: string): '#000000' | '#ffffff' => (contrast('#000000
  * does — mixed with black or white per cent by per cent, so the hue stays.
  */
 export function textShade(c: string, grounds: string[], min = 4.5): string {
-  const worst = (x: string) => Math.min(...grounds.map((g) => contrast(x, g)))
+  const under = grounds.map(luminance) // once: a colour is dragged in the panel, and every step comes through here
+  const worst = (x: string) => {
+    const l = luminance(x)
+    return Math.min(...under.map((g) => ratio(l, g)))
+  }
   const end = worst('#000000') >= worst('#ffffff') ? '#000000' : '#ffffff'
   for (let pct = 0; pct < 100; pct++) {
     const shade = pct ? mix(end, c, pct) : c

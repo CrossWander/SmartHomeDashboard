@@ -46,9 +46,9 @@ const close = () => (open.value = false)
 .who { position: relative; anchor-name: --account; }
 .round { display: grid; place-items: center; width: 44px; padding: 0; border-radius: 50%; }
 .avatar { background: var(--raised); border: 1px solid var(--line-2); color: var(--text); font-size: 17px; }
-.dot { position: absolute; right: -1px; bottom: -1px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--bg); background: var(--ok); }
+.dot { position: absolute; right: -1px; bottom: -1px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--bg); background: var(--ok-fill); }
 .dot.syncing { background: var(--muted); }
-.dot.error { background: var(--warn); }
+.dot.error { background: var(--warn-fill); }
 /* Under the button where the browser can anchor it, else at the top right of the window. */
 .menu { display: none; position: fixed; inset: 72px 16px auto auto; margin: 0; width: max-content; max-width: min(320px, calc(100vw - 32px)); padding: 16px; border-radius: 14px; background: var(--surface-solid); border: 1px solid var(--line); color: var(--text); box-shadow: 0 12px 32px rgb(0 0 0 / 45%); }
 @supports (anchor-name: --a) {

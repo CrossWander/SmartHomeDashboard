@@ -877,6 +877,7 @@ describe('LookPanel', () => {
     expect(pressed(html)).toEqual(['Halcyon', 'Темна', 'Dot'])
     const colors = [...html.matchAll(/<label[^>]*>(.*?)<\/label>/gs)].map((m) => [text(m[1]).trim(), m[1].match(/value="(#\w+)"/)?.[1]])
     // Dot's own accent, green, red and cyan; the user's «Без світла».
+    expect(html).toMatch(/<button[^>]*aria-label="Закрити"[^>]*popovertargetaction="hide"/)
     expect(colors).toEqual([['Акцент', '#ff6a50'], ['Світло є', '#5fcf8f'], ['Без світла', '#7b61ff'], ['Тривога', '#ff6b5e'], ['Вхід', '#6fd3ff']])
     expect(t).toMatch(/Повернути кольори теми/)
     look.value = { ...look.value, palette: 'glass' }
@@ -886,6 +887,10 @@ describe('LookPanel', () => {
   test('Night with «Світла» chosen says why it stays dark', async () => {
     look.value = { ...DEFAULT_LOOK, skin: 'halcyon', palette: 'night', mode: 'light' }
     expect(text(await render(LookPanel, {}))).toMatch(/У Night немає світлих кольорів/)
+    // The other palettes are shown as they will be when picked: light. Night itself — dark.
+    const swatch = (html: string, title: string) => html.match(new RegExp(`--p-bg:(#\\w+)[^>]*>(?:(?!</button>).)*${title}`, 's'))?.[1]
+    const html = await render(LookPanel, {})
+    expect([swatch(html, 'Porcelain'), swatch(html, 'Night')]).toEqual(['#ffffff', '#000000'])
     look.value = { ...look.value, mode: 'dark' }
     expect(text(await render(LookPanel, {}))).not.toMatch(/немає світлих кольорів/)
   })
@@ -1273,8 +1278,9 @@ describe('Огляд from blocks', () => {
       expect(drawn).toMatch(/намальовано скіном/)
       expect(drawn).not.toMatch(/Пристрої · /)
       startEditing('home')
-      expect(draft.value).toEqual([{ block: 'devices', width: 12 }]) // the width the skin's card holds
-      stopEditing(false)
+      // The skin's card holds only the whole row: the bar offers no other width. The one set stays, for the other skin.
+      expect(await render(HomeView, { mode: 'simple' })).not.toMatch(/aria-label="Ширина «Пристрої»"/)
+      stopEditing(true)
       look.value = DEFAULT_LOOK
       expect(text(await render(HomeView, { mode: 'simple' }))).toMatch(/Пристрої · /)
       expect(layouts.value.home).toEqual([{ block: 'devices', width: 6 }])

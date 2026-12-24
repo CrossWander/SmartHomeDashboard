@@ -4,7 +4,7 @@
 import { computed, ref } from 'vue'
 import { THEMES, theme } from '../components/theme'
 import { PALETTES } from './halcyon/palettes'
-import { look, PALETTE_IDS, shown, withColor, withoutColors, type PaletteId, type Role } from './look'
+import { look, PALETTE_IDS, shown, shownOf, systemLight, withColor, withoutColors, type PaletteId, type Role } from './look'
 import { SKINS } from './skins'
 
 defineOptions({ inheritAttrs: false }) // the bar's class is the button's
@@ -14,9 +14,10 @@ const open = ref(false)
 const toggle = () => noPopover && (open.value = !open.value)
 
 const halcyon = computed(() => look.value.skin === 'halcyon')
-const own = (p: PaletteId) => PALETTES[p].modes[shown.value] ?? PALETTES[p].modes.dark
+const own = (p: PaletteId, mode = shown.value) => PALETTES[p].modes[mode] ?? PALETTES[p].modes.dark
+// As the page will be with it: from Night, always dark, another palette may be light.
 const swatch = (p: PaletteId) => {
-  const t = own(p)
+  const t = own(p, shownOf({ ...look.value, palette: p }, systemLight.value))
   return { '--p-bg': t.bg, '--p-line': t.line, '--p-a': t.accent, '--p-b': t.green, '--p-c': t.orange, '--p-s': t.surface }
 }
 const COLORS: { role: Role; label: string; token: 'accent' | 'green' | 'orange' | 'red' | 'cyan' }[] = [
@@ -29,6 +30,11 @@ const COLORS: { role: Role; label: string; token: 'accent' | 'green' | 'orange' 
 const edits = computed(() => look.value.colors[look.value.palette])
 const colorOf = (c: (typeof COLORS)[number]) => edits.value?.[c.role] ?? own(look.value.palette)[c.token]
 const setColor = (role: Role, e: Event) => (look.value = withColor(look.value, role, (e.target as HTMLInputElement).value))
+// The button goes with the edits: the keyboard stays here, on the first of the colours.
+function reset(e: Event) {
+  ;(e.currentTarget as HTMLElement).closest('section')?.querySelector('input')?.focus()
+  look.value = withoutColors(look.value)
+}
 </script>
 
 <template>
@@ -38,6 +44,11 @@ const setColor = (role: Role, e: Event) => (look.value = withColor(look.value, r
     </svg>
   </button>
   <div id="look" popover class="look" :class="{ open }">
+    <!-- On a phone the panel lies over its button, and an iPhone before iOS 18.3 closes it by no tap outside. -->
+    <div class="top">
+      <h2>Тема</h2>
+      <button type="button" class="ghost close" aria-label="Закрити" popovertarget="look" popovertargetaction="hide" @click="open = false">✕</button>
+    </div>
     <section>
       <h3>Скін</h3>
       <div class="seg" role="group" aria-label="Скін">
@@ -67,7 +78,7 @@ const setColor = (role: Role, e: Event) => (look.value = withColor(look.value, r
           <label v-for="c in COLORS" :key="c.role"><input type="color" :value="colorOf(c)" @input="setColor(c.role, $event)" />{{ c.label }}</label>
         </div>
         <p class="note">Текст цим кольором сайт сам робить темнішим чи світлішим, щоб його було добре видно.</p>
-        <button v-if="edits" type="button" class="ghost" @click="look = withoutColors(look)">Повернути кольори теми</button>
+        <button v-if="edits" type="button" class="ghost" @click="reset">Повернути кольори теми</button>
       </section>
     </template>
   </div>
@@ -75,14 +86,17 @@ const setColor = (role: Role, e: Event) => (look.value = withColor(look.value, r
 
 <style scoped>
 .look-button { anchor-name: --look; }
-/* Under the button where the browser can anchor it, else at the top right of the window; on a phone across it. */
-.look { display: none; position: fixed; inset: 72px 16px auto auto; margin: 0; width: min(372px, calc(100vw - 32px)); max-height: calc(100dvh - 96px); overflow-y: auto; padding: 18px; border-radius: 20px; background: var(--surface-solid); border: 1px solid var(--line-2); color: var(--text); box-shadow: 0 16px 40px rgb(0 0 0 / 45%); }
+/* Under the button where the browser can anchor it, else at the top right of the window; on a phone across it. Narrower
+   than 1160 px the classic bar takes two rows, its buttons at the left: the panel stays at the right. */
+.look { display: none; position: fixed; inset: 72px 16px auto auto; margin: 0; width: min(372px, calc(100vw - 32px)); max-height: calc(100dvh - 96px); overflow-y: auto; padding: 0 18px 18px; border-radius: 20px; background: var(--surface-solid); border: 1px solid var(--line-2); color: var(--text); box-shadow: 0 16px 40px rgb(0 0 0 / 45%); }
 @supports (anchor-name: --a) {
-  @media (min-width: 601px) { .look { position-anchor: --look; inset: calc(anchor(bottom) + 8px) auto auto auto; right: anchor(right); } }
+  @media (min-width: 1160px) { .look { position-anchor: --look; inset: calc(anchor(bottom) + 8px) auto auto auto; right: anchor(right); } }
 }
 /* Two rules: a browser that does not know :popover-open drops the whole rule it is in. */
 .look:popover-open { display: flex; flex-direction: column; gap: 18px; }
 .look.open { display: flex; flex-direction: column; gap: 18px; z-index: 20; }
+.top { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; margin: 0 -18px -8px; padding: 10px 10px 6px 18px; background: var(--surface-solid); }
+.close { width: 44px; padding: 0; border-color: transparent; }
 section { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 h3 { font-size: 13px; font-weight: 600; color: var(--muted); }
 .note { margin: 0; }

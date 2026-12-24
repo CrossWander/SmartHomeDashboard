@@ -33,8 +33,8 @@ const { many, columns, live, big, soc } = useWall()
 .v { margin-top: 4px; font: 800 clamp(72px, 18cqmin, 200px) / 1 var(--display); letter-spacing: -0.02em; }
 .v.eta { font-size: clamp(52px, 13cqmin, 150px); }
 .meter { height: clamp(10px, 1.8cqmin, 20px); margin-top: clamp(10px, 2cqmin, 20px); border-radius: 99px; background: var(--raised); overflow: hidden; }
-.meter i { display: block; height: 100%; background: var(--ok); }
-.meter.low i { background: var(--err); }
+.meter i { display: block; height: 100%; background: var(--ok-fill); }
+.meter.low i { background: var(--err-fill); }
 .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: clamp(20px, 5cqmin, 56px); }
 .cols .v { font-size: clamp(56px, 12cqmin, 140px); }
 .cols .faded { filter: var(--stale); }

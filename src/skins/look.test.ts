@@ -57,6 +57,19 @@ test('a change is kept on this device; the old key is left alone', async () => {
   expect(kept['smd-theme']).toBe('light')
 })
 
+test('a look changed in another window is taken over, not written over', async () => {
+  const kept: Record<string, string> = {}
+  const heard: ((e: { key: string }) => void)[] = []
+  vi.stubGlobal('localStorage', store(kept))
+  vi.stubGlobal('addEventListener', (type: string, f: (e: { key: string }) => void) => type === 'storage' && heard.push(f))
+  const { look } = await import('./look')
+  kept['smd-look'] = JSON.stringify({ ...DEFAULT_LOOK, skin: 'halcyon', palette: 'dot', colors: { dot: { warn: '#7b61ff' } } })
+  for (const f of heard) f({ key: 'smd-look' })
+  look.value = { ...look.value, mode: 'dark' } // «Темна» pressed here
+  await nextTick()
+  expect(JSON.parse(kept['smd-look'])).toEqual({ skin: 'halcyon', palette: 'dot', mode: 'dark', colors: { dot: { warn: '#7b61ff' } } })
+})
+
 describe('index.html before the first paint', () => {
   const script = page.match(/<script>([\s\S]*?)<\/script>/)![1]
   function paint(kept: Record<string, string>, systemLight = false) {

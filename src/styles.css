@@ -43,6 +43,7 @@
   --info-fill: var(--info);
   --surface-3: var(--raised);
   --surface-solid: var(--surface); /* what lies over the page: a menu, a sticky bar (a skin's cards may be glass) */
+  --raised-solid: var(--raised);
   --radius-card: 20px;
   --radius-tile: 14px;
   color-scheme: dark;

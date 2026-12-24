@@ -39,7 +39,7 @@ const bands = computed(() =>
 const SOC: Series[] = [{ name: 'Заряд', color: 'var(--text)', value: (p) => p.soc, width: 2.5, dot: true }]
 const POWER: Series[] = [
   { name: 'Отримує', color: 'var(--in-area)', value: (p) => p.inW, area: true },
-  { name: 'Віддає', color: 'var(--warn)', value: (p) => p.outW, width: 1.5 },
+  { name: 'Віддає', color: 'var(--warn-fill)', value: (p) => p.outW, width: 1.5 },
 ]
 const wMax = computed(() => Math.max(100, Math.ceil(Math.max(0, ...points.value.map((p) => Math.max(p.outW, p.inW))) / 100) * 100))
 

@@ -24,7 +24,7 @@ const cards = computed(() =>
 const CIRC = 2 * Math.PI * 34
 const ARC = { r: 44, c: 48, minDeg: 14 }
 const dash = (soc: number) => `${((soc / 100) * CIRC).toFixed(1)} ${CIRC.toFixed(1)}`
-const ringColor = (soc: number) => (soc <= 20 ? 'var(--err)' : 'var(--ok)')
+const ringColor = (soc: number) => (soc <= 20 ? 'var(--err-fill)' : 'var(--ok-fill)')
 
 // Another station: picked in the browser's device list right from here (the list opens only on a tap), then opened.
 const adding = ref(false)
@@ -76,8 +76,8 @@ const ICON = {
               <svg viewBox="0 0 96 96" role="img" :aria-label="`Заряд ${Math.round(d.status.soc)} %; вхід ${d.status.inTotal} W; вихід ${d.status.outTotal} W`">
                 <circle cx="48" cy="48" r="34" stroke="var(--line)" stroke-width="9" fill="none" />
                 <circle cx="48" cy="48" r="34" :stroke="ringColor(d.status.soc)" stroke-width="9" fill="none" stroke-linecap="round" :stroke-dasharray="dash(d.status.soc)" transform="rotate(-90 48 48)" />
-                <path v-if="d.status.inTotal > 0" :d="arcPath(d.status.inTotal, 'in', ARC)!" stroke="var(--info)" stroke-width="5" stroke-linecap="round" fill="none" />
-                <path v-if="d.status.outTotal > 0" :d="arcPath(d.status.outTotal, 'out', ARC)!" stroke="var(--warn)" stroke-width="5" stroke-linecap="round" fill="none" />
+                <path v-if="d.status.inTotal > 0" :d="arcPath(d.status.inTotal, 'in', ARC)!" stroke="var(--info-fill)" stroke-width="5" stroke-linecap="round" fill="none" />
+                <path v-if="d.status.outTotal > 0" :d="arcPath(d.status.outTotal, 'out', ARC)!" stroke="var(--warn-fill)" stroke-width="5" stroke-linecap="round" fill="none" />
                 <text x="48" y="54.5" text-anchor="middle" class="pct">{{ Math.round(d.status.soc) }}%</text>
               </svg>
               <div class="flows">
