@@ -94,4 +94,14 @@ const rows = computed(() => {
 .mark { flex: none; font-size: 15px; font-weight: 700; color: var(--ok); }
 .short .mark { color: var(--warn); }
 .gone { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--edge); }
+
+/* A phone: the line under the time and the title, the whole width. */
+@container (max-width: 335px) {
+  .run { flex-wrap: wrap; align-items: flex-end; align-items: last baseline; gap: 2px 12px; } /* the title level with the time, not with the day over it */
+  .what { display: contents; }
+  .what b { flex: 1; }
+  .mark { order: 1; }
+  .what span { order: 2; flex: 0 0 100%; line-height: 1.35; color: var(--text-2); }
+  .past .what span { color: var(--muted); }
+}
 </style>

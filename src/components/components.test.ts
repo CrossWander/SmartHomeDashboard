@@ -56,6 +56,7 @@ import HalcyonDevices from '../skins/halcyon/HalcyonDevices.vue'
 import HalcyonEnergyWeek from '../skins/halcyon/HalcyonEnergyWeek.vue'
 import HalcyonNow from '../skins/halcyon/HalcyonNow.vue'
 import ScheduleBlock from './schedule/ScheduleBlock.vue'
+import ShowDial from './schedule/ShowDial.vue'
 import ShowList from './schedule/ShowList.vue'
 import { SHOWS, SIZES } from './schedule/shows'
 import { compactStatus } from './scheduleCompact'
@@ -1191,10 +1192,14 @@ describe('Halcyon’s «Огляд»', () => {
       ])
       expect(text(html)).not.toMatch(/станції бачили/) // nothing of the fact is drawn, so nothing to name
     })
+    /** What a picture gets in full with «Завтра» picked. */
+    const tomorrow = (...hours: [number, number][]) => {
+      const now = new Date(2026, 11, 24, 15, 19).getTime()
+      const f = houseForecast({ '2026-12-24': off([13, 17], [22, 24]), '2026-12-25': off(...hours) }, now, false, [])
+      return { day: f.days[1], now, f, limit: null, status: compactStatus(f, now), size: 'full', fact: null, nowTag: 'зараз' }
+    }
     test('the list, tomorrow: a run begun today says so, one over midnight is in both days', async () => {
-      const day = houseForecast({ '2026-12-24': off([13, 17], [22, 24]), '2026-12-25': off([0, 2]) }, new Date(2026, 11, 24, 15, 19).getTime(), false, [])
-      const props = { day: day.days[1], now: new Date(2026, 11, 24, 15, 19).getTime(), f: day, limit: null, status: compactStatus(day, 0), size: 'full', fact: null, nowTag: 'зараз' }
-      expect(rowsOf(await render(ShowList, props)).map((r) => r[1])).toEqual(['сьогодні 22:00–02:00 Без світла 4 год', 'завтра з 02:00 Світло далі графіка ще немає'])
+      expect(rowsOf(await render(ShowList, tomorrow([0, 2]))).map((r) => r[1])).toEqual(['сьогодні 22:00–02:00 Без світла 4 год', 'завтра з 02:00 Світло далі графіка ще немає'])
     })
     test('a number and its sign stay on one line', async () => {
       expect(await view('list', 'normal', station())).toMatch(/≥\u00a0\d+\u00a0%, буде ≈\u00a0\d+\u00a0%/)
@@ -1207,6 +1212,38 @@ describe('Halcyon’s «Огляд»', () => {
     })
     test('the list with no station on line: by the schedule, how long each lasts', async () => {
       expect(rowsOf(await view('list', 'compact')).map((r) => r[1])).toEqual(['13:00–17:00 Без світла зараз за графіком · ще 1 год 41 хв', '17:00–00:00 Світло 7 год', 'завтра 00:00–02:00 Без світла 2 год'])
+    })
+    /** The half hours of the dial's outer ring, by their classes. */
+    const halvesOf = (html: string) => [...html.matchAll(/<path class="([^"]*\bhalf)"/g)].map((m) => m[1].split(' ').slice(0, -1).sort().join(' '))
+    test('the dial: sectors by the half hour, the hand at now', async () => {
+      const html = await view('dial', 'compact', station(), { '2026-12-24': off([13.5, 17.5]) })
+      const halves = halvesOf(html)
+      expect(halves).toHaveLength(48)
+      expect(halves.flatMap((c, i) => (c.includes('off') ? [i / 2] : []))).toEqual([13.5, 14, 14.5, 15, 15.5, 16, 16.5, 17])
+      expect(halves.lastIndexOf('off past')).toBe(29) // 14:30–15:00 is the last gone
+      expect(html).toMatch(/transform:rotate\(229\.75deg\)/)
+      expect(text(html)).toMatch(/зараз 15:19/)
+    })
+    test('the dial, compact: the state beside it once', async () => {
+      const html = await view('dial', 'compact', station())
+      expect(text(html).match(/Без світла до 17:00 41 % → ≈ \d+ % ✓/g)).toHaveLength(1)
+      expect(html).not.toMatch(/class="state"|<li[ >]/)
+    })
+    test('the dial, normal: the list beside it', async () => {
+      const html = await view('dial', 'normal', station())
+      expect(text(html)).toMatch(/ 00 06 12 18 Без світла до 17:00 41 % · вистачить ✓/)
+      expect(rowsOf(html)).toHaveLength(4)
+      expect(text(html)).toMatch(/завтра 00:00–02:00 Без світла потрібно ≥/)
+      expect(html).not.toMatch(/class="needs"/)
+      const low = Object.assign(station(), { status: ref(status({ soc: 15, outTotal: 200, minutesLeft: 30 })) })
+      expect(text(await view('dial', 'normal', low))).toMatch(/ до 17:00 15 % · замало ✗ /)
+    })
+    test('the dial of tomorrow: no hand, no ring of what was, how long without light', async () => {
+      const html = await render(ShowDial, tomorrow([0, 2], [6, 8.5]))
+      expect(text(html)).toMatch(/ 18 Завтра 4 год 30 хв без світла /)
+      expect(halvesOf(html)).not.toContain('past')
+      expect(html).not.toMatch(/rotate\(|class="[^"]*\bfact\b/)
+      expect(text(await render(ShowDial, tomorrow()))).toMatch(/ 18 Завтра без відключень /)
     })
     test('folded: the title and the state, whatever the size; compact does not fold', async () => {
       scheduleFolded.value = true
