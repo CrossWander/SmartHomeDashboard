@@ -1,6 +1,8 @@
 <script lang="ts">
-import type { Outage } from '../devices/core/history'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { outages, type Outage } from '../devices/core/history'
 import { clock, formatDuration } from '../devices/core/runway'
+import { useStation } from '../devices/core/stations'
 
 const kwh = (v: number) => v.toFixed(2).replace('.', ',')
 
@@ -14,46 +16,49 @@ export function day(t: number, nowMs: number): string {
 }
 const DATE = new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'long' })
 
-/** One row of the card: when and how long, and what it took from the battery. */
-export function outageLine(o: Outage, nowMs: number): { when: string; used: string } {
+/**
+ * An outage in parts. kwh: all the battery gave; split: as the draw line of «Потоки енергії», to the appliances and to
+ * the station itself — while its own share is not counted, kwh is the appliances' and says so.
+ */
+export function outageParts(o: Outage, nowMs: number) {
   const from = day(o.start, nowMs)
   const start = clock(new Date(o.start))
-  let when = `${from} з ${start} · триває ${formatDuration(o.minutes)}`
-  if (o.end !== null) {
-    const to = day(o.end, nowMs)
-    when = `${from} ${start}–${to === from ? '' : `${to} `}${clock(new Date(o.end))} · ${formatDuration(o.minutes)}`
-  }
-  // As the draw line of «Потоки енергії»: what the battery gave, to the appliances and to the station itself.
-  const energy =
-    o.ownKWh === null
-      ? `витрачено ${kwh(o.usedKWh)} kWh`
-      : `з батареї ${kwh(o.usedKWh + o.ownKWh)} kWh: ${kwh(o.usedKWh)} приладам, ~${kwh(o.ownKWh)} — на саму станцію`
+  const long = formatDuration(o.minutes)
+  const to = o.end === null ? from : day(o.end, nowMs)
+  const when = o.end === null ? `${from} з ${start}` : `${from} ${start}–${to === from ? '' : `${to} `}${clock(new Date(o.end))}`
   return {
     when: when[0].toUpperCase() + when.slice(1),
-    used: `${energy} · ${Math.round(o.socFrom)} → ${Math.round(o.socTo)} %`,
+    long: o.end === null ? `триває ${long}` : long,
+    soc: `${Math.round(o.socFrom)} → ${Math.round(o.socTo)} %`,
+    kwh: `${kwh(o.usedKWh + (o.ownKWh ?? 0))} kWh`,
+    split: o.ownKWh === null ? 'лише приладам' : `${kwh(o.usedKWh)} приладам, ~${kwh(o.ownKWh)} — на саму станцію`,
+    going: o.end === null,
   }
+}
+
+/** One row of the card: when and how long, and what it took from the battery. */
+export function outageLine(o: Outage, nowMs: number): { when: string; used: string } {
+  const p = outageParts(o, nowMs)
+  return { when: `${p.when} · ${p.long}`, used: `${o.ownKWh === null ? `витрачено ${p.kwh}` : `з батареї ${p.kwh}: ${p.split}`} · ${p.soc}` }
+}
+
+/** The last three outages the block's station saw, and the time they are told at. */
+export function useOutages() {
+  const { driver, history } = useStation()
+  const now = ref(Date.now())
+  let tick = 0
+  onMounted(() => (tick = window.setInterval(() => (now.value = Date.now()), 60_000)))
+  onUnmounted(() => clearInterval(tick))
+  return { now, last: computed(() => outages(history.value, now.value, driver.capacityWh).slice(0, 3)) }
 }
 </script>
 
 <script setup lang="ts">
 // No props: reads the history of the app-wide station.
-import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { outages } from '../devices/core/history'
-import { useStation } from '../devices/core/stations'
 import { historyRange } from './HistoryView.vue'
 
-const { driver, history } = useStation()
-
-const now = ref(Date.now())
-let tick = 0
-onMounted(() => (tick = window.setInterval(() => (now.value = Date.now()), 60_000)))
-onUnmounted(() => clearInterval(tick))
-
-const rows = computed(() =>
-  outages(history.value, now.value, driver.capacityWh)
-    .slice(0, 3)
-    .map((o) => ({ key: o.start, ...outageLine(o, now.value) })),
-)
+const { last, now } = useOutages()
+const rows = computed(() => last.value.map((o) => ({ key: o.start, ...outageLine(o, now.value) })))
 </script>
 
 <template>

@@ -8,6 +8,7 @@ import HalcyonAttention from './halcyon/HalcyonAttention.vue'
 import HalcyonDevices from './halcyon/HalcyonDevices.vue'
 import HalcyonEnergyWeek from './halcyon/HalcyonEnergyWeek.vue'
 import HalcyonNow from './halcyon/HalcyonNow.vue'
+import HalcyonOutages from './halcyon/HalcyonOutages.vue'
 import { look, type SkinId } from './look'
 
 /**
@@ -27,6 +28,8 @@ export const SKINS: Record<SkinId, Skin> = {
       devices: { component: HalcyonDevices, widths: [6, 8, 9, 12] },
       energyWeek: { component: HalcyonEnergyWeek, widths: [4, 6, 8, 9, 12] },
       attention: { component: HalcyonAttention, widths: [4, 6, 8, 9, 12] },
+      outages: { component: HalcyonOutages },
+      detailPanel: { choice: { show: 'tiles' }, widths: [4, 6, 8, 9, 12] },
     },
     defaults: {
       home: [

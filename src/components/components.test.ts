@@ -23,7 +23,8 @@ import { scheduleFolded } from './scheduleFolded'
 import FlowCard from './FlowCard.vue'
 import HistoryView, { historyRange } from './HistoryView.vue'
 import LineChart from './LineChart.vue'
-import { outageLine } from './OutagesCard.vue'
+import { detailTiles } from './detailTiles'
+import { outageLine, outageParts } from './OutagesCard.vue'
 import RunwayCard from './RunwayCard.vue'
 import ScheduleCard from './ScheduleCard.vue'
 import ScenarioList from './ScenarioList.vue'
@@ -379,6 +380,15 @@ describe('DetailPanel', () => {
     const t = text(await render(DetailPanel, { status: status({ soc: 60, gridHz: 50, acIn: 500, inTotal: 500, minutesToFull: 15 }), settings: at80 }))
     expect(t).toMatch(/До межі заряду 15 хв/)
     expect(t).not.toMatch(/повного/)
+  })
+
+  test('as tiles: in plain words, what the battery gives warm; without asking, in today’s', () => {
+    const s = status({ soc: 41, outTotal: 420, acOutW: 405, acOutV: 230.1, acOutHz: 50, usbA: [15, 0], minutesLeft: 146, outputs: { ac: true, usb: true, dc: false, light: false } })
+    const said = (o: object, plain?: boolean) => detailTiles({ status: s, settings, ...o }, plain).map((t) => `${t.label}: ${t.sub}${t.warm ? ' (warm)' : ''}`)
+    expect(said({}, true)).toEqual(expect.arrayContaining(['Вхід: мережа 0 · сонце 0', 'Вихід: розетки 405 · USB 15 (warm)', 'Розетки: 50,0 Hz']))
+    expect(said({})).toEqual(expect.arrayContaining(['Вхід: AC 0 · DC 0', 'Вихід: AC 405 · USB 15', 'AC-вихід: 50,0 Hz']))
+    expect(said({ stale: true }, true)).toContain('Вихід: розетки 405 · USB 15')
+    expect(said({ status: { ...s, outputs: { ...s.outputs, ac: false } } }, true)).toContain('Вихід: розетки вимк. · USB 15 (warm)')
   })
 })
 
@@ -767,6 +777,14 @@ describe('OutagesCard', () => {
   test('a row says what the battery gave: to the appliances and to the station itself, once counted', () => {
     expect(outageLine(o, now).used).toBe('з батареї 0,39 kWh: 0,20 приладам, ~0,19 — на саму станцію · 90 → 71 %')
     expect(outageLine({ ...o, ownKWh: null }, now).used).toBe('витрачено 0,20 kWh · 90 → 71 %')
+  })
+  test('in parts: when and how long, the charge, what the battery gave and where it went', () => {
+    expect(outageParts(o, now)).toEqual({ when: 'Сьогодні 08:00–12:00', long: '4 год', soc: '90 → 71 %', kwh: '0,39 kWh', split: '0,20 приладам, ~0,19 — на саму станцію', going: false })
+    expect(outageParts({ ...o, ownKWh: null }, now)).toMatchObject({ kwh: '0,20 kWh', split: 'лише приладам' })
+    expect(outageParts({ ...o, end: null, minutes: 300 }, now)).toMatchObject({ when: 'Сьогодні з 08:00', long: 'триває 5 год', going: true })
+    const night = { ...o, start: new Date(2026, 11, 7, 22, 10).getTime(), end: new Date(2026, 11, 8, 1, 30).getTime(), minutes: 200 }
+    expect(outageParts(night, now).when).toBe('Вчора 22:10–сьогодні 01:30')
+    expect(outageLine(night, now).when).toBe('Вчора 22:10–сьогодні 01:30 · 3 год 20 хв')
   })
 })
 
@@ -1597,6 +1615,13 @@ describe('Halcyon’s «Огляд»', () => {
     test('a renamed station still says its model', async () => {
       vi.stubGlobal('localStorage', { getItem: (k: string) => (k === 'smd-station-names' ? JSON.stringify({ names: { 'POWER-0085': 'Кухня' } }) : null), setItem: () => {} })
       expect(text(await page({}, heard({ deviceName: ref('POWER-0085') })))).toMatch(/Кухня Працює від батареї FOSSiBOT F2400 · 2,05 kWh/)
+    })
+    test('its outages: the one going on marked, the charge and what the battery gave at the right; its readings as tiles', async () => {
+      const html = await page({ tab: 'station' })
+      expect(text(html)).toMatch(/Останні відключення Уся історія Сьогодні з 13:00 триває 2 год \d+ хв 68 → \d+ % 0,\d+ kWh 0,\d+ приладам, ~0,\d+ — на саму станцію/)
+      expect(html).toMatch(/<li[^>]*class="going"/)
+      expect(text(html)).toMatch(/Вхід 0 W мережа 0 · сонце 0/)
+      expect(text(await page({ tab: 'station' }, heard({ history: ref([]) })))).toMatch(/Відключень за тиждень не було/)
     })
     test('laid out by default as in the mockup: the flow with the schedule and the outages, then the rest', async () => {
       const order = (t: string, res: RegExp[]) => {
