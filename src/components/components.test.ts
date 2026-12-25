@@ -1670,6 +1670,17 @@ describe('Halcyon’s «Огляд»', () => {
       look.value = CLASSIC
       expect(await chart()).not.toMatch(/немає даних|зараз/)
     })
+    test('its events with a dot of their tone; in Класичний the same words without', async () => {
+      const card = async () => (await page({ tab: 'station' })).match(/<section[^>]*aria-labelledby="events-h".*?<\/section>/s)![0]
+      const dotted = await card()
+      expect(text(dotted)).toMatch(/Події \d\d:\d\d Заряд нижче 50 %/)
+      expect(dotted.match(/class="dot low"/g)).toHaveLength(1)
+      expect(dotted.match(/class="dot /g)).toHaveLength(dotted.match(/<li/g)!.length)
+      look.value = CLASSIC
+      const plain = await card()
+      expect(plain).not.toMatch(/class="dot/)
+      expect(text(plain)).toBe(text(dotted))
+    })
     test('laid out by default as in the mockup: the flow with the schedule and the outages, then the rest', async () => {
       const order = (t: string, res: RegExp[]) => {
         const at = res.map((re) => t.search(re))

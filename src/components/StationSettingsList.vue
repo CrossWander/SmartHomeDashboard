@@ -18,7 +18,7 @@ const after = (min: number) => (min ? formatDuration(min) : 'ніколи')
     <div><span>Тихий заряд · звук кнопок</span><b>{{ onOff(settings.silentCharge) }} · {{ onOff(settings.keySound) }}</b></div>
     <div><span>Лампа</span><b>{{ LIGHT[settings.lightMode] }}</b></div>
     <!-- The station's own timers: why the sockets or the whole station went off by themselves. -->
-    <div><span>Вимикаються без навантаження: розетки · 12 V · USB</span><b>{{ after(settings.offAfterMin.ac) }} · {{ after(settings.offAfterMin.dc) }} · {{ after(settings.offAfterMin.usb) }}</b></div>
+    <div><span>Вимикаються без навантаження: розетки · 12&nbsp;V · USB</span><b>{{ after(settings.offAfterMin.ac) }} · {{ after(settings.offAfterMin.dc) }} · {{ after(settings.offAfterMin.usb) }}</b></div>
     <div><span>Станція вимикається сама без використання</span><b>{{ settings.sleepAfterMin ? `через ${after(settings.sleepAfterMin)}` : 'ніколи' }}</b></div>
     <div><span>Розетки вмикаються самі, коли є світло</span><b>{{ settings.acOnWithGrid ? 'так' : 'ні' }}</b></div>
   </div>

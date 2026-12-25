@@ -20,6 +20,13 @@ describe('stationEvents', () => {
     ])
   })
 
+  test('each event has a tone', () => {
+    // Full on the grid, an outage down to the discharge limit, two hours of nothing, the grid back.
+    const p = [...pts([98, 99, 100], at(10, 0)), ...pts([60, 49, 30, 19, 10], at(10, 3), false), ...pts([12, 12], at(12, 10), false), ...pts([13], at(12, 12))]
+    const tones = Object.fromEntries(stationEvents(p, at(12, 13), { dischargeLimit: 10, chargeLimit: 100 }).map((e) => [e.text.replace(/ \d.*| ·.*/, ''), e.tone]))
+    expect(tones).toEqual({ 'Заряджено до': 'full', 'Зникла мережа, живлення від батареї': 'off', 'Заряд нижче': 'low', 'Заряд дійшов до порогу розряду': 'empty', 'Немає даних': 'gap', 'Світло повернулося': 'on' })
+  })
+
   test('an outage already going on when the history starts has no "grid lost" event', () => {
     const p = [...flat(20, at(10, 0), false), ...flat(3, at(10, 20), true)]
     expect(list(p, at(11, 0))).toEqual([[at(10, 20), 'Світло повернулося · не було 20 хв']])

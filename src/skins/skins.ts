@@ -31,6 +31,7 @@ export const SKINS: Record<SkinId, Skin> = {
       outages: { component: HalcyonOutages },
       detailPanel: { choice: { show: 'tiles' }, widths: [4, 6, 8, 9, 12] },
       stationChart: { choice: { show: 'marked' } },
+      events: { choice: { show: 'dots' } },
     },
     defaults: {
       home: [

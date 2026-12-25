@@ -38,7 +38,7 @@ const ago = computed(() => {
     <dl>
       <div><dt>Bluetooth</dt><dd>{{ deviceName ?? '—' }}</dd></div>
       <div v-if="mac"><dt>MAC</dt><dd>{{ mac }}</dd></div>
-      <div><dt>Стан</dt><dd :class="shown.tone">{{ shown.text }}</dd></div>
+      <div class="now"><dt>Стан</dt><dd :class="shown.tone">{{ shown.text }}</dd></div>
       <div><dt>Опитування</dt><dd>{{ share ? 'раз на хвилину, між читаннями станція вільна' : 'кожні 3 с' }}</dd></div>
       <div><dt>Читання налаштувань</dt><dd>{{ share ? 'раз на 5 хв' : 'раз на хвилину' }}</dd></div>
       <div><dt>Остання відповідь</dt><dd>{{ ago }}</dd></div>

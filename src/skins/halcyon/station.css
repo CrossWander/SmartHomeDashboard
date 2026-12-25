@@ -30,6 +30,28 @@
   :root[data-skin='halcyon'] body .chart-card .seg.small button { padding: 0 4px; font-size: 12px; }
 }
 
+/* «Події», «Зв’язок», «Налаштування станції»: rows between hairlines, the name muted, what it is set to at the right. */
+:root[data-skin='halcyon'] body :is(.events, .link, .side-card) { padding: 20px; }
+:root[data-skin='halcyon'] body :is(.events, .link, .side-card) h2 { font-size: 17px; font-weight: 620; }
+:root[data-skin='halcyon'] body :is(.link dt, .side-card .rows span) { color: var(--muted); }
+:root[data-skin='halcyon'] body .link dd { margin-left: auto; font-weight: 600; }
+:root[data-skin='halcyon'] body .events h2 { margin-bottom: 12px; }
+:root[data-skin='halcyon'] body .side-card .chip { font-size: 13px; }
+/* The state of the link stands beside the title, or under it when it is long. */
+:root[data-skin='halcyon'] body .link { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; }
+:root[data-skin='halcyon'] body .link dl { display: contents; }
+:root[data-skin='halcyon'] body .link dl div { order: 1; flex: 1 0 100%; flex-wrap: wrap; gap: 0 12px; font-size: 14px; }
+:root[data-skin='halcyon'] body .link dl .now { order: 0; flex: none; max-width: 100%; margin-bottom: 6px; padding: 0; border: 0; }
+:root[data-skin='halcyon'] body .link .now dt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+:root[data-skin='halcyon'] body .link .now dd { font-size: 13px; text-align: left; }
+:root[data-skin='halcyon'] body .link .now dd:not(.ok, .warn, .err) { color: var(--muted); }
+:root[data-skin='halcyon'] body .link .now dd::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: currentColor; }
+:root[data-skin='halcyon'] body .link .off { order: 2; flex: 1 0 100%; min-height: 44px; border-radius: 14px; background: var(--surface-3); }
+/* A name keeps half of the row; a value that does not fit beside it goes under. */
+:root[data-skin='halcyon'] body .side-card .rows div { flex-wrap: wrap; gap: 0 8px; }
+:root[data-skin='halcyon'] body .side-card .rows span { flex: 1 1 50%; }
+:root[data-skin='halcyon'] body .side-card .rows b { margin-left: auto; font-weight: 600; white-space: normal; text-align: right; }
+
 /* On the narrowest phones the pill goes under the answer instead of squeezing it into a column. */
 @container (max-width: 300px) {
   :root[data-skin='halcyon'] body .flows .answer { flex-basis: 100%; }
