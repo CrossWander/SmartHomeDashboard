@@ -2,7 +2,7 @@
 // «Зараз» as the hero of «Огляд» (mockup overview-1280.png): is there power, warm without it and cool with it, the next
 // outage and what it needs, and the charge, the use and the sun of all the stations.
 import { computed } from 'vue'
-import { cap, nextNeed } from '../../components/scheduleCompact'
+import { cap, nextNeed, seenNote } from '../../components/scheduleCompact'
 import { useHouseForecast } from '../../components/useHouseForecast'
 import { cloud } from '../../devices/core/cloud/cloud'
 import { homeOverview, useNow, useStationInputs } from '../../devices/core/overview'
@@ -21,7 +21,7 @@ const say = computed(() => {
   return { head, text: rest ? `${cap(rest)}. ${text}` : text }
 })
 
-const { f } = useHouseForecast(() => inputs.value.map((x) => x.st))
+const { batteries, f } = useHouseForecast(() => inputs.value.map((x) => x.st))
 const next = computed(() => nextNeed(f.value))
 
 const now = useNow(15_000)
@@ -54,6 +54,7 @@ const chips = computed(() => {
           <p class="k"><HalcyonIcon name="cal" :size="14" />Наступне відключення</p>
           <b>{{ cap(next.when) }}</b>
           <p>треба {{ next.need > 100 ? 'понад 100 %' : `≥ ${next.need} %` }}, буде ≈ {{ next.will }} %<span v-if="next.ok" class="ok"> ✓</span><span v-else class="bad"> · {{ next.tip }}</span></p>
+          <p v-if="seenNote(batteries, now)">{{ seenNote(batteries, now) }}</p>
         </div>
       </div>
       <ul class="chips">

@@ -1,6 +1,7 @@
 // What a card of the schedule says in a line: for Halcyon's compact one, and what the site's own card shares with it.
-import type { Forecast, Need } from '../devices/core/hourly'
+import type { Battery, Forecast, Need } from '../devices/core/hourly'
 import { dayClock } from '../devices/core/runway'
+import { when } from '../devices/core/scenarios'
 
 export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
@@ -34,6 +35,14 @@ export function chargeWhy(charge: Forecast['charge'], known: boolean, many: bool
   return charge === 'offline'
     ? `${many ? 'Жодна станція не на зв’язку' : 'Станція не на зв’язку'} з сайтом — тому заряд далі не рахую. Підключіть її, і він з’явиться тут.`
     : 'Ще не знаю, скільки станція бере сама, — заряд далі порахую після першого відключення, яке побачить сайт.'
+}
+
+/** A station switched off keeps the charge the site saw last: when that was, so it is not taken for the charge now. */
+export function seenNote(batteries: Pick<Battery, 'name' | 'seenAt'>[], now: number): string {
+  const old = batteries.filter((b) => b.seenAt !== undefined)
+  if (!old.length) return ''
+  if (batteries.length === 1) return `Заряд — яким сайт бачив станцію ${when(old[0].seenAt!, now)}.`
+  return `Заряд — яким його бачив сайт: ${old.map((b) => `«${b.name}» ${when(b.seenAt!, now)}`).join(', ')}.`
 }
 
 /** The next outage of «На кожне відключення»: not the one going on. */

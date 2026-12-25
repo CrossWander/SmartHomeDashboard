@@ -449,7 +449,9 @@ describe('BatteryDial', () => {
     expect(lit(await dial(status({ soc: 0 })))).toBe(0)
   })
   test('old numbers say so; the limit not read yet is a dash', async () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 24, 15, 40).getTime() })
     const t = text(await dial(status({ soc: 41, outTotal: 420, minutesLeft: 146 }), { live: ref(false), settings: ref(null) }))
+    vi.useRealTimers()
     expect(t).toMatch(/Немає зв’язку 41 %/)
     expect(t).toMatch(/це дані на 15:19/)
     expect(t).toMatch(/— Межа/)
@@ -1134,6 +1136,40 @@ describe('Halcyon’s «Огляд»', () => {
     expect(t).toMatch(/Сьогодні записано 2 год 19 хв Віддала станція 0,46 kWh Прийняла 0,00 kWh Без світла 2 год 19 хв/)
   })
 
+  // Switched off since 11:40 yesterday, after an outage of an hour: the site keeps the charge it saw then.
+  const gone = () => {
+    const t0 = new Date(2026, 11, 23, 9, 0).getTime()
+    const soc = (i: number) => (i < 60 ? 80 : i < 120 ? 80 - (i - 60) * 0.2 : 68)
+    return Object.assign(station(), {
+      status: ref(null), state: ref('idle'), live: ref(false), lastUpdate: ref(null),
+      history: ref(Array.from({ length: 161 }, (_, i) => ({ t: t0 + i * 60_000, soc: soc(i), inW: 0, outW: 200, grid: i < 60 || i >= 120 }))),
+    }) as unknown as Station
+  }
+  test('with the station switched off the charge is said to be the one last seen, not of now', async () => {
+    const days = { '2026-12-24': off([18, 20]), '2026-12-25': off([0, 2]) }
+    const card = text(await show(HalcyonScheduleCompact, { stations: [gone()] }, gone(), days))
+    expect(card).toMatch(/68 % → ≈ \d+ %/)
+    expect(card).toMatch(/Заряд — яким сайт бачив станцію вчора о 11:40\./)
+    const hero = text(await show(HalcyonNow, { mode: 'simple' }, gone(), days))
+    expect(hero).toMatch(/Наступне відключення .*буде ≈ \d+ %.*Заряд — яким сайт бачив станцію вчора о 11:40\./)
+    expect(text(await show(HalcyonNow, { mode: 'simple' }, station()))).not.toMatch(/яким сайт бачив/)
+  })
+
+  test('the dial with old data: when they are from, and no «до 17:45» that reads as today', async () => {
+    const old = Object.assign(station(), { live: ref(false), state: ref('idle'), lastUpdate: ref(new Date(2026, 11, 21, 15, 19).getTime()) })
+    const t = text(await show({ render: () => h(StationScope, { station: old }, () => h(BatteryDial)) }, {}, old))
+    expect(t).toMatch(/Немає зв’язку 41 % 0,84/)
+    expect(t).not.toMatch(/до 17:45/)
+    expect(t).toMatch(/це дані, отримані 21 грудня о 15:19\./)
+  })
+
+  test('emergency outages announced for tomorrow are said also when today’s charge falls short', async () => {
+    const low = Object.assign(station(), { status: ref(status({ soc: 15, outTotal: 200, minutesLeft: 30 })) })
+    const t = text(await show(HalcyonScheduleCompact, { stations: [low] }, low, { '2026-12-24': off([13, 17]) }, 'emergency'))
+    expect(t).toMatch(/Зараз до 17:00 — /)
+    expect(t).toMatch(/На завтра оголошено екстрені відключення/)
+  })
+
   test('a week with nothing recorded has no total, not a zero', async () => {
     const st = Object.assign(station(), { history: ref([]) })
     expect(text(await show({ render: () => h(StationScope, { station: st }, () => h(HalcyonEnergyWeek)) }, {}, st))).toMatch(/за 7 днів — віддала станція/)
@@ -1163,8 +1199,10 @@ describe('Halcyon’s «Огляд»', () => {
       expect(html).toMatch(/<a[^>]*href="#station"[^>]*>Відкрити<\/a>/)
       expect(t).toMatch(/Bluetooth на зв’язку Хмара синхронізовано о 15:15 Telegram не налаштовано/)
       expect(t).not.toMatch(/Резервна копія/)
+      // The charge will not last tomorrow's outage: the card beside says so, this one cannot say «Усе гаразд».
+      expect(text(await show(HalcyonAttention, {}, station()))).toMatch(/^\s*Потрібна увага Заряду не вистачить: завтра 00:00–02:00 Зарядіть до \d+ % до 00:00/)
       // Not everything answers: «Усе гаразд» would be said of what nobody sees.
-      expect(text(await show(HalcyonAttention, {}, [Object.assign(station(), { status: ref(status({ soc: 90, gridHz: 50 })) }), Object.assign(second(), { live: ref(false) })]))).toMatch(/^\s*Зв’язок Bluetooth 1 з 2 на зв’язку/)
+      expect(text(await show(HalcyonAttention, {}, [Object.assign(station(), { status: ref(status({ soc: 90, gridHz: 50 })) }), Object.assign(second(), { live: ref(false) })], {}))).toMatch(/^\s*Зв’язок Станції 1 з 2 на зв’язку/)
       cloud.state.value = 'error'
       expect(text(await show(HalcyonAttention, {}, station(), {}))).toMatch(/^\s*Зв’язок .*Хмара не синхронізується/)
       cloud.state.value = 'off' // built without the cloud's keys: no row to promise one

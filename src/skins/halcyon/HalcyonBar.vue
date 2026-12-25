@@ -66,7 +66,7 @@ const stations = computed(() => {
 <style scoped>
 .hbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 a { text-decoration: none; }
-a:focus-visible { outline-offset: -2px; } /* inside: the pills are cut off at the ends of their row */
+a:focus-visible { outline-offset: -2px; }
 
 /* The rail: over the whole height of the window, the mark at its head, the settings and the account at its foot. */
 .rail { position: fixed; z-index: 4; left: 12px; top: 12px; bottom: 12px; width: 60px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 72px 0 10px; border-radius: var(--radius-card); background: var(--surface); border: 1px solid var(--line); }
@@ -83,8 +83,9 @@ a:focus-visible { outline-offset: -2px; } /* inside: the pills are cut off at th
 /* The account is at the window's foot here: its menu opens beside it, not under. */
 .account :deep(.menu) { inset: auto auto 23px 84px; }
 
-.pills { display: flex; gap: 2px; min-width: 0; padding: 4px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
-.pills a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 17px; border-radius: 999px; color: var(--text-2); font-size: 14px; font-weight: 560; white-space: nowrap; }
+/* Whole at any width: what has no room in the row goes to the next one, and a name longer than a row wraps. */
+.pills { display: flex; flex-wrap: wrap; gap: 2px; min-width: 0; padding: 4px; border-radius: 25px; background: var(--surface); border: 1px solid var(--line); }
+.pills a { display: inline-flex; align-items: center; min-width: 0; min-height: 40px; padding: 0 17px; border-radius: 20px; color: var(--text-2); font-size: 14px; font-weight: 560; overflow-wrap: anywhere; }
 .pills a:hover { color: var(--text); }
 .pills a[aria-current='page'] { background: var(--accent); color: var(--ink); }
 
@@ -102,8 +103,8 @@ a:focus-visible { outline-offset: -2px; } /* inside: the pills are cut off at th
   .tools { gap: 6px; }
   .account { position: static; }
   .account :deep(.menu) { inset: 72px 14px auto auto; }
-  /* Under the name and the buttons, whole: what the bar below has too is left out, and what has no room in a row wraps. */
-  .pills { grid-area: 2 / 1 / auto / -1; justify-self: start; flex-wrap: wrap; border-radius: 25px; }
+  /* Under the name and the buttons; what the bar below has too is left out. */
+  .pills { grid-area: 2 / 1 / auto / -1; justify-self: start; }
   .pills a { padding: 0 14px; }
   .pills .twice { display: none; }
   .rail { z-index: 6; left: 12px; right: 12px; top: auto; bottom: calc(12px + env(safe-area-inset-bottom)); width: auto; flex-direction: row; justify-content: space-between; gap: 0; padding: 6px; background: var(--surface-solid); box-shadow: 0 10px 30px rgb(0 0 0 / 30%); }

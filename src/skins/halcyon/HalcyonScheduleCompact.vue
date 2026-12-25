@@ -2,7 +2,7 @@
 // «Світло по годинах», compact (mockup schedule-sizes.png): the light now and until when, the charge now and then, today a
 // bar an hour — as high as the charge, in the colour of the light by the schedule — and the nearest trouble in a line.
 import { computed } from 'vue'
-import { chargeWhy, compactStatus, dayPos, scheduleProblem } from '../../components/scheduleCompact'
+import { chargeWhy, compactStatus, dayPos, scheduleProblem, seenNote } from '../../components/scheduleCompact'
 import { useHouseForecast } from '../../components/useHouseForecast'
 import { clock } from '../../devices/core/runway'
 import { lightAt, useSchedule } from '../../devices/core/schedule'
@@ -11,16 +11,17 @@ import HalcyonIcon from './HalcyonIcon.vue'
 
 const props = defineProps<{ stations: Station[]; askQueue?: boolean }>()
 const { queue, days, fetched, state } = useSchedule()
-const { now, f, limit } = useHouseForecast(() => props.stations)
+const { now, batteries, f, limit } = useHouseForecast(() => props.stations)
 
 const today = computed(() => f.value.days[0])
 const problem = computed(() => scheduleProblem(state.value, queue.value, !!fetched.value, !!today.value))
 const status = computed(() => compactStatus(f.value, now.value))
-const why = computed(() => chargeWhy(f.value.charge, props.stations.some((st) => st.deviceName.value), props.stations.length > 1))
+const why = computed(() => chargeWhy(f.value.charge, props.stations.some((st) => st.deviceName.value), props.stations.length > 1) || seenNote(batteries.value, now.value))
 // Emergency outages switch the schedule off: with today's hours shown, those the file declares are tomorrow's.
-const warn = computed(
-  () => status.value.warn ?? (state.value === 'emergency' && lightAt(days.value, new Date(now.value).setHours(24, 0, 0, 0)) === null ? 'На завтра оголошено екстрені відключення — світло можуть вимкнути будь-коли.' : null),
-)
+const warns = computed(() => {
+  const emergency = state.value === 'emergency' && lightAt(days.value, new Date(now.value).setHours(24, 0, 0, 0)) === null
+  return [status.value.warn, emergency ? 'На завтра оголошено екстрені відключення — світло можуть вимкнути будь-коли.' : null].filter((w) => w !== null)
+})
 
 const pad = (h: number) => String(h).padStart(2, '0')
 const bars = computed(() =>
@@ -56,7 +57,7 @@ const drawn = computed(() => `Сьогодні по годинах. ${today.valu
         </div>
         <div class="axis" aria-hidden="true"><span v-for="h in 8" :key="h" :style="{ gridColumn: (h - 1) * 3 + 1 }">{{ pad((h - 1) * 3) }}</span></div>
       </div>
-      <p v-if="warn" class="warn"><HalcyonIcon name="alert" :size="15" />{{ warn }}</p>
+      <p v-for="w in warns" :key="w" class="warn"><HalcyonIcon name="alert" :size="15" />{{ w }}</p>
       <p v-if="why" class="why">{{ why }}</p>
     </template>
   </section>

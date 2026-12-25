@@ -4,6 +4,7 @@ import { computed, ref, watch } from 'vue'
 import { returnClock, returnIsScheduled, returnMoment, setReturnClock } from '../devices/core/powerReturn'
 import { useSchedule } from '../devices/core/schedule'
 import { clock, dayClock, formatDuration, headline, runwayOf, vsPowerReturn } from '../devices/core/runway'
+import { when } from '../devices/core/scenarios'
 import type { BatteryDraw } from '../devices/core/energy'
 import { flowOf } from '../devices/fossibot/flow'
 import type { Status } from '../devices/fossibot/protocol'
@@ -47,7 +48,10 @@ export function useRunway(p: { status: Status; stale?: boolean; asOf?: number | 
   const sub = computed(() => {
     const r = runway.value
     const s = p.status
-    if (p.stale && p.asOf) return { lost: true, text: `Зв’язку зі станцією немає — це дані на ${clock(new Date(p.asOf))}.` }
+    if (p.stale && p.asOf) {
+      const today = new Date(p.asOf).toDateString() === new Date().toDateString()
+      return { lost: true, text: `Зв’язку зі станцією немає — це дані${today ? ` на ${clock(new Date(p.asOf))}` : `, отримані ${when(p.asOf, Date.now())}`}.` }
+    }
     if (r.kind === 'discharging') return { lost: false, text: `${r.minutesLeft <= LONG ? `ще ${formatDuration(r.minutesLeft)}, якщо` : 'Якщо'} споживання не зміниться` }
     if (r.kind === 'charging')
       return { lost: false, text: r.balancing ? `ще ~${formatDuration(r.minutesToFull)}, бере ${s.inTotal} W` : `ще ${formatDuration(r.minutesToFull)}, заряджання ${s.inTotal} W` }

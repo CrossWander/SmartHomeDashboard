@@ -32,6 +32,7 @@ const end = computed(() => point((status.value!.soc / 100) * N, 82))
 
 const num = (v: number) => String(v).replace('.', ',')
 const time = computed(() => {
+  if (!live.value) return '' // «до 17:45» of old data would read as today
   const r = runway.value
   const v = head.value?.value ?? ''
   const long = v.startsWith('понад')

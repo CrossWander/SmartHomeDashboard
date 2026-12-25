@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { DayView, Forecast, Need } from '../devices/core/hourly'
-import { chargeWhy, compactStatus, dayPos, nextNeed, scheduleProblem } from './scheduleCompact'
+import { chargeWhy, compactStatus, dayPos, nextNeed, scheduleProblem, seenNote } from './scheduleCompact'
 
 const at = (h: number, m = 0, plus = 0) => new Date(2026, 11, 24 + plus, h, m).getTime()
 const day = (outages: [number, number][], plus = 0): DayView => ({
@@ -47,6 +47,12 @@ test('the next outage: the one after the one going on', () => {
   expect(nextNeed(f({ needs: [now, next] }))).toBe(next)
   expect(nextNeed(f({ needs: [next] }))).toBe(next)
   expect(nextNeed(f({ needs: [now] }))).toBeNull()
+})
+
+test('a charge that is not of now says when it was seen, and whose it is when there are several', () => {
+  expect(seenNote([{ name: 'A' }], at(15, 19))).toBe('')
+  expect(seenNote([{ name: 'A', seenAt: at(16, 29, -1) }], at(15, 19))).toBe('Заряд — яким сайт бачив станцію вчора о 16:29.')
+  expect(seenNote([{ name: 'A' }, { name: 'B', seenAt: at(8) }], at(15, 19))).toBe('Заряд — яким його бачив сайт: «B» сьогодні о 08:00.')
 })
 
 test('a moment’s place in its day, by the clock', () => {

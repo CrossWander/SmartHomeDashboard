@@ -1,7 +1,10 @@
 <script setup lang="ts">
 // «Потрібна увага»: what of all the stations wants a look, and under it how the site itself is — the link to the
-// stations, the cloud, Telegram: only what it knows. «Усе гаразд» only while every station answers.
+// stations, the cloud, Telegram: only what it knows. «Усе гаразд» only while every station answers and no outage ahead
+// needs more charge than there will be.
 import { computed } from 'vue'
+import { cap } from '../../components/scheduleCompact'
+import { useHouseForecast } from '../../components/useHouseForecast'
 import { cloud } from '../../devices/core/cloud/cloud'
 import { homeOverview, useStationInputs } from '../../devices/core/overview'
 import { clock } from '../../devices/core/runway'
@@ -11,15 +14,22 @@ import HalcyonIcon from './HalcyonIcon.vue'
 
 const { select } = useStations()
 const inputs = useStationInputs()
-const attention = computed(() => homeOverview(inputs.value.map((x) => x.input)).attention)
+const { f } = useHouseForecast(() => inputs.value.map((x) => x.st))
+const attention = computed(() => {
+  const said = homeOverview(inputs.value.map((x) => x.input)).attention
+  // Of the outage going on the station's own notice has said it already.
+  const short = f.value.needs.find((n) => !n.ok && !(said.length && n.when.startsWith('зараз')))
+  return [...said, ...(short ? [{ tone: 'warn' as const, title: `Заряду не вистачить: ${short.when.replace(' — до', ' до')}`, text: `${cap(short.tip)}.`, at: null }] : [])]
+})
 
-type Row = { icon: 'bt' | 'cloud' | 'send'; name: string; text: string; tone: 'ok' | 'warn' | 'off'; title?: string }
+type Row = { icon: 'bt' | 'station' | 'cloud' | 'send'; name: string; text: string; tone: 'ok' | 'warn' | 'off'; title?: string }
 const bluetooth = computed<Row>(() => {
   const all = inputs.value.map((x) => x.st)
   const row = (text: string, tone: Row['tone']): Row => ({ icon: 'bt', name: 'Bluetooth', text, tone })
   if (all.length > 1) {
+    // Some may answer through the cloud: not «Bluetooth».
     const n = all.filter((st) => st.live.value).length
-    return row(`${n} з ${all.length} на зв’язку`, n === all.length ? 'ok' : 'warn')
+    return { icon: 'station', name: 'Станції', text: `${n} з ${all.length} на зв’язку`, tone: n === all.length ? 'ok' : 'warn' }
   }
   const st = all[0]
   if (st.state.value === 'connected') return row('на зв’язку', 'ok')
@@ -58,7 +68,7 @@ const head = computed(() => {
     </div>
     <div v-for="(a, i) in attention" :key="i" class="att" :class="a.tone">
       <p><b>{{ a.title }}</b>{{ ' ' }}<span>{{ a.text }}</span></p>
-      <a href="#station" @click="select(inputs[a.at].st)">Відкрити</a>
+      <a v-if="a.at !== null" href="#station" @click="select(inputs[a.at].st)">Відкрити</a>
     </div>
     <ul>
       <li v-for="r in rows" :key="r.name" :title="r.title">
