@@ -3,11 +3,13 @@
 import { computed } from 'vue'
 import type { LegendKey } from './types'
 
-const props = defineProps<{ keys: LegendKey[]; limit: number | null }>()
+/** offPlan: the hours drawn are not all the schedule's. */
+const props = defineProps<{ keys: LegendKey[]; limit: number | null; offPlan: boolean }>()
+const PLAN: LegendKey[] = ['on', 'off', 'band']
 const TEXT: Record<Exclude<LegendKey, 'limit'>, string> = {
-  on: 'світло за графіком',
-  off: 'без світла за графіком',
-  band: 'без світла за графіком',
+  on: 'світло',
+  off: 'без світла',
+  band: 'без світла',
   charge: 'заряд',
   fore: 'прогноз',
   foreLine: 'прогноз',
@@ -16,7 +18,7 @@ const TEXT: Record<Exclude<LegendKey, 'limit'>, string> = {
   factOn: 'світло було',
   factUnseen: 'немає даних від станції',
 }
-const rows = computed(() => props.keys.map((k) => ({ k, text: k === 'limit' ? `межа ${props.limit} %` : TEXT[k] })))
+const rows = computed(() => props.keys.map((k) => ({ k, text: k === 'limit' ? `межа ${props.limit} %` : PLAN.includes(k) && !props.offPlan ? `${TEXT[k]} за графіком` : TEXT[k] })))
 </script>
 
 <template>

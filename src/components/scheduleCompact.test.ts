@@ -108,7 +108,10 @@ describe('compactStatus', () => {
     const now = need('зараз — до 17:00', 50, 41, false, 'тримайте навантаження до 360 W')
     expect(compactStatus(f({ days: [day([])], needs: [now, tomorrow] }), at(15, 19)).warn).toBe('Зараз до 17:00 — тримайте навантаження до 360 W')
   })
-  test('the charge not counted: no badge', () => expect(compactStatus(f({ days: [day([[13, 17]])], charge: 'unknown', socNow: 41 }), at(15, 19)).pill).toBeNull())
+  test('nothing to say of the outage: the charge alone, neither good nor bad; not known, no badge', () => {
+    expect(compactStatus(f({ days: [day([[13, 17]])], charge: 'unknown', socNow: 41 }), at(15, 19)).pill).toEqual({ text: '41 %', ok: null })
+    expect(compactStatus(f({ days: [day([[13, 17]])], charge: 'offline' }), at(15, 19)).pill).toBeNull()
+  })
 })
 
 test('the next outage: the one after the one going on', () => {

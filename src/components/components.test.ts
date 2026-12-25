@@ -1178,7 +1178,7 @@ describe('Halcyon’s «Огляд»', () => {
       expect(rows.map((r) => r[0])).toEqual(['now off', 'on', 'off short', 'on'])
       expect(rows[0][1]).toMatch(/^13:00–17:00 Без світла зараз · 41 % → ≈ \d+ % · ще 1 год 41 хв ✓$/)
       expect(rows[2][1]).toMatch(/^завтра 00:00–02:00 Без світла потрібно ≥ (\d+) %, буде ≈ \d+ % · зарядіть до \1 % до 00:00 .*✗$/)
-      expect(rows[3][1]).toBe('завтра з 02:00 Світло далі графіка ще немає')
+      expect(rows[3][1]).toBe('завтра з 02:00 Світло щонайменше до кінця завтра')
       expect(html).not.toMatch(/class="needs"/)
     })
     test('the list with only today published says the schedule goes no further', async () => {
@@ -1196,10 +1196,43 @@ describe('Halcyon’s «Огляд»', () => {
     const tomorrow = (...hours: [number, number][]) => {
       const now = new Date(2026, 11, 24, 15, 19).getTime()
       const f = houseForecast({ '2026-12-24': off([13, 17], [22, 24]), '2026-12-25': off(...hours) }, now, false, [])
-      return { day: f.days[1], now, f, limit: null, status: compactStatus(f, now), size: 'full', fact: null, nowTag: 'зараз' }
+      return { day: f.days[1], now, f, limit: null, status: compactStatus(f, now), size: 'full', fact: null, nowTag: 'зараз', offPlan: false }
     }
+    test.each(SHOWS.map((s) => s.id))('%s in full: what every outage needs, tomorrow’s too, with today picked', async (s) => {
+      const t = text(await view(s, 'full', station()))
+      expect(t).toMatch(/завтра 00:00–02:00 .*зарядіть до \d+ % до 00:00/)
+      const now = text(await show(ScheduleCard, { stations: [station()], askQueue: true }, station())).match(/зараз — до 17:00 (≥ \d+ %)/)?.[1]
+      expect(now).toBeTruthy() // the site's own card says it: so does every show
+      expect(t).toContain(now)
+    })
+    // No outage in the schedule, and the stations see none of the grid since 13:00.
+    const clear = { '2026-12-24': off(), '2026-12-25': off() }
+    test('light to the end of a published tomorrow is not «no schedule yet»', async () => {
+      expect(rowsOf(await view('list', 'compact', station(), { ...clear, '2026-12-24': off([13, 17]) }))[1][1]).toBe('з 17:00 Світло щонайменше до кінця завтра')
+    })
+    test('an outage off the schedule: nobody knows till when, and tomorrow is not a day without light', async () => {
+      expect(rowsOf(await view('list', 'compact', station(), clear)).map((r) => r[1])).toEqual(['з 13:00 Без світла зараз · 41 % · коли повернеться — невідомо'])
+      const now = new Date(2026, 11, 24, 15, 19).getTime()
+      const f = houseForecast(clear, now, false, [])
+      const t = text(await render(ShowDial, { day: f.days[1], now, f, limit: null, status: compactStatus(f, now), size: 'full', fact: null, nowTag: 'зараз', offPlan: true }))
+      expect(t).toMatch(/ 18 Завтра коли повернеться світло — невідомо /)
+      expect(t).not.toMatch(/24 год/)
+    })
+    test('with no outage to count to, compact still says the charge', async () => {
+      for (const s of ['strip', 'dial', 'bars']) expect(text(await view(s, 'compact', station(), clear)), s).toMatch(/Без світла 41 % /)
+    })
+    test('the light other than the schedule has it: what is drawn is not called the schedule’s', async () => {
+      expect(text(await view('bars', 'full', station()))).toMatch(/без світла за графіком/)
+      const off1 = text(await view('bars', 'full', station(), clear))
+      expect(off1).toMatch(/ світло без світла прогноз| світло без світла /)
+      expect(off1).not.toMatch(/без світла за графіком/)
+      // The light stayed on through the planned 13–17: the schedule’s outage is not two hours long.
+      const lit = Object.assign(station(), { status: ref(status({ soc: 62, gridHz: 50, acIn: 0, outTotal: 200 })) })
+      const row = rowsOf(await view('list', 'full', lit)).find((r) => r[0] === 'off past')
+      expect(row?.[1]).toBe('з 13:00 Без світла за графіком')
+    })
     test('the list, tomorrow: a run begun today says so, one over midnight is in both days', async () => {
-      expect(rowsOf(await render(ShowList, tomorrow([0, 2]))).map((r) => r[1])).toEqual(['сьогодні 22:00–02:00 Без світла 4 год', 'завтра з 02:00 Світло далі графіка ще немає'])
+      expect(rowsOf(await render(ShowList, tomorrow([0, 2]))).map((r) => r[1])).toEqual(['сьогодні 22:00–02:00 Без світла 4 год', 'завтра з 02:00 Світло щонайменше до кінця завтра'])
     })
     test('a number and its sign stay on one line', async () => {
       expect(await view('list', 'normal', station())).toMatch(/≥\u00a0\d+\u00a0%, буде ≈\u00a0\d+\u00a0%/)
@@ -1225,6 +1258,13 @@ describe('Halcyon’s «Огляд»', () => {
       const compact = await view('line', 'compact', station())
       expect(compact).toMatch(/<path class="[^"]*\bahead\b/)
       expect(text(compact)).not.toMatch(/ о 17:00/)
+    })
+    test('outages too close to name each over its band are named in the line above, at any width', async () => {
+      const near = async (...hours: [number, number][]) => /class="[^"]*\bnear\b/.test(await view('strip', 'normal', station(), { '2026-12-24': off(...hours) }))
+      expect(await near([1, 4], [13, 17])).toBe(false)
+      expect(await near([1.5, 2], [4, 5], [13, 17])).toBe(true) // the first title would run into the second
+      expect(await near([13, 17], [19, 20.5], [22.5, 24])).toBe(true) // the last one ends with the day: it takes more
+      expect(await near([13, 17], [22.5, 24])).toBe(false)
     })
     test('the line that climbs once the light is back: its number beside the dot, not over it', async () => {
       const before = Array.from({ length: 30 }, (_, i) => ({ t: from - (30 - i) * 60_000, soc: 68, inW: 300, outW: 200, grid: true })) // in the socket until the outage

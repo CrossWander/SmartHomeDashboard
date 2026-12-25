@@ -7,7 +7,7 @@ import { computed, ref, useId } from 'vue'
 import { clock } from '../../devices/core/runway'
 import type { Station } from '../../devices/core/station'
 import HalcyonIcon from '../../skins/halcyon/HalcyonIcon.vue'
-import { compactStatus, seenNote } from '../scheduleCompact'
+import { compactStatus, dayEndOf, seenNote } from '../scheduleCompact'
 import { scheduleFolded } from '../scheduleFolded'
 import ChargePlans from './ChargePlans.vue'
 import FactWeek from './FactWeek.vue'
@@ -18,7 +18,7 @@ import type { LegendKey, Size } from './types'
 import { useScheduleDay } from './useScheduleDay'
 
 const props = defineProps<{ stations: Station[]; askQueue?: boolean; show: string; size: Size }>()
-const { queue, fetched, state, now, batteries, f, limit, seen, plans, dayIdx, view, fact, factToday, problem, why, footnote, noTomorrow } = useScheduleDay(() => props.stations)
+const { queue, fetched, state, now, batteries, f, limit, seen, plans, offPlan, dayIdx, view, fact, factToday, problem, why, footnote, noTomorrow } = useScheduleDay(() => props.stations)
 const id = useId()
 
 const compact = computed(() => props.size === 'compact')
@@ -36,9 +36,15 @@ const nowTag = computed(() => {
   return seen.value ? `${seen.value} · ${soc.replace(' ', '\u00a0')}` : `зараз ${soc}`.trim()
 })
 const picture = computed(() => ({
-  day: day.value, now: now.value, f: f.value, limit: limit.value, status: status.value, size: props.size, nowTag: nowTag.value,
+  day: day.value, now: now.value, f: f.value, limit: limit.value, status: status.value, size: props.size, nowTag: nowTag.value, offPlan: offPlan.value,
   fact: full.value ? factToday.value : fact.value,
 }))
+// A card an outage; a show that says it in its own rows has in full only the day picked there: the other day's are cards.
+const needs = computed(() => {
+  if (compact.value) return []
+  if (!drawn.value.ownNeeds) return f.value.needs
+  return full.value ? f.value.needs.filter((n) => n.to <= day.value.start || n.from >= dayEndOf(day.value.start)) : []
+})
 // The footnote of full says when an old charge was seen; elsewhere it stands on its own.
 const note = computed(() => why.value || (full.value ? '' : seenNote(batteries.value, now.value)))
 // Emergency outages switch the schedule off: with today's hours shown, those the file declares are tomorrow's.
@@ -87,7 +93,7 @@ const legend = computed(() => {
     <template v-else-if="queue">
       <div v-if="folded || (compact && !drawn.ownState)" class="state">
         <b>{{ status.title }}</b>
-        <span v-if="status.pill" class="pill" :class="{ bad: !status.pill.ok }">{{ status.pill.text }}</span>
+        <span v-if="status.pill" class="pill" :class="{ ok: status.pill.ok, bad: status.pill.ok === false }">{{ status.pill.text }}</span>
       </div>
       <template v-if="!folded">
         <p v-if="!compact" class="lead">
@@ -98,10 +104,10 @@ const legend = computed(() => {
           <button v-for="(d, i) in f.days" :key="d.start" type="button" :aria-pressed="view === d" @click="dayIdx = i">{{ d.label }}</button>
         </div>
         <component :is="drawn.picture" v-bind="picture" />
-        <ScheduleLegend v-if="full && legend.length" :keys="legend" :limit="limit" />
+        <ScheduleLegend v-if="full && legend.length" :keys="legend" :limit="limit" :off-plan="offPlan" />
         <p v-if="full && factToday" class="fact">{{ factToday.text }}</p>
-        <ul v-if="!compact && !drawn.ownNeeds && f.needs.length" class="needs">
-          <li v-for="n in f.needs" :key="n.when" :class="{ short: !n.ok }">
+        <ul v-if="needs.length" class="needs">
+          <li v-for="n in needs" :key="n.when" :class="{ short: !n.ok }">
             <small>{{ n.when }}</small>
             <b>потрібно {{ n.need > 100 ? 'понад 100 %' : `≥ ${n.need} %` }}</b>
             <span>≈ {{ n.will }} % {{ n.ok ? '✓' : '✗' }}{{ n.tip && ` · ${n.tip}` }}</span>
@@ -139,7 +145,8 @@ h2 { font-size: 18px; font-weight: 700; }
 .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .read { font-size: 13px; color: var(--muted); }
 .state b { font-size: clamp(17px, 5.9cqi, 20px); font-weight: 660; letter-spacing: -0.01em; } /* smaller in a narrow card: in one row with the charge */
-.pill { padding: 4px 10px; border-radius: 999px; background: var(--ok-bg); color: var(--ok); font-size: 13px; font-weight: 620; white-space: nowrap; }
+.pill { padding: 4px 10px; border-radius: 999px; background: var(--surface-3); color: var(--text-2); font-size: 13px; font-weight: 620; white-space: nowrap; }
+.pill.ok { background: var(--ok-bg); color: var(--ok); }
 .pill.bad { background: var(--warn-bg); color: var(--warn); }
 .say { font-size: 14px; color: var(--text-2); }
 .lead { font-size: 16px; line-height: 1.5; }

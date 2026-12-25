@@ -128,10 +128,10 @@ export function seenNote(batteries: Pick<Battery, 'name' | 'seenAt'>[], now: num
 export const nextNeed = (f: Forecast): Need | null => f.needs.find((n) => !n.when.startsWith('зараз')) ?? null
 
 /**
- * The card in three lines: the light now and until when, the charge now and at that moment (✓ — it will last the outage),
- * the first outage it will not last.
+ * The card in three lines: the light now and until when, the charge now and at that moment (✓ — it will last the outage;
+ * ok null: no outage to say it of, the charge alone), the first outage it will not last.
  */
-export function compactStatus(f: Forecast, now: number): { title: string; pill: { text: string; ok: boolean } | null; warn: string | null } {
+export function compactStatus(f: Forecast, now: number): { title: string; pill: { text: string; ok: boolean | null } | null; warn: string | null } {
   const outages = f.days.flatMap((d) => d.outages)
   const i = outages.findIndex((o) => o.from <= now && now < o.to)
   let till = outages.find((o) => o.from > now)?.from
@@ -145,7 +145,9 @@ export function compactStatus(f: Forecast, now: number): { title: string; pill: 
   const short = f.needs.find((n) => !n.ok)
   return {
     title: cap(`${planned}${i >= 0 ? 'без світла' : 'світло є'}${till === undefined ? '' : ` до ${dayClock(new Date(till), now)}`}`),
-    pill: f.verdict && f.socNow !== null && f.socNext !== null ? { text: `${f.socNow} % → ≈ ${f.socNext} % ${f.verdict.ok ? '✓' : '✗'}`, ok: f.verdict.ok } : null,
+    pill: f.socNow === null ? null
+      : f.verdict && f.socNext !== null ? { text: `${f.socNow} % → ≈ ${f.socNext} % ${f.verdict.ok ? '✓' : '✗'}`, ok: f.verdict.ok }
+      : { text: `${f.socNow} %`, ok: null },
     warn: short ? `${cap(short.when.replace(' — до', ' до'))} — ${short.tip}` : null,
   }
 }

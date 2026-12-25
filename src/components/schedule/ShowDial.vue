@@ -4,7 +4,7 @@
 // other sizes have it inside, and the list of what comes next beside.
 import { computed } from 'vue'
 import { clock, formatDuration } from '../../devices/core/runway'
-import { dayPos, hourCells } from '../scheduleCompact'
+import { dayPos, hourCells, lightRuns } from '../scheduleCompact'
 import ShowList from './ShowList.vue'
 import type { ShowProps } from './types'
 
@@ -38,14 +38,18 @@ const HOURS = [0, 6, 12, 18].map((h) => {
 
 /** «Без світла», «до 17:00» — of tomorrow how long without light. */
 const say = computed(() => {
-  const { day, f, status } = props
+  const { day, f, now, status } = props
   if (tomorrow.value) {
+    // An outage off the schedule is held until the schedule next changes: of the hours it takes tomorrow nobody knows.
+    const run = lightRuns(f.days).find((r) => r.from <= now && now < r.to)
+    if (props.offPlan && run && !run.light && run.to > day.start) return { what: 'Завтра', light: '', big: '', then: 'коли повернеться світло — невідомо', tone: '' }
     const ms = day.outages.reduce((a, o) => a + o.to - o.from, 0)
     return { what: 'Завтра', light: '', big: ms ? formatDuration(ms / 60_000) : '', then: ms ? 'без світла' : 'без відключень', tone: '' }
   }
   const [what, big = ''] = status.title.split(/ (?=до )/)
-  const then = f.socNow === null ? '' : `${f.socNow} %${status.pill ? (status.pill.ok ? ' · вистачить ✓' : ' · замало ✗') : ''}` // «не вистачить» would not fit inside the ring
-  return { what, light: /без світла/i.test(what) ? 'off' : 'on', big, then, tone: status.pill ? (status.pill.ok ? 'ok' : 'bad') : '' }
+  const ok = status.pill?.ok ?? null
+  const then = f.socNow === null ? '' : `${f.socNow} %${ok === null ? '' : ok ? ' · вистачить ✓' : ' · замало ✗'}` // «не вистачить» would not fit inside the ring
+  return { what, light: /без світла/i.test(what) ? 'off' : 'on', big, then, tone: ok === null ? '' : ok ? 'ok' : 'bad' }
 })
 </script>
 
@@ -67,7 +71,7 @@ const say = computed(() => {
       </div>
     </div>
     <div v-if="compact" class="beside">
-      <span class="what" :class="say.light">{{ say.what }}</span> <b v-if="say.big">{{ say.big }}</b> <span v-if="status.pill" class="pill" :class="{ bad: !status.pill.ok }">{{ status.pill.text }}</span>
+      <span class="what" :class="say.light">{{ say.what }}</span> <b v-if="say.big">{{ say.big }}</b> <span v-if="status.pill" class="pill" :class="{ ok: status.pill.ok, bad: status.pill.ok === false }">{{ status.pill.text }}</span>
     </div>
     <ShowList v-else v-bind="props" />
   </div>
@@ -113,7 +117,8 @@ circle { fill: var(--text); }
 .beside { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
 .beside .what { font-size: 14px; font-weight: 600; }
 .beside b { font-size: 24px; font-weight: 660; line-height: 1.15; letter-spacing: -0.01em; }
-.pill { padding: 4px 10px; border-radius: 999px; background: var(--ok-bg); color: var(--ok); font-size: 13px; font-weight: 620; white-space: nowrap; }
+.pill { padding: 4px 10px; border-radius: 999px; background: var(--surface-3); color: var(--text-2); font-size: 13px; font-weight: 620; white-space: nowrap; }
+.pill.ok { background: var(--ok-bg); color: var(--ok); }
 .pill.bad { background: var(--warn-bg); color: var(--warn); }
 
 @container (max-width: 299px) {

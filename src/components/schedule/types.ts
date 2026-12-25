@@ -19,6 +19,8 @@ export type ShowProps = {
   size: Size
   /** Today as the stations saw it; null for tomorrow and with too little recorded. */
   fact: Fact | null
+  /** The light now is not as the schedule has it: from now on `day` holds what the stations see. */
+  offPlan: boolean
   /** What to write at now: «зараз 41 %», «зараз» with no charge, «востаннє 14:02 · 41 %» with every station switched off. */
   nowTag: string
 }

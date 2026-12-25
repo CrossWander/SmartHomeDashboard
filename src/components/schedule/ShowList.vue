@@ -12,11 +12,13 @@ const props = defineProps<ShowProps>()
 const lasts = (from: number, to: number) => formatDuration((to - from) / 60_000)
 
 const rows = computed(() => {
-  const { f, now, size, day } = props
+  const { f, now, size, day, offPlan } = props
   const runs = lightRuns(f.days)
   const present = runs.find((r) => r.from <= now && now < r.to)
-  // The outage now begins when the stations saw it; the past is the schedule's, and says so.
+  // The outage now begins when the stations saw it; the past is the schedule's, and says so. Off the schedule, the run
+  // before now is cut short: by the schedule it goes on, so neither its end nor its length is said.
   const since = present && !present.light ? (props.fact?.since ?? null) : null
+  const cut = (r: Run) => offPlan && r.to === present?.from
   const shown =
     size === 'full'
       ? runs.filter((r) => r.from < dayEndOf(day.start) && r.to > day.start)
@@ -25,8 +27,8 @@ const rows = computed(() => {
   // An outage's own title knows when its start or its end is not known: «Без світла до 17:00».
   const titles = new Map(f.days.flatMap((d) => d.outages).map((o) => [o.from, o.title.replace(/^Без світла ?/, '')]))
   const time = (r: Run, from: number) => {
-    if (!r.light && from === r.from) return titles.get(from) || 'зараз'
-    if (r.open) return `з ${clock(new Date(from))}`
+    if (!r.light && from === r.from && !cut(r)) return titles.get(from) || 'зараз'
+    if (r.open || cut(r)) return `з ${clock(new Date(from))}`
     return `${clock(new Date(from))}–${r.to - from < 86_400_000 ? clock(new Date(r.to)) : dayClock(new Date(r.to), now)}`
   }
   // Today goes without a word, but not in the list of tomorrow.
@@ -36,19 +38,21 @@ const rows = computed(() => {
     const is = r.to <= now ? 'past' : r === present ? 'now' : ''
     const from = is === 'now' && since !== null ? since : r.from
     const need = r.light || is === 'past' ? undefined : f.needs.find((n) => n.from < r.to && r.from < n.to)
+    const takes = need && `потрібно ${need.need > 100 ? 'понад 100 %' : `≥ ${need.need} %`}`
     const tip = size !== 'compact' && need?.tip
-    const further = r.open ? 'далі графіка ще немає' : ''
+    const further = !r.open ? '' : r.light && f.days.length > 1 ? 'щонайменше до кінця завтра' : is === 'now' && offPlan ? 'коли повернеться — невідомо' : 'далі графіка ще немає'
     const line =
       is === 'now'
         ? [
             f.charge === 'offline' || f.seenAt !== null ? 'зараз за графіком' : 'зараз', // no station on line sees the grid
             f.socNow !== null && `${f.socNow} %${f.socNext === null ? '' : ` → ≈ ${f.socNext} %`}`,
             further || ((size !== 'compact' || r.light || f.socNext === null) && `ще ${lasts(now, r.to)}`),
+            size === 'full' && takes,
             tip,
           ]
         : need
-          ? [`потрібно ${need.need > 100 ? 'понад 100 %' : `≥ ${need.need} %`}, буде ≈ ${need.will} %`, tip]
-          : [is === 'past' && 'за графіком', further || lasts(from, r.to)]
+          ? [`${takes}, буде ≈ ${need.will} %`, tip]
+          : [is === 'past' && 'за графіком', further || (!cut(r) && lasts(from, r.to))]
     return {
       key: r.from, light: r.light, is, short: need?.ok === false, ok: need?.ok,
       day: dayOf(from), time: time(r, from),

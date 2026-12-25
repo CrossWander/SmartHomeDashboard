@@ -21,12 +21,16 @@ const drawn = computed(() => {
   const outages = props.day.outages.map((o) => o.title).join(', ') || 'Відключень немає'
   return [`${props.day.label} по годинах. ${outages}.`, named.value && props.say].filter(Boolean).join(' ')
 })
+// By the day's end a title is wider than what is left of the day: it ends with the day.
+const last = (t: number) => pos(t) > 86
+// A title takes three hours of the narrowest card that has them over the bands; one that ends with the day, the last three.
+const near = computed(() => props.day.outages.some((o, i, all) => i > 0 && (last(o.from) ? pos(all[i - 1].from) > 75 : pos(o.from) - pos(all[i - 1].from) < 12.5)))
 const line = computed(() => props.day.outages.map((o) => o.title.replace('Без світла ', '')).join(', '))
 const hours = computed(() => (named.value ? Array.from({ length: 24 }, (_, h) => h) : Array.from({ length: 8 }, (_, h) => h * 3)))
 </script>
 
 <template>
-  <div class="day" :class="{ named, charged, thread, none: !day.outages.length, long: nowTag.length > 24 }" :style="{ '--x': pos(now) / 100, '--g': gutter && `${gutter}px` }">
+  <div class="day" :class="{ named, charged, thread, near, none: !day.outages.length, long: nowTag.length > 24 }" :style="{ '--x': pos(now) / 100, '--g': gutter && `${gutter}px` }">
     <p v-if="named && line" class="line" aria-hidden="true">Без світла {{ line }}</p>
     <div class="plot" role="img" :aria-label="drawn">
       <template v-if="named && charged">
@@ -34,8 +38,7 @@ const hours = computed(() => (named.value ? Array.from({ length: 24 }, (_, h) =>
       </template>
       <template v-if="named || charged">
         <i v-for="o in day.outages" :key="o.from" class="band" :style="{ left: `${pos(o.from)}%`, width: `${pos(o.to) - pos(o.from)}%` }">
-          <!-- By the day's end a title is wider than what is left of the day: it ends with the day. -->
-          <span v-if="named" class="title" :class="{ last: pos(o.from) > 86 }">{{ o.title.replace('світла ', 'світла\n') }}</span>
+          <span v-if="named" class="title" :class="{ last: last(o.from) }">{{ o.title.replace('світла ', 'світла\n') }}</span>
         </i>
       </template>
       <slot />
@@ -69,7 +72,7 @@ const hours = computed(() => (named.value ? Array.from({ length: 24 }, (_, h) =>
 
 /* With words. --up: over the plot, the numbers on it and now's tag. */
 .named { --up: calc(24px + var(--lift)); margin-top: 0; }
-.named.long { --up: calc(40px + var(--lift)); } /* «востаннє 28 листопада о 22:32 · 62 %» takes two lines on a phone */
+@container (max-width: 679px) { .named.long { --up: calc(40px + var(--lift)); } } /* «востаннє 28 листопада о 22:32 · 62 %» takes two lines on a phone */
 .named .plot { margin-top: var(--up); }
 .named.charged .plot { height: 132px; }
 .named .band { top: calc(2px - var(--lift)); border-radius: 8px; }
@@ -99,8 +102,8 @@ const hours = computed(() => (named.value ? Array.from({ length: 24 }, (_, h) =>
 /* Wide enough for a number over every hour: the outages are named over their bands, now is a frame round its hour. */
 @container (min-width: 680px) {
   .named { --up: calc(58px + var(--lift)); }
-  .named.none { --up: calc(24px + var(--lift)); }
-  .line { display: none; }
+  .named.none, .named.near { --up: calc(24px + var(--lift)); }
+  .day:not(.near) .line, .near .title { display: none; }
   .named .band { top: calc(var(--up) * -1); border-radius: 10px; }
   .title { display: block; position: absolute; top: 5px; left: 7px; font-size: 12px; font-style: normal; font-weight: 600; line-height: 1.25; color: var(--warn); white-space: pre; }
   .title.last { left: auto; right: 7px; text-align: right; }

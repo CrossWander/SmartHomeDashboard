@@ -25,6 +25,12 @@ export function useScheduleDay(stations: () => Station[]) {
     const by = f.value.chargeBy
     return by === null ? [] : stations().map((st) => chargePlan(st, now.value, by, many.value)).filter((p): p is ChargePlan => p !== null)
   })
+  /** The light now is not as the schedule has it: the outage of the hours now is the stations', or there is none. */
+  const offPlan = computed(() => {
+    const plan = lightAt(days.value, now.value)
+    const today = f.value.days[0]
+    return plan !== null && !!today && plan === today.outages.some((o) => o.from <= now.value && now.value < o.to)
+  })
   const dayIdx = ref(0)
   // At midnight «Завтра» becomes today: back to the first tab, or the page would show the day after.
   watch(() => f.value.days[0]?.start, () => (dayIdx.value = 0))
@@ -62,5 +68,5 @@ export function useScheduleDay(stations: () => Station[]) {
   })
   /** The aggregator gets tomorrow only once DTEK publishes it, and the card says why there is no «Завтра». */
   const noTomorrow = computed(() => lightAt(days.value, new Date(now.value).setHours(24, 0, 0, 0)) === null)
-  return { queue, fetched, state, now, batteries, f, limit, seen, plans, dayIdx, view, fact, factToday, problem, why, footnote, noTomorrow }
+  return { queue, fetched, state, now, batteries, f, limit, seen, plans, offPlan, dayIdx, view, fact, factToday, problem, why, footnote, noTomorrow }
 }
