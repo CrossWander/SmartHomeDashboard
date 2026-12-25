@@ -8,7 +8,7 @@ import { promisedReturn } from '../../devices/core/powerReturn'
 import { when } from '../../devices/core/scenarios'
 import { lightAt, plannedAt, useSchedule } from '../../devices/core/schedule'
 import type { Station } from '../../devices/core/station'
-import { chargeWhy, scheduleProblem } from '../scheduleCompact'
+import { chargeWhy, scheduleProblem, seenNote } from '../scheduleCompact'
 import { useHouseForecast } from '../useHouseForecast'
 
 export function useScheduleDay(stations: () => Station[]) {
@@ -68,5 +68,14 @@ export function useScheduleDay(stations: () => Station[]) {
   })
   /** The aggregator gets tomorrow only once DTEK publishes it, and the card says why there is no «Завтра». */
   const noTomorrow = computed(() => lightAt(days.value, new Date(now.value).setHours(24, 0, 0, 0)) === null)
-  return { queue, fetched, state, now, batteries, f, limit, seen, plans, offPlan, asks, dayIdx, view, fact, factToday, problem, why, footnote, noTomorrow }
+  // Emergency outages switch the schedule off: with today's hours shown, those the file declares are tomorrow's.
+  const emergency = computed(() => (noTomorrow.value && state.value === 'emergency' ? 'На завтра оголошено екстрені відключення — світло можуть вимкнути будь-коли.' : null))
+  /** Why there is no charge ahead, or when an old one was seen; '' when it is the charge now. */
+  const note = computed(() => why.value || seenNote(batteries.value, now.value))
+  /** What to write at now on a picture of the day. */
+  const nowTag = computed(() => {
+    const soc = f.value.socNow === null ? '' : `${f.value.socNow} %`
+    return seen.value ? `${seen.value} · ${soc.replace(' ', '\u00a0')}` : `зараз ${soc}`.trim()
+  })
+  return { queue, fetched, state, now, batteries, f, limit, seen, plans, offPlan, asks, dayIdx, view, fact, factToday, problem, why, note, nowTag, footnote, noTomorrow, emergency }
 }

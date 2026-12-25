@@ -7,7 +7,7 @@ import { computed, ref, useId, watch } from 'vue'
 import { clock } from '../../devices/core/runway'
 import type { Station } from '../../devices/core/station'
 import HalcyonIcon from '../../skins/halcyon/HalcyonIcon.vue'
-import { compactStatus, dayEndOf, seenNote } from '../scheduleCompact'
+import { compactStatus, dayEndOf } from '../scheduleCompact'
 import { scheduleFolded } from '../scheduleFolded'
 import ChargePlans from './ChargePlans.vue'
 import FactWeek from './FactWeek.vue'
@@ -19,7 +19,7 @@ import type { LegendKey, Size } from './types'
 import { useScheduleDay } from './useScheduleDay'
 
 const props = defineProps<{ stations: Station[]; askQueue?: boolean; show: string; size: Size }>()
-const { queue, fetched, state, now, batteries, f, limit, seen, plans, offPlan, asks, dayIdx, view, fact, factToday, problem, why, footnote, noTomorrow } = useScheduleDay(() => props.stations)
+const { queue, fetched, now, f, limit, plans, offPlan, asks, dayIdx, view, fact, factToday, problem, why, note: seenOrWhy, nowTag, footnote, noTomorrow, emergency } = useScheduleDay(() => props.stations)
 const id = useId()
 
 const compact = computed(() => props.size === 'compact')
@@ -33,10 +33,7 @@ const drawn = computed(() => SHOWS.find((s) => s.id === props.show) ?? SHOWS[0])
 const day = computed(() => (full.value ? view.value : f.value.days[0]))
 watch(full, () => (dayIdx.value = 0))
 const status = computed(() => compactStatus(f.value, now.value))
-const nowTag = computed(() => {
-  const soc = f.value.socNow === null ? '' : `${f.value.socNow} %`
-  return seen.value ? `${seen.value} · ${soc.replace(' ', '\u00a0')}` : `зараз ${soc}`.trim()
-})
+
 const picture = computed(() => ({
   day: day.value, now: now.value, f: f.value, limit: limit.value, status: status.value, size: props.size, nowTag: nowTag.value, offPlan: offPlan.value,
   fact: full.value ? factToday.value : fact.value,
@@ -48,9 +45,7 @@ const needs = computed(() => {
   return full.value ? f.value.needs.filter((n) => n.to <= day.value.start || n.from >= dayEndOf(day.value.start)) : []
 })
 // The footnote of full says when an old charge was seen; elsewhere it stands on its own.
-const note = computed(() => why.value || (full.value ? '' : seenNote(batteries.value, now.value)))
-// Emergency outages switch the schedule off: with today's hours shown, those the file declares are tomorrow's.
-const emergency = computed(() => (noTomorrow.value && state.value === 'emergency' ? 'На завтра оголошено екстрені відключення — світло можуть вимкнути будь-коли.' : null))
+const note = computed(() => (full.value ? why.value : seenOrWhy.value))
 const warns = computed(() => [compact.value ? status.value.warn : null, emergency.value].filter((w) => w !== null))
 
 const FACT: Record<string, LegendKey> = { off: 'factOff', on: 'factOn', unseen: 'factUnseen' }

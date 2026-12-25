@@ -20,6 +20,22 @@ export function dayPos(t: number, start: number): number {
   return ((d.getHours() * 60 + d.getMinutes()) / 1440) * 100
 }
 
+/**
+ * The outages of a day as bands of its picture, % of the day, to be named over them. title: the % a name takes there; last:
+ * it would run past the day's end, so it ends with the day; near: two of them do not both fit, and line, all in one row
+ * without the words «Без світла», is shown instead.
+ */
+export function bandsOf(day: DayView, title = 12.5) {
+  const pos = (t: number) => dayPos(t, day.start)
+  const last = (from: number) => pos(from) > 98.5 - title
+  const named = [day.unknown ?? [], day.outages].flat()
+  return {
+    bands: day.outages.map((o) => ({ from: pos(o.from), to: pos(o.to), title: o.title, last: last(o.from) })),
+    near: named.some((o, i) => i > 0 && (last(o.from) ? pos(named[i - 1].from) > 100 - 2 * title : pos(o.from) - pos(named[i - 1].from) < title)),
+    line: day.outages.map((o) => o.title.replace(/^Без світла ?/, '')).filter(Boolean).join(', '),
+  }
+}
+
 const HALF_HOUR = 30 * 60_000
 /** light: by the halves of the hour, as the schedule goes (null: nobody knows); label: the charge as a number, title: the hour in words. */
 export type HourCell = { t: number; hour: string; light: [boolean | null, boolean | null]; soc: number | null; fore: boolean; empty: boolean; label: string; title: string }

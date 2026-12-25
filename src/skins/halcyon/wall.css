@@ -25,27 +25,62 @@
 :root[data-skin='halcyon'] body .wall .tools > :hover { color: var(--text); }
 :root[data-skin='halcyon'] body .wall footer.note { font-size: max(11px, calc(13 * var(--s))); color: var(--text-2); }
 
-/* The headline over the flow at the left, together in the middle of the height; the stations beside them. */
-:root[data-skin='halcyon'] .wall main {
+/* The page is one grid: the buttons and the connection beside the clock; the headline over the flow at the left, together in
+   the middle of the height; the stations beside them, the day in bars under them all. On a low screen the bars give way
+   first (--bars, down from --day), so that the rest needs no scroll. */
+:root[data-skin='halcyon'] .wall:not(.free) :is(header, main) { display: contents; }
+:root[data-skin='halcyon'] .wall:not(.free) .page { --day: min-content;
   display: grid;
-  grid-template: 'top charge' 1fr 'head charge' auto 'flow charge' auto 'end charge' 1fr / minmax(0, 1fr) calc(430 * var(--u));
+  grid-template:
+    'clock tools tools' auto
+    'clock bar bar' auto
+    'top top charge' minmax(min-content, 1fr)
+    'head head charge' auto
+    'flow flow charge' auto
+    'end end charge' minmax(min-content, 1fr)
+    'day day day' minmax(min-content, var(--day))
+    'note note note' auto / auto minmax(0, 1fr) calc(430 * var(--u));
   gap: 0 calc(44 * var(--u));
 }
-:root[data-skin='halcyon'] .wall main > [data-block='wallHeadline'] { grid-area: head; }
-:root[data-skin='halcyon'] .wall main > [data-block='wallFlow'] { grid-area: flow; margin-top: calc(10 * var(--u)); }
-:root[data-skin='halcyon'] .wall main > [data-block='wallCharge'] { grid-area: charge; align-self: center; }
+:root[data-skin='halcyon'] .wall:not(.free) .page:has(.plot) { --day: calc(242 * var(--s)); }
+:root[data-skin='halcyon'] .wall:not(.free) .time { grid-area: clock; }
+:root[data-skin='halcyon'] .wall:not(.free) .tools { grid-area: tools; place-self: start end; }
+:root[data-skin='halcyon'] .wall:not(.free) .page > .bar { grid-area: bar; align-self: end; margin-top: calc(14 * var(--u)); }
+:root[data-skin='halcyon'] .wall main > [data-block='wallHeadline'] { grid-area: head; margin-top: calc(22 * var(--u)); }
+:root[data-skin='halcyon'] .wall main > [data-block='wallFlow'] { grid-area: flow; margin-block: calc(10 * var(--u)) calc(22 * var(--u)); }
+:root[data-skin='halcyon'] .wall main > [data-block='wallCharge'] { grid-area: charge; align-self: center; margin-block: calc(22 * var(--u)); }
+:root[data-skin='halcyon'] .wall main > [data-block='wallSchedule'] { --bars: max(40px, calc(56 * var(--s))); grid-area: day; }
+:root[data-skin='halcyon'] .wall:not(.free) footer { grid-area: note; margin-top: calc(22 * var(--u)); }
 
-/* Upright: one under another; on a phone the page scrolls and its buttons are last. */
+/* Upright: one under another. */
 @container (orientation: portrait) {
   :root[data-skin='halcyon'] .wall .tools { flex-wrap: wrap; justify-content: flex-end; }
-  :root[data-skin='halcyon'] .wall main { display: flex; justify-content: flex-start; gap: calc(18 * var(--u)); }
-  :root[data-skin='halcyon'] .wall main > [data-block='wallHeadline'] { margin-top: auto; }
-  :root[data-skin='halcyon'] .wall main > [data-block='wallFlow'] { margin-top: calc(-8 * var(--u)); }
-  :root[data-skin='halcyon'] .wall main > [data-block='wallCharge'] { order: 1; align-self: stretch; margin-block: auto; }
+  :root[data-skin='halcyon'] .wall:not(.free) .page {
+    grid-template:
+      'clock tools' auto
+      'bar bar' auto
+      'top top' minmax(min-content, 1fr)
+      'head head' auto
+      'flow flow' auto
+      'over over' minmax(min-content, 1fr)
+      'charge charge' auto
+      'under under' minmax(min-content, 1fr)
+      'day day' minmax(min-content, var(--day))
+      'note note' auto / auto minmax(0, 1fr);
+  }
+  :root[data-skin='halcyon'] .wall:not(.free) .page:has(.plot) { --day: calc(265 * var(--s)); }
+  :root[data-skin='halcyon'] .wall main > [data-block='wallFlow'] { margin-bottom: 0; }
+  :root[data-skin='halcyon'] .wall main > [data-block='wallCharge'] { align-self: auto; margin-block: calc(18 * var(--u)); }
 }
+/* On a phone the page scrolls and its buttons are last. */
 @container (orientation: portrait) and (max-width: 599px) {
-  :root[data-skin='halcyon'] .wall .page { gap: 18px; padding: 22px 18px 18px; }
-  :root[data-skin='halcyon'] .wall:not(.free) header { display: contents; }
-  :root[data-skin='halcyon'] .wall:not(.free) .tools { order: 1; justify-content: flex-start; }
-  :root[data-skin='halcyon'] .wall main { flex: none; gap: 18px; }
+  :root[data-skin='halcyon'] .wall .page { padding: 22px 18px 18px; }
+  :root[data-skin='halcyon'] .wall:not(.free) .page { display: flex; gap: 18px; }
+  :root[data-skin='halcyon'] .wall:not(.free) .page > .bar { margin-top: 0; }
+  :root[data-skin='halcyon'] .wall main > [data-block='wallHeadline'] { margin-top: 0; }
+  :root[data-skin='halcyon'] .wall main > [data-block='wallFlow'] { margin-top: calc(-8 * var(--u)); }
+  :root[data-skin='halcyon'] .wall main > [data-block='wallCharge'] { order: 1; margin-block: 0; }
+  :root[data-skin='halcyon'] .wall main > [data-block='wallSchedule'] { --bars: initial; order: 2; }
+  :root[data-skin='halcyon'] .wall:not(.free) footer { order: 3; margin-top: 0; }
+  :root[data-skin='halcyon'] .wall:not(.free) .tools { order: 4; justify-content: flex-start; align-self: auto; }
 }

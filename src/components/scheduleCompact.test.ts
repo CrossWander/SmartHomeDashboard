@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { houseForecast, type DayView, type Forecast, type Need } from '../devices/core/hourly'
 import { clock } from '../devices/core/runway'
-import { chargeLine, chargeWhy, compactStatus, dayPos, hourCells, lightRuns, nextNeed, scheduleProblem, seenNote } from './scheduleCompact'
+import { bandsOf, chargeLine, chargeWhy, compactStatus, dayPos, hourCells, lightRuns, nextNeed, scheduleProblem, seenNote } from './scheduleCompact'
 
 const at = (h: number, m = 0, plus = 0) => new Date(2026, 11, 24 + plus, h, m).getTime()
 const day = (outages: [number, number][], plus = 0): DayView => ({
@@ -15,6 +15,25 @@ const f = (o: Partial<Forecast>): Forecast => ({ days: [], lead: '', verdict: nu
 const lasts = (ok: boolean) => ({ ok, head: '', text: '' })
 /** A day of the schedule: its half hours, without light in the hours named. */
 const off = (...hours: [number, number][]) => Array.from({ length: 48 }, (_, i) => !hours.some(([a, b]) => i / 2 >= a && i / 2 < b))
+
+test('the outages as bands of the day; a title by the day’s end ends with it, two too near do not both fit', () => {
+  const b = (...hours: [number, number][]) => bandsOf(houseForecast({ '2026-12-24': off(...hours) }, at(12), true, []).days[0])
+  expect(b([1, 4], [13, 17])).toEqual({
+    bands: [{ from: expect.closeTo(100 / 24), to: expect.closeTo(400 / 24), title: 'Без світла 01:00–04:00', last: false }, { from: expect.closeTo(1300 / 24), to: expect.closeTo(1700 / 24), title: 'Без світла 13:00–17:00', last: false }],
+    near: false, line: '01:00–04:00, 13:00–17:00',
+  })
+  expect(b([13, 17], [22.5, 24]).bands[1]).toMatchObject({ to: 100, last: true, title: 'Без світла з 22:30' })
+  expect([b([1.5, 2], [4, 5]).near, b([13, 17], [19, 20.5], [22.5, 24]).near, b([13, 17], [22.5, 24]).near]).toEqual([true, true, false])
+  expect(b()).toEqual({ bands: [], near: false, line: '' })
+})
+test('a longer title needs more room: what fits a card’s two lines does not fit the wall’s one', () => {
+  const d = houseForecast({ '2026-12-24': off([1, 2], [4.5, 6]) }, at(12), true, []).days[0]
+  expect([bandsOf(d).near, bandsOf(d, 15.5).near]).toEqual([false, true])
+})
+test('hours nobody knows take a title’s room too', () => {
+  expect(bandsOf({ ...day([[2, 4]]), unknown: { from: at(0), to: at(2) } }).near).toBe(true)
+  expect(bandsOf({ ...day([[8, 9]]), unknown: { from: at(0), to: at(2) } }).near).toBe(false)
+})
 
 test('an hour cut by an outage is half light', () => {
   const [d] = houseForecast({ '2026-12-24': off([13.5, 17.5]) }, at(15, 19), false, []).days

@@ -3,7 +3,7 @@
 // saw it. The picture itself comes in the slot, on a grid of 24 columns. Compact it says nothing in words but the hours;
 // otherwise the outages are named: over their bands in a wide card, in a line above in a narrow one, where they would not fit.
 import { computed } from 'vue'
-import { dayEndOf, dayPos } from '../scheduleCompact'
+import { bandsOf, dayEndOf, dayPos } from '../scheduleCompact'
 import FactStrip from './FactStrip.vue'
 import type { ShowProps } from './types'
 
@@ -22,26 +22,23 @@ const drawn = computed(() => {
   const outages = [props.day.unknown && UNKNOWN, ...props.day.outages.map((o) => o.title)].filter(Boolean).join(', ') || 'Відключень немає'
   return [`${props.day.label} по годинах. ${outages}.`, named.value && props.say].filter(Boolean).join(' ')
 })
-// By the day's end a title is wider than what is left of the day: it ends with the day.
-const last = (t: number) => pos(t) > 86
-// A title takes three hours of the narrowest card that has them over the bands; one that ends with the day, the last three.
-const near = computed(() => [props.day.unknown ?? [], props.day.outages].flat().some((o, i, all) => i > 0 && (last(o.from) ? pos(all[i - 1].from) > 75 : pos(o.from) - pos(all[i - 1].from) < 12.5)))
-const line = computed(() => props.day.outages.map((o) => o.title.replace(/^Без світла ?/, '')).filter(Boolean).join(', '))
+// A title, in two lines, takes three hours of the narrowest card that has them over the bands.
+const outages = computed(() => bandsOf(props.day))
 const hours = computed(() => (named.value ? Array.from({ length: 24 }, (_, h) => h) : Array.from({ length: 8 }, (_, h) => h * 3)))
 </script>
 
 <template>
-  <div class="day" :class="{ named, charged, thread, near, none: !day.outages.length && !day.unknown, long: nowTag.length > 24 }" :style="{ '--x': pos(now) / 100, '--g': gutter && `${gutter}px` }">
+  <div class="day" :class="{ named, charged, thread, near: outages.near, none: !day.outages.length && !day.unknown, long: nowTag.length > 24 }" :style="{ '--x': pos(now) / 100, '--g': gutter && `${gutter}px` }">
     <p v-if="named && day.unknown" class="line unknown" aria-hidden="true">{{ UNKNOWN }}</p>
-    <p v-if="named && day.outages.length" class="line" aria-hidden="true">Без світла {{ line }}</p>
+    <p v-if="named && day.outages.length" class="line" aria-hidden="true">Без світла {{ outages.line }}</p>
     <div class="plot" role="img" :aria-label="drawn">
       <template v-if="named && charged">
         <i v-for="v in [0, 50, 100]" :key="v" class="rule" :style="{ bottom: `${v}%` }"><span>{{ v }}</span></i>
       </template>
       <i v-if="named && day.unknown" class="band unknown" :style="{ left: 0, width: `${pos(day.unknown.to)}%` }"><span class="title">Невідомо</span></i>
       <template v-if="named || charged">
-        <i v-for="o in day.outages" :key="o.from" class="band" :style="{ left: `${pos(o.from)}%`, width: `${pos(o.to) - pos(o.from)}%` }">
-          <span v-if="named" class="title" :class="{ last: last(o.from) }">{{ o.title.replace('світла ', 'світла\n') }}</span>
+        <i v-for="b in outages.bands" :key="b.from" class="band" :style="{ left: `${b.from}%`, width: `${b.to - b.from}%` }">
+          <span v-if="named" class="title" :class="{ last: b.last }">{{ b.title.replace('світла ', 'світла\n') }}</span>
         </i>
       </template>
       <slot />

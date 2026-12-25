@@ -113,10 +113,12 @@ const goFull = () => void document.documentElement.requestFullscreen().catch(() 
   background: var(--bg);
 }
 /* Halcyon's wall grows and shrinks as one picture. --u is a pixel of its mockup, 1280 × 900; --s the same for the smaller
-   texts, which on a phone shrink less. For the root of a block only: under a container of its own cqw would be of that one. */
+   texts, which on a phone shrink less. Lengths, so a block that is a container itself still gets the wall's, not its own. */
+@property --u { syntax: '<length>'; inherits: true; initial-value: 1px; }
+@property --s { syntax: '<length>'; inherits: true; initial-value: 1px; }
 .wall > * { --u: min(100cqw / 1280, 100cqh / 900); --s: var(--u); }
-@container (orientation: portrait) { .wall > * { --u: min(100cqw / 768, 100cqh / 1080); } }
-@container (orientation: portrait) and (max-width: 599px) { .wall > * { --u: 100cqw / 610; --s: 100cqw / 490; } }
+@container (orientation: portrait) { .wall > * { --u: min(100cqw / 768, 100cqh / 1112); } }
+@container (orientation: portrait) and (max-width: 599px) { .wall > * { --u: calc(100cqw / 610); --s: calc(100cqw / 490); } }
 .page {
   height: 100%;
   overflow: auto;

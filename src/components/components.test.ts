@@ -1221,6 +1221,37 @@ describe('Halcyon’s «Огляд»', () => {
     expect(none).toMatch(/<a href="#site"[^>]*>Налаштуваннях<\/a>/)
     expect(text(await show(ScheduleBlock, { show: 'bars', size: 'compact', stations: [] }, undefined, {}))).toMatch(/черга 14\.1 Завантажую графік…/)
   })
+  describe('the wall’s own schedule', () => {
+    const wall = BLOCKS.wallSchedule?.component
+    test('the day in bars, the outages by name, the charge now, the nearest trouble', async () => {
+      const html = await show(wall, {}, station())
+      expect(text(html)).toMatch(/^ Світло по годинах · черга 14\.1 Завтра 00:00–02:00 — зарядіть до \d+ % до 00:00 Без світла 13:00–17:00 .*зараз 41 % 00 01 02 /)
+      expect(html).toMatch(/data-block="wallSchedule"/)
+      const bars = barsOf(html)
+      expect(bars).toHaveLength(24)
+      expect(bars[2]).toEqual(['bar none', '02:00 — світло є, немає даних про заряд'])
+      expect(bars[13]).toEqual(['bar off', '13:00 — без світла, 68 %'])
+      expect(bars[16]).toEqual(['bar fore off', expect.stringMatching(/^16:00 — без світла, ≈ \d+ %$/)])
+      expect(html).toMatch(/aria-label="Сьогодні по годинах\. Без світла 13:00–17:00\. Заряд: 00:00 — /)
+    })
+    test('with every station switched off the charge is the one last seen, and it is said when', async () => {
+      const t = text(await show(wall, {}, Object.assign(station(), { live: ref(false), state: ref('idle') })))
+      expect(t).toMatch(/востаннє 15:18 · 40 %/)
+      expect(t).not.toMatch(/зараз/)
+    })
+    test('nothing wrong ahead: why the charge is not counted, or nothing', async () => {
+      expect(text(await show(wall, {}, station(), { '2026-12-24': off([13, 17]), '2026-12-25': off() }))).toMatch(/черга 14\.1 Без світла 13:00–17:00 .*зараз 41 %/)
+      expect(text(await show(wall, {}))).toMatch(/черга 14\.1 Підключіть станцію — і тут буде її заряд по годинах\. Без світла 13:00–17:00/)
+      expect(text(await show(wall, {}, station(), { '2026-12-24': off([13, 17]) }, 'emergency'))).toMatch(/На завтра оголошено екстрені відключення/)
+    })
+    test('no queue, no schedule yet, emergency outages: it says why it is empty', async () => {
+      const none = await render(wall, {})
+      expect(text(none)).toMatch(/^ Світло по годинах Вкажіть свою чергу в Налаштуваннях — тут з’явиться світло по годинах і заряд станції\. $/)
+      expect(none).toMatch(/data-block="wallSchedule".*<a href="#site"[^>]*>Налаштуваннях<\/a>/)
+      expect(text(await show(wall, {}, undefined, {}))).toMatch(/^ Світло по годинах · черга 14\.1 Завантажую графік… $/)
+      expect(text(await show(wall, {}, undefined, {}, 'emergency'))).toMatch(/черга 14\.1 Діють екстрені відключення — графіка зараз немає/)
+    })
+  })
   describe('the schedule at every size', () => {
     beforeEach(() => (scheduleFolded.value = false))
     const view = (how: string, size: string, st?: Station, days?: Record<string, boolean[]>) =>
@@ -2347,7 +2378,7 @@ describe('the wall from blocks', () => {
     try {
       const html = await render(WallView, {})
       expect([...html.matchAll(/data-block="(\w+)"/g)].map((m) => m[1])).toEqual(SKINS.halcyon.wall)
-      expect(text(html)).toMatch(/^ 15:19 вівторок, 15 грудня Змінити Вийти Від станції Світла немає Коли повернеться — невідомо 62 % FOSSiBOT F2400 вистачить до 16:50 віддає 420 W Станція віддає 420 W · отримує 35 W Торкніться/)
+      expect(text(html)).toMatch(/^ 15:19 вівторок, 15 грудня Змінити Вийти Від станції Світла немає Коли повернеться — невідомо 62 % FOSSiBOT F2400 вистачить до 16:50 віддає 420 W Станція віддає 420 W · отримує 35 W Світло по годинах Вкажіть свою чергу .* Торкніться/)
       expect(html).toMatch(/class="wall mood-off/)
       wallLayout.value = [{ block: 'wallHeadline', x: 0, y: 0, w: 100, h: 20 }]
       expect(text(await render(WallView, {}))).toMatch(/Від станції Світла немає Коли повернеться — невідомо/)
@@ -2374,7 +2405,7 @@ describe('the wall from blocks', () => {
       expect(two.match(/<line/g)).toHaveLength(2 * 61)
 
       const lost = text(await wall(one('POWER-0084', { live: ref(false), state: ref('reconnecting'), lastUpdate: ref(new Date(2026, 11, 15, 15, 7).getTime()) })))
-      expect(lost).toMatch(/62 % FOSSiBOT F2400 немає зв’язку дані 12 хв тому Торкніться/)
+      expect(lost).toMatch(/62 % FOSSiBOT F2400 немає зв’язку дані 12 хв тому Світло по годинах/)
       expect(lost).not.toMatch(/вистачить|віддає/)
 
       expect(text(await wall(one('POWER-0084', { state: ref('idle'), source: ref('cloud') })))).toMatch(/62 % FOSSiBOT F2400 вистачить до 16:50/)

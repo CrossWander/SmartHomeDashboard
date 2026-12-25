@@ -50,7 +50,9 @@ test('on the wall a block with a choice of sizes is in full: there is nowhere to
 })
 test('what stands on a skin’s wall until the user lays it out: the wall’s own blocks', () => {
   for (const s of Object.values(SKINS)) for (const id of s.wall) expect(BLOCKS[id]?.screens, id).toEqual(['wall'])
+  // The day in bars is on Halcyon's wall alone: on the classic one, to be added, or the first edit would drop it in the middle.
   expect(SKINS.classic.wall).toEqual(['wallClock', 'wallHeadline', 'wallCharge', 'wallFlow'])
+  expect(SKINS.halcyon.wall).toEqual([...SKINS.classic.wall, 'wallSchedule'])
 })
 test('a screen the skin has no layout for gets the site’s', () => {
   expect(defaultsOf(skin, 'home')).toEqual([{ block: 'now', width: 8 }])

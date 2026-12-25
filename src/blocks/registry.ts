@@ -30,6 +30,7 @@ import WallCharge from '../components/wall/WallCharge.vue'
 import WallClock from '../components/wall/WallClock.vue'
 import WallFlow from '../components/wall/WallFlow.vue'
 import WallHeadline from '../components/wall/WallHeadline.vue'
+import WallSchedule from '../components/wall/WallSchedule.vue'
 import type { Choice, OptionKey, Width } from './layout'
 
 /** A choice edit mode offers over a block: its values, each with a line on what it is. */
@@ -106,6 +107,7 @@ export const BLOCKS: Record<string, BlockDef> = Object.fromEntries(
       { id: 'wallHeadline', title: 'Заголовок', about: 'Є світло чи ні — одним рядком', component: WallHeadline, station: false, widths: ANY, screens: ['wall'] },
       { id: 'wallCharge', title: 'Заряд і час', about: 'Заряд кожної станції і на скільки його вистачить', component: WallCharge, station: false, widths: ANY, screens: ['wall'] },
       { id: 'wallFlow', title: 'Потоки', about: 'Скільки станції віддають і отримують, коли світло за графіком', component: WallFlow, station: false, widths: ANY, screens: ['wall'] },
+      { id: 'wallSchedule', title: 'Світло по годинах', about: 'Доба стовпчиками: заряд, відключення і найближча проблема', component: WallSchedule, station: false, widths: ANY, screens: ['wall'] },
     ] satisfies BlockDef[]
   ).map((b) => [b.id, b]),
 )

@@ -47,7 +47,7 @@ export const SKINS: Record<SkinId, Skin> = {
       wallCharge: { component: HalcyonWallCharge },
       wallFlow: { component: HalcyonWallFlow },
     },
-    wall: WALL,
+    wall: [...WALL, 'wallSchedule'],
     defaults: {
       home: [
         { block: 'now', width: 8 },
