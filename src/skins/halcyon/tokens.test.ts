@@ -46,6 +46,13 @@ test.each(ALL)('%s %s: a tile filled with a status reads at both its ends, in an
   }
 })
 
+test('Dot’s face of dots is for the big numbers only: in small text it cannot be read', () => {
+  const v = skinVars('dot', 'dark', {})
+  expect(v['--display']).toMatch(/^'Doto Variable'/)
+  expect(v['--font']).toMatch(/^'Inter Variable'/)
+  expect(skinVars('mission', 'dark', {})['--font']).toMatch(/^'JetBrains Mono Variable'/)
+})
+
 test('the empty part of a bar shows on the page and on a card, in every palette', () => {
   for (const [p, m] of ALL) {
     const t = PALETTES[p].modes[m]!

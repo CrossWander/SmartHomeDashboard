@@ -42,7 +42,7 @@ const stations = computed(() => {
       <a href="#wall">Стіна</a>
     </nav>
     <div class="tools">
-      <button type="button" class="rb" aria-label="Детально" title="Детально — усі цифри" :aria-pressed="mode === 'detail'" @click="mode = mode === 'detail' ? 'simple' : 'detail'">
+      <button type="button" class="rb" aria-label="Деталі" title="Деталі — усі цифри" :aria-pressed="mode === 'detail'" @click="mode = mode === 'detail' ? 'simple' : 'detail'">
         <HalcyonIcon name="sliders" />
       </button>
       <LookPanel class="rb" />

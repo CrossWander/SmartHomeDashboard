@@ -89,7 +89,7 @@ export function skinVars(id: PaletteId, mode: 'light' | 'dark', edits: Edits): R
     '--ink': inkOn(accent),
     '--link': accentText,
     '--shade': `color-mix(in srgb, ${t.bg} 62%, transparent)`,
-    '--font': font,
+    '--font': p.font === 'doto' ? fontStack(null) : font, // a face of dots reads only when it is big
     '--display': font,
     '--radius-card': `${22 * p.round}px`,
     '--radius-tile': `${20 * p.round}px`,

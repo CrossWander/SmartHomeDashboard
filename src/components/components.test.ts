@@ -971,14 +971,14 @@ describe('HalcyonBar', () => {
     expect(links(await bar({}), 'Швидкий перехід').map(([, , t]) => text(t).trim())).toEqual(['Огляд', 'Енергія', 'Стіна'])
   })
 
-  test('the pencil only where the layout can be changed; «Детально» says its state; the theme’s panel is there', async () => {
+  test('the pencil only where the layout can be changed; «Деталі» says its state; the theme’s panel is there', async () => {
     const html = await bar({ mode: 'detail', editable: 'home' })
     expect(html).toMatch(/<button[^>]*aria-label="Змінити розкладку"/)
-    expect(html).toMatch(/<button[^>]*aria-label="Детально"[^>]*aria-pressed="true"/)
+    expect(html).toMatch(/<button[^>]*aria-label="Деталі"[^>]*aria-pressed="true"/)
     expect(html).toMatch(/<div id="look" popover/)
     const plain = await bar({ editable: null })
     expect(plain).not.toMatch(/Змінити розкладку/)
-    expect(plain).toMatch(/<button[^>]*aria-label="Детально"[^>]*aria-pressed="false"/)
+    expect(plain).toMatch(/<button[^>]*aria-label="Деталі"[^>]*aria-pressed="false"/)
   })
 })
 
