@@ -45,6 +45,7 @@ const items = computed(() => {
       def,
       view,
       width: nearest(view.widths, p.width),
+      folded: def.folded?.(view.choice) ?? false,
       st,
       name,
       own,
@@ -63,30 +64,30 @@ const between = ref(12) // px between columns
 const packed = computed(() => items.value.some((it) => span(it.width, cols.value) < cols.value))
 
 // A card made taller than its content is handed the pixels over it: its picture takes them (--grow, a card with
-// data-grows on it or in it), or else its bottom padding (--extra). So the content's own height is the measured one less
-// what was handed, however tall the card is. A block without one card of its own to stretch is handed nothing.
+// data-grows on it or in it), or else its bottom padding (--extra). They stick out of the measured box (.inner's margin),
+// so what is measured is the content's own height, however tall the card is. A block without one card of its own to
+// stretch is handed nothing.
 type Own = { px: number; takes: 'grow' | 'extra' | null }
 const own = reactive<Record<string, Own>>({})
-function ownOf(box: HTMLElement, px: number): Own {
+function ownOf(box: Element, px: number): Own {
   const inner = box.lastElementChild
   const card = inner?.lastElementChild
   const one = card?.classList.contains('card') && inner!.querySelectorAll(':scope > .card').length === 1
   const grows = !!one && (card!.matches('[data-grows]') || !!card!.querySelector('[data-grows]'))
-  const had = (v: string) => parseFloat(box.style.getPropertyValue(v)) || 0
-  return { px: px && px - had('--extra') - (grows ? had('--grow') : 0), takes: grows ? 'grow' : one ? 'extra' : null }
+  return { px, takes: grows ? 'grow' : one ? 'extra' : null }
 }
 
 const free = computed(() => !on.value && cols.value === 12 && placed(shown.value))
 const rects = computed(() =>
   stack(
     shown.value,
-    items.value.map((it) => ({ min: Math.min(...it.view.widths), rows: own[it.key]?.px ? rowsFor(own[it.key].px, gap.value) : 0 })),
+    items.value.map((it) => ({ min: Math.min(...it.view.widths), rows: own[it.key]?.px ? rowsFor(own[it.key].px, gap.value) : 0, folded: it.folded })),
   ),
 )
 /** Pixels to hand the i-th block: up to its box on the free grid, elsewhere up to the height it was pulled to. */
 function handed(i: number): number {
   const o = own[items.value[i].key]
-  const h = free.value ? rects.value[i].h : cols.value > 1 ? shown.value[i].h : undefined
+  const h = free.value ? rects.value[i].h : cols.value > 1 && !items.value[i].folded ? shown.value[i].h : undefined
   return o?.px && o.takes && h ? Math.max(0, h * STEP - gap.value - o.px) : 0
 }
 function boxStyle(i: number) {
@@ -122,7 +123,7 @@ onMounted(() => {
         between.value = parseFloat(css.columnGap) || 0
       } else {
         const k = keyOf.get(e.target)
-        if (k !== undefined) own[k] = ownOf(e.target as HTMLElement, e.contentRect.height)
+        if (k !== undefined) own[k] = ownOf(e.target, e.contentRect.height)
       }
     }
   })
@@ -146,7 +147,7 @@ function cellStyle(it: (typeof items.value)[number], i: number) {
   if (packed.value && own[it.key]) {
     s.gridRowEnd = `span ${Math.max(1, Math.ceil((own[it.key].px + handed(i) + gap.value) / ROW))}`
     s.paddingBottom = `${gap.value}px`
-  }
+  } else if (handed(i)) s.paddingBottom = `${handed(i)}px`
   return s
 }
 const gridStyle = computed(() => ({
@@ -308,6 +309,9 @@ function reset() {
 .blocks.free { display: block; position: relative; --hero-h: 0px; }
 .free > .cell { position: absolute; }
 /* A card in a box of whole rows fills it to the edge: the rest of the height goes under its content. */
+.filled > .inner:has(> .card) { margin-bottom: calc(var(--extra, 0px) * -1); }
+.filled > .inner:has([data-grows]) { margin-bottom: calc(var(--grow, 0px) * -1); } /* only what this card takes: it may have just come in place of one of the other kind */
+.filled { --beside: max(330px, 45cqi); } /* what stands beside a picture that grows keeps this width: the same height however tall the picture */
 .filled > .inner > :deep(.card:not([data-grows], :has([data-grows]))) { padding-bottom: calc(18px + var(--extra, 0px)) !important; }
 .cell { min-width: 0; }
 /* A block with nothing to say takes no place and no gap; in edit mode it stays, to be moved or taken away. */

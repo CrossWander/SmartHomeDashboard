@@ -34,7 +34,7 @@ const props = withDefaults(
     bands?: { from: number; to: number }[]
     /** Longer pauses between points break the line; wider for averaged points. */
     gapMs?: number
-    /** Plot height in px. */
+    /** Plot height in px; the card may ask for --plot-grow more. */
     height?: number
     /** Legend under the label; off when the card's header already has one. */
     legend?: boolean
@@ -51,14 +51,17 @@ const props = withDefaults(
 )
 const emit = defineEmits<{ 'update:hover': [t: number | null] }>()
 
-const H = computed(() => props.height)
+const H = ref(props.height)
 // The same on every chart, so stacked charts share one time axis.
 const PAD = { l: 40, r: 10, t: 10, b: 24 }
 const wrap = ref<HTMLElement>()
 const width = ref(600)
 let ro: ResizeObserver | undefined
 onMounted(() => {
-  ro = new ResizeObserver(([e]) => (width.value = Math.max(PAD.l + PAD.r + 1, e.contentRect.width)))
+  ro = new ResizeObserver(([e]) => {
+    width.value = Math.max(PAD.l + PAD.r + 1, e.contentRect.width)
+    H.value = Math.floor(e.contentRect.height)
+  })
   ro.observe(wrap.value!)
 })
 onUnmounted(() => ro?.disconnect())
@@ -219,7 +222,7 @@ function onMove(e: PointerEvent) {
         <span v-for="s in series" :key="s.name"><i :style="{ background: s.color }"></i>{{ s.name }}</span>
       </span>
     </figcaption>
-    <div ref="wrap" class="plot">
+    <div ref="wrap" class="plot" :style="{ height: `calc(${height}px + var(--plot-grow, 0px))` }">
       <svg :width="width" :height="H" role="img" :aria-label="summary" @pointerdown="onMove" @pointermove="onMove" @pointerleave="onLeave">
         <rect v-for="(b, i) in bandRects" :key="i" class="band" :x="b.x" :y="PAD.t" :width="b.w" :height="bottom - PAD.t" fill="#1C2027" />
         <template v-if="marks">

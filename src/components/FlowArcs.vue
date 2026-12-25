@@ -47,7 +47,7 @@ svg { flex: none; width: 270px; height: 270px; }
 .big.out { color: var(--warn); }
 .pct { font: 800 46px var(--display); fill: var(--text); }
 .kwh { font-size: 14px; fill: var(--muted); }
-@media (max-width: 600px) {
+@container (max-width: 522px) {
   .arcs { flex-wrap: wrap; }
   svg { order: -1; width: 100%; max-width: 260px; height: auto; }
   .side { flex: 1 1 40%; }

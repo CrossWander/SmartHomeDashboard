@@ -16,7 +16,7 @@ const pos = (t: number) => dayPos(t, props.start)
 </template>
 
 <style scoped>
-.fact { position: relative; height: 8px; margin-top: 18px; }
+.fact { position: relative; height: calc(8px + var(--share, 0px)); margin-top: 18px; }
 i { position: absolute; top: 0; bottom: 0; }
 i:first-of-type { border-radius: 4px 0 0 4px; }
 i:last-of-type { border-radius: 0 4px 4px 0; }

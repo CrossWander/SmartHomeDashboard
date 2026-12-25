@@ -38,7 +38,7 @@ const line = computed(() => [time.value, `${storedKWh(status.value!.soc, driver.
   <section v-if="status" class="card" :class="state.tone" aria-labelledby="dial-h">
     <div class="head"><h2 id="dial-h">Батарея</h2><span v-if="alone" class="side">{{ name }}</span></div>
     <div class="in">
-      <div class="dial">
+      <div class="dial" data-grows>
         <svg viewBox="0 0 240 240" aria-hidden="true">
           <line v-for="(t, k) in ticks" :key="k" :class="{ on: t.on }" :x1="t.x1" :y1="t.y1" :x2="t.x2" :y2="t.y2" />
           <circle :cx="end.x" :cy="end.y" r="5" />
@@ -63,15 +63,18 @@ const line = computed(() => [time.value, `${storedKWh(status.value!.soc, driver.
 h2 { font-size: 17px; font-weight: 620; }
 .side { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
 .in { display: flex; flex-direction: column; align-items: center; gap: 14px; }
-.dial { position: relative; width: min(100%, 230px); }
-svg { display: block; width: 100%; }
+/* A square; a taller block gives it --grow more height, and width while there is any. The drawing keeps to the middle. */
+.dial { position: relative; flex: none; width: min(100%, 230px + var(--grow, 0px)); }
+.dial::before { content: ''; display: block; width: min(100%, 230px); aspect-ratio: 1; margin-bottom: var(--grow, 0px); }
+svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 line { stroke: var(--idle); stroke-width: 3; stroke-linecap: round; }
 line.on { stroke: var(--fill); }
 circle { fill: var(--text); }
-.mid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-align: center; }
-.mid span { max-width: 58%; font-size: 13px; color: var(--text-2); text-wrap: balance; }
-.mid .state { font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
-.mid b { font: 650 48px/1.05 var(--display); letter-spacing: -0.03em; white-space: nowrap; }
+/* Its words grow with it from 230 px up. */
+.mid { container-type: inline-size; position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-align: center; }
+.mid span { max-width: 58%; font-size: max(13px, 5.6cqi); color: var(--text-2); text-wrap: balance; }
+.mid .state { font-size: max(11px, 4.7cqi); font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.mid b { font: 650 max(48px, 20.8cqi)/1.05 var(--display); letter-spacing: -0.03em; white-space: nowrap; }
 ul { display: grid; grid-template-columns: repeat(3, minmax(min-content, 1fr)); gap: 8px; width: 100%; margin: 0; padding: 0; list-style: none; }
 li { padding: 10px 6px; border-radius: 12px; background: var(--surface-3); text-align: center; }
 li b { display: block; font-size: 15px; font-weight: 620; }
@@ -79,7 +82,9 @@ li span { font-size: 12px; color: var(--muted); }
 p { margin: 0; font-size: 13px; color: var(--warn); }
 /* A wide card: the three numbers beside the dial. */
 @container (min-width: 460px) {
-  .in { flex-direction: row; justify-content: center; gap: 28px; }
-  ul { grid-template-columns: minmax(0, 1fr); max-width: 200px; }
+  /* The row is taller by --grow whichever of the two is the taller one; both stand in its middle. */
+  .in { flex-direction: row; justify-content: center; gap: 28px; padding-bottom: var(--grow, 0px); }
+  .dial { width: clamp(230px, 100cqi - 228px, 230px + var(--grow, 0px)); margin-bottom: calc(var(--grow, 0px) * -1); }
+  ul { position: relative; top: calc(var(--grow, 0px) / 2); grid-template-columns: minmax(0, 1fr); max-width: 200px; }
 }
 </style>

@@ -1,9 +1,9 @@
 import { expect, test } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { DEFAULTS, type Choice } from '../blocks/layout'
-import { BLOCKS } from '../blocks/registry'
+import { BLOCKS, known } from '../blocks/registry'
 import type { SkinId } from './look'
-import { SKINS, blockView, defaultsOf, wallView, type Skin } from './skins'
+import { SKINS, blockView, defaultsOf, presets, wallView, type Skin } from './skins'
 
 const Fake = defineComponent({ render: () => h('p', 'fake') })
 const skin: Skin = { ...SKINS.classic, id: 'halcyon', blocks: { now: { component: Fake, widths: [8, 12] }, attention: { component: Fake } }, defaults: { home: [{ block: 'now', width: 8 }] } }
@@ -53,6 +53,37 @@ test('what stands on a skin’s wall until the user lays it out: the wall’s ow
   // The day in bars is on Halcyon's wall alone: on the classic one, to be added, or the first edit would drop it in the middle.
   expect(SKINS.classic.wall).toEqual(['wallClock', 'wallHeadline', 'wallCharge', 'wallFlow'])
   expect(SKINS.halcyon.wall).toEqual([...SKINS.classic.wall, 'wallSchedule'])
+})
+const { classic, halcyon } = SKINS
+test('a block’s ready sizes; the schedule’s say how much it tells too', () => {
+  const three = [
+    { title: 'Малий', w: 4, size: 'compact' },
+    { title: 'Середній', w: 8, h: 18, size: 'normal' },
+    { title: 'Великий', w: 12, h: 28, size: 'full' },
+  ]
+  expect(presets(halcyon, 'schedule', {})).toEqual(three)
+  expect(presets(classic, 'schedule', {})).toEqual(three)
+  expect(presets(halcyon, 'battery', {})).toEqual([{ title: 'Малий', w: 3 }, { title: 'Середній', w: 4, h: 13 }, { title: 'Великий', w: 6, h: 14 }])
+})
+test('a height of its own only where there is a picture to take it', () => {
+  const rows = (...a: Parameters<typeof presets>) => presets(...a).map((p) => p.h)
+  for (const show of ['list', 'strip']) expect(rows(halcyon, 'schedule', { show }), show).toEqual([undefined, undefined, undefined])
+  expect(rows(classic, 'energyWeek', {})).toEqual([undefined, undefined, undefined]) // a table there
+  expect(rows(halcyon, 'energyWeek', {})).toEqual([undefined, 16, 18])
+})
+test('a size narrower than the card holds in this skin is left out', () => {
+  expect(presets(classic, 'devices', {}).map((p) => p.w)).toEqual([6, 8, 12])
+  expect(presets(classic, 'detailPanel', {}).map((p) => [p.title, p.w])).toEqual([['Великий', 12]])
+  expect(presets(halcyon, 'now', {}).map((p) => p.w)).toEqual([8, 12])
+})
+test('every block of the grid has its sizes, the narrowest first, no two the same, in every skin', () => {
+  for (const s of Object.values(SKINS))
+    for (const id of Object.keys(BLOCKS)) {
+      if (!known(id)) continue
+      const w = presets(s, id, {}).map((p) => p.w)
+      expect(w.length, `${s.id} ${id}`).toBeGreaterThan(0)
+      expect(w, `${s.id} ${id}`).toEqual([...new Set(w)].sort((a, b) => a - b))
+    }
 })
 test('a screen the skin has no layout for gets the site’s', () => {
   expect(defaultsOf(skin, 'home')).toEqual([{ block: 'now', width: 8 }])

@@ -14,7 +14,7 @@ const named = computed(() => props.size !== 'compact')
 </script>
 
 <template>
-  <DayFrame v-bind="{ ...props, fact: null }" class="rows" :class="{ named }" :gutter="50" :say="sayCharge(cells)">
+  <DayFrame v-bind="{ ...props, fact: null }" class="rows" :class="{ named }" :style="{ '--rows': fact ? 3 : 2 }" data-grows :gutter="50" :say="sayCharge(cells)">
     <div class="row"><span class="name">Світло</span><LightRow :cells="cells" :now="now" /></div>
     <div v-if="fact" class="row"><span class="name">Факт</span><FactStrip class="fact" :segments="fact.segments" :start="day.start" bare /></div>
     <div class="row">
@@ -31,10 +31,12 @@ const named = computed(() => props.size !== 'compact')
 </template>
 
 <style scoped>
+/* A taller block: the rows share it. */
+.rows { --share: calc(var(--grow, 0px) / var(--rows)); }
 .row { position: relative; grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; margin-bottom: 8px; }
 .name { position: absolute; right: 100%; width: 50px; font-size: 12px; line-height: 14px; color: var(--text-2); }
 .fact { grid-column: 1 / -1; }
-.soc { --c: var(--info-fill); height: 14px; margin: 0 1px; border-radius: 3px; background: color-mix(in srgb, var(--c) var(--v), transparent); }
+.soc { --c: var(--info-fill); height: calc(14px + var(--share)); margin: 0 1px; border-radius: 3px; background: color-mix(in srgb, var(--c) var(--v), transparent); }
 .soc.fore { border: 1px dashed color-mix(in srgb, var(--c) 55%, transparent); }
 .soc.none { opacity: 0.45; background: repeating-linear-gradient(135deg, var(--muted) 0 2px, transparent 2px 6px); }
 /* The numbers stand under the line at now, not across it: a number under each third hour, on a phone each sixth. */
@@ -44,6 +46,6 @@ b { display: none; justify-self: center; font-size: 11px; line-height: 14px; fon
 b.fore { font-weight: 500; color: var(--text-2); }
 b:nth-of-type(6n + 1) { display: block; }
 @container (min-width: 300px) { b:nth-of-type(3n + 1) { display: block; } }
-@container (min-width: 560px) { .soc { height: 16px; margin: 0 1.5px; border-radius: 4px; } }
+@container (min-width: 560px) { .soc { height: calc(16px + var(--share)); margin: 0 1.5px; border-radius: 4px; } }
 @container (min-width: 680px) { b { display: block; } }
 </style>

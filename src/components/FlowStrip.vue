@@ -78,8 +78,8 @@ const gaining = computed(() => props.flow.net > 4)
 .chips span.live { color: var(--text-2); }
 .chips span.live b { color: var(--warn); }
 .chips b { font-weight: 600; }
-@media (max-width: 760px) {
-  .strip { grid-template-columns: minmax(40px, 1fr) 130px minmax(40px, 1fr); grid-template-areas: 'src src src' 'in station out' 'home home home'; gap: 12px; }
+@container (max-width: 666px) {
+  .strip { grid-template-columns: minmax(36px, 1fr) 130px minmax(36px, 1fr); grid-template-areas: 'src src src' 'in station out' 'home home home'; gap: 12px; }
   /* Side by side while they fit; on a narrow phone one under the other, never cut off. */
   .src { flex-direction: row; flex-wrap: wrap; }
   .src .chip { flex: 1 1 auto; gap: 6px; padding: 10px; }

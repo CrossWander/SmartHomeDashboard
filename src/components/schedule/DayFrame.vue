@@ -31,7 +31,7 @@ const hours = computed(() => (named.value ? Array.from({ length: 24 }, (_, h) =>
   <div class="day" :class="{ named, charged, thread, near: outages.near, none: !day.outages.length && !day.unknown, long: nowTag.length > 24 }" :style="{ '--x': pos(now) / 100, '--g': gutter && `${gutter}px` }">
     <p v-if="named && day.unknown" class="line unknown" aria-hidden="true">{{ UNKNOWN }}</p>
     <p v-if="named && day.outages.length" class="line" aria-hidden="true">Без світла {{ outages.line }}</p>
-    <div class="plot" role="img" :aria-label="drawn">
+    <div class="plot" role="img" :aria-label="drawn" :data-grows="charged ? '' : undefined">
       <template v-if="named && charged">
         <i v-for="v in [0, 50, 100]" :key="v" class="rule" :style="{ bottom: `${v}%` }"><span>{{ v }}</span></i>
       </template>
@@ -61,7 +61,7 @@ const hours = computed(() => (named.value ? Array.from({ length: 24 }, (_, h) =>
 .plot, .axis { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); }
 .plot, .axis, .strip { margin-left: var(--g); }
 .plot { position: relative; isolation: isolate; align-items: end; }
-.charged .plot { height: 52px; }
+.charged .plot { height: calc(52px + var(--grow, 0px)); }
 .band, .limit, .now, .rule, .hour, .tag { position: absolute; pointer-events: none; }
 .band { z-index: -1; top: -4px; bottom: 0; border-radius: 6px; background: var(--band); } /* behind the picture, whatever it is drawn with */
 .limit { left: 0; right: 0; border-top: 1px dashed var(--err-fill); opacity: 0.7; }
@@ -74,7 +74,7 @@ const hours = computed(() => (named.value ? Array.from({ length: 24 }, (_, h) =>
 .named { --up: calc(24px + var(--lift)); margin-top: 0; }
 @container (max-width: 679px) { .named.long { --up: calc(40px + var(--lift)); } } /* «востаннє 28 листопада о 22:32 · 62 %» takes two lines on a phone */
 .named .plot { margin-top: var(--up); }
-.named.charged .plot { height: 132px; }
+.named.charged .plot { height: calc(132px + var(--grow, 0px)); }
 .named .band { top: calc(2px - var(--lift)); border-radius: 8px; }
 .named .limit { border-top-width: 1.5px; opacity: 0.9; }
 .line { margin: 0; font-size: 13px; font-weight: 600; color: var(--warn); }
@@ -99,7 +99,7 @@ const hours = computed(() => (named.value ? Array.from({ length: 24 }, (_, h) =>
 }
 @container (min-width: 560px) {
   .day:not(.named) .axis span:nth-child(even) { display: inline; }
-  .charged:not(.named) .plot { height: 60px; }
+  .charged:not(.named) .plot { height: calc(60px + var(--grow, 0px)); }
 }
 /* Wide enough for a number over every hour: the outages are named over their bands, now is a frame round its hour. */
 @container (min-width: 680px) {

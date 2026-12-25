@@ -42,7 +42,7 @@ const rows = computed(() => {
       <b>{{ total === null ? '—' : num(total) }}</b> <span v-if="total !== null" class="u">kWh</span> <span class="tag">віддала станція</span>
       <span v-if="live && status" class="tag"><i class="dot" />{{ status.outTotal }} W зараз</span>
     </p>
-    <div class="bars">
+    <div class="bars" data-grows>
       <button v-for="b in bars" :key="b.d.day" type="button" :class="{ none: !b.d.recordedMin }" :aria-pressed="b.d === day" :aria-label="b.about" :title="b.about" @click="picked = b.d.day">
         <span class="col"><small>{{ b.value }}</small><i :style="{ height: b.height }" /></span>
         <span class="name">{{ b.name }}</span>
@@ -68,7 +68,7 @@ h2 { font-size: 17px; font-weight: 620; }
 
 .bars { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
 .bars button { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 0; border-radius: 9px; background: transparent; color: var(--muted); font-weight: 400; }
-.col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 5px; width: 100%; height: 132px; }
+.col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 5px; width: 100%; height: calc(132px + var(--grow, 0px)); }
 .col small { font-size: 11px; }
 /* The value over it takes 18 px of the column: a bar of 100 % ends under it. */
 .col i { flex: 0 1 auto; width: 100%; border-radius: 9px; background: color-mix(in srgb, var(--accent) 38%, var(--surface-solid)); }
@@ -84,7 +84,7 @@ button:hover i { filter: brightness(1.12); }
 .day p:first-child span { font-size: 12px; color: var(--muted); }
 .day b { font-weight: 620; color: var(--text); }
 
-@container (min-width: 560px) { .col { height: 160px; } }
+@container (min-width: 560px) { .col { height: calc(160px + var(--grow, 0px)); } }
 /* A narrow card: the bars as close as they can be hit. */
-@container (max-width: 360px) { .bars { gap: 5px; } .col { height: 104px; } }
+@container (max-width: 360px) { .bars { gap: 5px; } .col { height: calc(104px + var(--grow, 0px)); } }
 </style>

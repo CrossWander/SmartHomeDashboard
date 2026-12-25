@@ -116,7 +116,7 @@ const KEYS = [
       <div v-if="f.days.length > 1" class="seg">
         <button v-for="(d, i) in f.days" :key="d.start" type="button" :aria-pressed="view === d" @click="dayIdx = i">{{ d.label }}</button>
       </div>
-      <div ref="scroller" class="scroll">
+      <div ref="scroller" class="scroll" :style="{ '--rows': factToday ? 3 : 2 }" data-grows>
         <div class="tl">
           <div class="area" aria-hidden="true">
             <template v-for="o in view.outages" :key="o.from">
@@ -190,7 +190,8 @@ const KEYS = [
 .warn { color: var(--warn); }
 .seg { align-self: flex-start; }
 /* A day does not fit a phone: it scrolls sideways, opening at now. */
-.scroll { overflow-x: auto; --rl: 90px; } /* the row names' width */
+/* --rl: the row names' width; --share: of a taller block, to each row. */
+.scroll { overflow-x: auto; --rl: 90px; --share: calc(var(--grow, 0px) / var(--rows)); }
 /* A 320 phone: narrower row names leave the outage title room to show whole. */
 @media (max-width: 359px) {
   .scroll { --rl: 64px; }
@@ -222,12 +223,12 @@ const KEYS = [
 /* The row names stay put while the hours scroll under them on a phone, over the shade and the outages. */
 .rl { position: sticky; left: 0; z-index: 3; align-self: stretch; display: flex; align-items: center; background: var(--surface-solid); font-size: 14px; color: var(--text-2); }
 .hour { padding: 6px 0 12px; text-align: center; font-size: 13px; color: var(--muted); }
-.icon { display: flex; justify-content: center; padding: 12px 0; }
+.icon { display: flex; justify-content: center; padding: calc(12px + var(--share) / 2) 0; }
 .icon span { font-weight: 700; line-height: 20px; color: var(--muted); }
-.soc { padding: 12px 0; text-align: center; font-size: 13px; font-weight: 600; }
+.soc { padding: calc(12px + var(--share) / 2) 0; text-align: center; font-size: 13px; font-weight: 600; }
 /* «Фактично»: over the shade, so the day gone shows what the stations saw against the schedule above it. */
-.fact { grid-column: span 24; position: relative; z-index: 2; height: 30px; }
-.fact div { position: absolute; top: 11px; height: 8px; }
+.fact { grid-column: span 24; position: relative; z-index: 2; height: calc(30px + var(--share)); }
+.fact div { position: absolute; top: 11px; bottom: 11px; }
 .fact div:first-child { border-radius: 4px 0 0 4px; }
 .fact div:last-child { border-radius: 0 4px 4px 0; }
 .k-off { background: var(--fact-off, #E8743B); }

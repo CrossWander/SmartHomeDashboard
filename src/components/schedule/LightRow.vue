@@ -15,7 +15,7 @@ defineProps<{ cells: HourCell[]; now: number }>()
 <style scoped>
 .cells { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; }
 .light {
-  --a: var(--ok-fill); --b: var(--ok-fill); --p: 90%; height: var(--cell, 14px); margin: 0 1px; border-radius: 3px;
+  --a: var(--ok-fill); --b: var(--ok-fill); --p: 90%; height: calc(var(--cell, 14px) + var(--share, 0px)); margin: 0 1px; border-radius: 3px;
   background: linear-gradient(90deg, color-mix(in srgb, var(--a) var(--p), transparent) 50%, color-mix(in srgb, var(--b) var(--p), transparent) 50%);
 }
 .a { --a: var(--warn-fill); }
@@ -24,5 +24,5 @@ defineProps<{ cells: HourCell[]; now: number }>()
 .unknown { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--muted) 60%, transparent) 0 2px, transparent 2px 6px); }
 /* Known again from the half hour on. */
 .unknown.known { background: linear-gradient(90deg, var(--surface-3) 50%, color-mix(in srgb, var(--b) var(--p), transparent) 50%); }
-@container (min-width: 560px) { .light { height: var(--cell, 16px); margin: 0 1.5px; border-radius: 4px; } }
+@container (min-width: 560px) { .light { height: calc(var(--cell, 16px) + var(--share, 0px)); margin: 0 1.5px; border-radius: 4px; } }
 </style>

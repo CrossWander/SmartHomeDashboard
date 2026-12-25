@@ -70,6 +70,8 @@ const battery = computed(() => {
 </template>
 
 <style scoped>
+/* The drawings lay out by the card, not by the window: a block of the grid may be as narrow as a phone. */
+.flows { container-type: inline-size; }
 /* The badge beside the answer; a word too long to share the line («Не розряджається» on a 320 phone) sends it under. */
 .head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 12px; }
 .answer { flex: 1 1 0; min-width: min-content; }

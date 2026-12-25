@@ -3,7 +3,7 @@
 // bars start edit mode, which needs this file.)
 import { computed, type Component } from 'vue'
 import { DEFAULTS, layoutOf, layouts, type Choice, type Placed, type Screen, type Width } from '../blocks/layout'
-import { BLOCKS, known } from '../blocks/registry'
+import { BLOCKS, known, type Preset } from '../blocks/registry'
 import HalcyonAttention from './halcyon/HalcyonAttention.vue'
 import HalcyonDevices from './halcyon/HalcyonDevices.vue'
 import HalcyonEnergyWeek from './halcyon/HalcyonEnergyWeek.vue'
@@ -16,9 +16,9 @@ import { look, type SkinId } from './look'
 
 /**
  * component: the skin's own card; widths: how narrow it holds; none — as the site's own. choice: how the skin shows a
- * block that can be shown in several ways, until the user picks.
+ * block that can be shown in several ways, until the user picks. grows: its own card has a picture to take the height.
  */
-export type BlockSkin = { component?: Component; widths?: Width[]; choice?: Choice }
+export type BlockSkin = { component?: Component; widths?: Width[]; choice?: Choice; grows?: boolean }
 export type Skin = {
   id: SkinId
   title: string
@@ -37,7 +37,7 @@ export const SKINS: Record<SkinId, Skin> = {
       now: { component: HalcyonNow, widths: [8, 9, 12] },
       schedule: { choice: { show: 'bars', size: 'compact' } },
       devices: { component: HalcyonDevices, widths: [6, 8, 9, 12] },
-      energyWeek: { component: HalcyonEnergyWeek, widths: [4, 6, 8, 9, 12] },
+      energyWeek: { component: HalcyonEnergyWeek, widths: [4, 6, 8, 9, 12], grows: true },
       attention: { component: HalcyonAttention, widths: [4, 6, 8, 9, 12] },
       outages: { component: HalcyonOutages },
       detailPanel: { choice: { show: 'tiles' }, widths: [4, 6, 8, 9, 12] },
@@ -93,6 +93,17 @@ export function blockView(skin: Skin, id: string, picked: Choice = {}): { compon
   const choice: Choice = { ...def.choice, ...own?.choice }
   for (const o of def.options ?? []) if (o.values.some((v) => v.id === picked[o.key])) choice[o.key] = picked[o.key]
   return { component: own?.component ?? def.component, widths: def.widthsAt?.(choice) ?? own?.widths ?? widths, choice }
+}
+const TITLES = ['Малий', 'Середній', 'Великий']
+/** The ready sizes of a block of the grid: those its card holds in this skin, as tall as its content where nothing grows. */
+export function presets(skin: Skin, id: string, picked: Choice): (Preset & { title: string })[] {
+  const def = BLOCKS[id]
+  return (def.sizes ?? []).flatMap(({ w, h, size }, i) => {
+    const view = blockView(skin, id, { ...picked, ...(size && { size }) })
+    if (!view || w < Math.min(...view.widths)) return []
+    const grows = skin.blocks[id]?.grows ?? def.grows?.(view.choice)
+    return [{ title: TITLES[i], w, ...(h && grows && { h }), ...(size && { size }) }]
+  })
 }
 /**
  * How a skin draws a block on the wall; undefined — no such block there. The wall has nowhere to pick a choice, so what the

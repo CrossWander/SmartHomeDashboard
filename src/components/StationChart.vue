@@ -85,7 +85,7 @@ const wMax = computed(() => Math.max(100, Math.ceil(Math.max(0, ...points.value.
     </div>
 
     <template v-if="points.length">
-      <LineChart v-model:hover="hover" label="заряд, %" unit="%" :points="points" :series="SOC" :y-max="100" :from="win.from" :to="win.to" :bands="bands" :gap-ms="gapMs" :height="170" :legend="false" :before="before" :marks="marked" bridge />
+      <LineChart v-model:hover="hover" data-grows label="заряд, %" unit="%" :points="points" :series="SOC" :y-max="100" :from="win.from" :to="win.to" :bands="bands" :gap-ms="gapMs" :height="170" :legend="false" :before="before" :marks="marked" bridge />
       <LineChart v-model:hover="hover" label="потужність, W" unit="W" :points="points" :series="POWER" :y-max="wMax" :from="win.from" :to="win.to" :bands="bands" :gap-ms="gapMs" :height="140" :legend="false" :before="before" :marks="marked" gap-notes />
       <div v-if="marked" class="key" aria-hidden="true">
         <span v-for="k in [...KEYS, { mark: 'sq unseen', color: undefined, text: 'немає даних' }]" :key="k.text"><i :class="k.mark" :style="{ background: k.color }"></i>{{ k.text }}</span>
@@ -96,7 +96,7 @@ const wMax = computed(() => Math.max(100, Math.ceil(Math.max(0, ...points.value.
 </template>
 
 <style scoped>
-.chart-card { display: flex; flex-direction: column; gap: 10px; padding: 20px 22px; }
+.chart-card { --plot-grow: calc(var(--grow, 0px) / 2); display: flex; flex-direction: column; gap: 10px; padding: 20px 22px; }
 .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
 .key { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--text-2); }
