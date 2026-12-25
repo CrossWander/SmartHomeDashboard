@@ -1,7 +1,9 @@
 // Which drawing of the energy flows the station page shows; chosen in the station's settings, one for all stations.
-import { ref, watch } from 'vue'
+import { computed, ref } from 'vue'
+import { look } from '../skins/look'
 
 export const FLOW_VIEWS = [
+  { id: 'dial', label: 'Циферблат' },
   { id: 'ring', label: 'Кільце' },
   { id: 'strip', label: 'Стрічка' },
   { id: 'arcs', label: 'Дуги' },
@@ -10,20 +12,25 @@ export const FLOW_VIEWS = [
 export type FlowView = (typeof FLOW_VIEWS)[number]['id']
 
 const KEY = 'smd-flow-view'
-function read(): FlowView {
+function read(): FlowView | null {
   try {
     const v = localStorage.getItem(KEY)
-    return FLOW_VIEWS.some((f) => f.id === v) ? (v as FlowView) : 'ring'
+    return FLOW_VIEWS.some((f) => f.id === v) ? (v as FlowView) : null
   } catch {
-    return 'ring'
+    return null
   }
 }
 
-export const flowView = ref<FlowView>(read())
-watch(flowView, (v) => {
-  try {
-    localStorage.setItem(KEY, v)
-  } catch {
-    // not kept, but shown now
-  }
+/** null: nothing chosen yet, the skin's own drawing shows. */
+const chosen = ref(read())
+export const flowView = computed<FlowView>({
+  get: () => chosen.value ?? (look.value.skin === 'halcyon' ? 'dial' : 'ring'),
+  set(v) {
+    chosen.value = v
+    try {
+      localStorage.setItem(KEY, v)
+    } catch {
+      // not kept, but shown now
+    }
+  },
 })

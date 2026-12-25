@@ -34,7 +34,7 @@ test.each(ALL)('%s %s: every text reads 4.5:1 on the page, a card and what lies 
 
 /** A status said on a panel of its own tint; the neutral texts on any of them (the hours over an outage, a field in a warning). */
 function onTints(v: Record<string, string>) {
-  for (const [a, b] of [['--ok', '--ok-bg'], ['--warn', '--warn-bg'], ['--warn', '--warn-soft']]) expect(contrast(v[a], v[b]), `${a} on ${b}`).toBeGreaterThanOrEqual(4.5)
+  for (const [a, b] of [['--ok', '--ok-bg'], ['--warn', '--warn-bg'], ['--warn', '--warn-soft'], ['--info', '--info-bg']]) expect(contrast(v[a], v[b]), `${a} on ${b}`).toBeGreaterThanOrEqual(4.5)
   for (const a of ['--text', '--text-2', '--muted', '--muted-2'])
     for (const b of ['--ok-bg', '--warn-bg', '--warn-soft', '--band']) expect(contrast(v[a], v[b]), `${a} on ${b}`).toBeGreaterThanOrEqual(4.5)
 }

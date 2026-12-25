@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { arcPath, flowOf } from './flow'
+import { arcPath, flowOf, flowSentence } from './flow'
 import { status } from './fixtures'
 
 const on = { usb: true, dc: false, ac: true, light: false }
@@ -16,6 +16,11 @@ describe('flowOf', () => {
     ])
     expect(f).toMatchObject({ soc: 41, kwh: '0,84', net: -420, outW: 420 })
   })
+
+  test('in a sentence, for who does not see the drawing', () =>
+    expect(flowSentence(flowOf(status({ soc: 41, outTotal: 420, acOutW: 405, usbA: [15, 0], outputs: on })))).toBe(
+      'Мережа: немає; сонце: немає; заряд 41 %; Розетки 230 V: 405 W; USB: 15 W; Вихід 12 V: вимкнено',
+    ))
 
   test('grid charging: its watts flow in, the battery gains what the house does not take', () => {
     const f = flowOf(status({ soc: 60, gridHz: 50, acIn: 1100, inTotal: 1100, outTotal: 150, outputs: on }))

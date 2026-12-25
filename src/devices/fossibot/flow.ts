@@ -50,6 +50,10 @@ export function flowOf(s: Status, limit = 100): Flow {
   }
 }
 
+/** The flows in words, for who does not see the drawing. */
+export const flowSentence = (f: Flow): string =>
+  `Мережа: ${f.grid.text}; сонце: ${f.solar.text}; заряд ${f.soc} %; ` + f.outputs.map((o) => `${o.label}: ${o.text}`).join('; ')
+
 // The "Дуги" view: input on the left of the ring, output on the right; a half circle is 2400 W (the F2400's output).
 const MAX_W = 2400
 

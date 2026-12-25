@@ -6,6 +6,7 @@ import { storedKWh } from '../devices/core/energy'
 import { useStationName } from '../devices/core/name'
 import { useStation, useStations } from '../devices/core/stations'
 import type { Status } from '../devices/fossibot/protocol'
+import { dialPoint, dialTicks } from './dial'
 import { useRunway } from './useRunway'
 
 const { status, settings, lastUpdate, live, deviceName, driver } = useStation()
@@ -15,20 +16,8 @@ const limit = computed(() => settings.value?.chargeLimit)
 // Drawn only with a reading (needsReading of the block).
 const { runway, head, state, sub } = useRunway(reactive({ status: status as Ref<Status>, stale: computed(() => !live.value), asOf: lastUpdate, limit }))
 
-// 300° open at the bottom, from the lower left round to the lower right.
-const N = 60
-const point = (k: number, r: number) => {
-  const a = ((-240 + (300 * k) / N) * Math.PI) / 180
-  return { x: 120 + r * Math.cos(a), y: 120 + r * Math.sin(a) }
-}
-const ticks = computed(() =>
-  Array.from({ length: N + 1 }, (_, k) => {
-    const on = status.value!.soc > 0 && k / N <= status.value!.soc / 100
-    const [a, b] = [point(k, on ? 92 : 96), point(k, on ? 110 : 108)]
-    return { on, x1: a.x.toFixed(1), y1: a.y.toFixed(1), x2: b.x.toFixed(1), y2: b.y.toFixed(1) }
-  }),
-)
-const end = computed(() => point((status.value!.soc / 100) * N, 82))
+const ticks = computed(() => dialTicks(status.value!.soc, { cx: 120, cy: 120, r: 110 }))
+const end = computed(() => dialPoint(status.value!.soc / 100, { cx: 120, cy: 120, r: 82 }))
 
 const num = (v: number) => String(v).replace('.', ',')
 const time = computed(() => {

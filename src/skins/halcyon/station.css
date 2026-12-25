@@ -2,3 +2,24 @@
 
 /* 16 px between the cards both ways, as on «Огляд»; StationView gives the site's own gap to the grid's root. */
 :root[data-skin='halcyon'] body .on-device .blocks { --blocks-gap: 16px; column-gap: 16px; }
+
+/* «Потоки енергії»: the answer large, what the battery does as a pill, when the light is back as another. */
+:root[data-skin='halcyon'] .flows { container-type: inline-size; padding: 20px; }
+:root[data-skin='halcyon'] body .flows .when { font-size: clamp(30px, 12cqi, 46px); font-weight: 660; line-height: 1.05; letter-spacing: -0.03em; }
+:root[data-skin='halcyon'] body .flows .state { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: 999px; background: var(--surface-3); }
+:root[data-skin='halcyon'] body .flows .state.warn { background: var(--warn-bg); }
+:root[data-skin='halcyon'] body .flows .state.info { background: var(--info-bg); }
+:root[data-skin='halcyon'] body .flows .state.ok { background: var(--ok-bg); }
+:root[data-skin='halcyon'] body .flows .state::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+:root[data-skin='halcyon'] body .flows .foot p:not(.draw) { font-weight: 620; color: var(--text); }
+:root[data-skin='halcyon'] body .flows .field { gap: 0 10px; padding: 4px 14px; border-radius: 24px; background: var(--surface-3); color: var(--text-2); }
+:root[data-skin='halcyon'] body .flows .field input { padding: 0; border: 0; background: none; font-weight: 620; }
+:root[data-skin='halcyon'] body .flows .src { margin: 6px 0; } /* under the time on a phone: clear of the pill's edge */
+/* Old numbers: the dial and the field are grey by themselves, and a filter would turn the skin's bluish greys brown. */
+:root[data-skin='halcyon'] body .flows.faded > :is(.flowdial, .foot) { filter: none; }
+/* On the narrowest phones the pill goes under the answer instead of squeezing it into a column. */
+@container (max-width: 300px) {
+  :root[data-skin='halcyon'] body .flows .answer { flex-basis: 100%; }
+  :root[data-skin='halcyon'] body .flows .state { margin-left: 0; }
+  :root[data-skin='halcyon'] body .flows .field { padding-top: 10px; }
+}

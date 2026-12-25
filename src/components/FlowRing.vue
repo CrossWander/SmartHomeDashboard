@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // «Кільце»: sources on the left, the charge ring in the middle, the outputs on the right; on a phone top to bottom.
 import { computed } from 'vue'
-import type { Flow, FlowPart } from '../devices/fossibot/flow'
+import { flowSentence, type Flow, type FlowPart } from '../devices/fossibot/flow'
 
 const props = defineProps<{ flow: Flow; still?: boolean }>()
 
@@ -28,11 +28,7 @@ const TALL = [
   { x: 268, d: 'M174 230 C184 262 268 258 268 290' },
 ]
 const outs = computed(() => props.flow.outputs.map((o, i) => ({ o, w: WIDE[i], t: TALL[i] })))
-const label = computed(
-  () =>
-    `Мережа: ${props.flow.grid.text}; сонце: ${props.flow.solar.text}; заряд ${props.flow.soc} %; ` +
-    props.flow.outputs.map((o) => `${o.label}: ${o.text}`).join('; '),
-)
+const label = computed(() => flowSentence(props.flow))
 </script>
 
 <template>

@@ -7,6 +7,7 @@ import { formatDuration } from '../devices/core/runway'
 import { flowOf } from '../devices/fossibot/flow'
 import type { Status } from '../devices/fossibot/protocol'
 import FlowArcs from './FlowArcs.vue'
+import FlowDial from './FlowDial.vue'
 import FlowRing from './FlowRing.vue'
 import FlowStrip from './FlowStrip.vue'
 import { flowView } from './flowView'
@@ -43,6 +44,7 @@ const battery = computed(() => {
     </div>
     <FlowStrip v-if="flowView === 'strip'" :flow="flow" :still="stale" />
     <FlowArcs v-else-if="flowView === 'arcs'" :flow="flow" />
+    <FlowDial v-else-if="flowView === 'dial'" :flow="flow" :still="stale" :state="state" />
     <FlowRing v-else :flow="flow" :still="stale" />
     <div class="foot">
       <div>

@@ -524,6 +524,19 @@ describe('EnergyFlowCard', () => {
     expect(text(html)).toMatch(/Батарея отримує 950 W/)
   })
 
+  test('«Циферблат»: the charge on sixty ticks, each source and output with its watts; only what runs is dashed', async () => {
+    flowView.value = 'dial'
+    const html = await render(EnergyFlowCard, { status: discharging })
+    expect(text(html)).toMatch(/Мережа немає Сонце немає Від батареї 41 % 0,84 kWh Розетки 230 V 405 W USB 15 W 12V Вихід 12 V вимкнено/) // «12V» is the sign in its circle
+    expect(html).toMatch(/role="img" aria-label="Мережа: немає; сонце: немає; заряд 41 %; Розетки 230 V: 405 W; USB: 15 W; Вихід 12 V: вимкнено"/)
+    expect(html.match(/class="flow[^"]*live/g)).toHaveLength(4) // sockets and USB, wide and tall
+    expect(html.match(/class="tick on"/g)).toHaveLength(2 * 25) // 0…24 of 60 at 41 %, in both drawings
+    const in_ = await render(EnergyFlowCard, { status: charging })
+    expect(in_.match(/class="flow[^"]*live/g)).toHaveLength(6) // the grid too
+    expect(text(in_)).toMatch(/Мережа 1100 W .*Заряджається 60 %/)
+    expect(await render(EnergyFlowCard, { status: discharging, stale: true })).toMatch(/class="[^"]*still/)
+  })
+
   test('«Стрічка» and «Дуги» are chosen in the settings', async () => {
     flowView.value = 'strip'
     expect(text(await render(EnergyFlowCard, { status: discharging }))).toMatch(/Дім бере 420 W/)

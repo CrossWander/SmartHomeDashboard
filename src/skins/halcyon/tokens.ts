@@ -36,7 +36,8 @@ export function skinVars(id: PaletteId, mode: 'light' | 'dark', edits: Edits): R
   const under = contrast(t.text, card) < contrast(t.text, t.bg) ? card : t.bg
   // A tile filled with a status: black or white on it, and its lit corner away from those words, so they read on both ends.
   const lit = (c: string) => mix(inkOn(c) === '#000000' ? '#ffffff' : '#000000', c, 22)
-  const infoText = text(info)
+  const infoPanel = tint(info, 14)
+  const infoText = text(info, infoPanel)
   const accentText = text(edits.accent ?? t['accent-text'])
   const font = fontStack(p.font)
 
@@ -81,6 +82,7 @@ export function skinVars(id: PaletteId, mode: 'light' | 'dark', edits: Edits): R
     '--err-fill': err,
     '--info': infoText,
     '--info-fill': info,
+    '--info-bg': infoPanel,
     '--on-info': inkOn(infoText),
     '--in-area': tint(info, 35),
     '--glow-info': tint(info, 40),
