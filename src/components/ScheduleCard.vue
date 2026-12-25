@@ -6,63 +6,23 @@
 // folds it to now and the next two things that happen, one setting for every page. «Фактично»: today as the stations saw
 // it, against the schedule.
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { actualDay, factWeek, loadFactDays } from '../devices/core/actual'
-import { chargePlan, type ChargePlan } from '../devices/core/hourly'
 import { clock } from '../devices/core/runway'
-import { when } from '../devices/core/scenarios'
-import { lightAt, useSchedule, validQueue } from '../devices/core/schedule'
 import type { Station } from '../devices/core/station'
-import { chargeWhy, dayEndOf, dayPos, scheduleProblem } from './scheduleCompact'
+import ChargePlans from './schedule/ChargePlans.vue'
+import FactWeek from './schedule/FactWeek.vue'
+import QueueForm from './schedule/QueueForm.vue'
+import { useScheduleDay } from './schedule/useScheduleDay'
+import { dayEndOf, dayPos } from './scheduleCompact'
 import { scheduleFolded } from './scheduleFolded'
-import { useHouseForecast } from './useHouseForecast'
 
 const props = defineProps<{ stations: Station[]; askQueue?: boolean }>()
-const { queue, days, fetched, state } = useSchedule()
+const { queue, fetched, state, now, f, seen, plans, dayIdx, view, fact, factToday, problem, why, footnote, noTomorrow } = useScheduleDay(() => props.stations)
 
 const editing = ref(false)
-const typed = ref('')
-const typedWrong = ref(false)
-function edit() {
-  typed.value = queue.value
-  typedWrong.value = false
-  editing.value = true
-}
-// The queue field is open; its warning goes with it (a cancelled or folded edit leaves none behind).
+// The queue field is open; what is typed goes with it (a cancelled or folded edit leaves nothing behind).
 const asking = computed(() => !queue.value || (editing.value && !scheduleFolded.value))
-function setQueue() {
-  const q = validQueue(typed.value)
-  typedWrong.value = !q
-  if (!q) return
-  queue.value = q
-  editing.value = false
-}
-
-const { now, batteries, f } = useHouseForecast(() => props.stations)
-const many = computed(() => props.stations.length > 1)
-// The marker at now: with every station switched off its charge is the one last seen, so it says when — another day in full.
-const nowLabel = computed(() => {
-  const seen = f.value.seenAt
-  if (seen === null) return `зараз ${clock(new Date(now.value))}`
-  return `востаннє ${new Date(seen).toDateString() === new Date(now.value).toDateString() ? clock(new Date(seen)) : when(seen, now.value)}`
-})
-
-// While there is power and an outage ahead: what each grid charge power gives by it, station by station.
-const plans = computed(() => {
-  const by = f.value.chargeBy
-  return by === null ? [] : props.stations.map((st) => chargePlan(st, now.value, by, many.value)).filter((p): p is ChargePlan => p !== null)
-})
-const dayIdx = ref(0)
-// At midnight «Завтра» becomes today: back to the first tab, or the page would show the day after.
-watch(() => f.value.days[0]?.start, () => (dayIdx.value = 0))
-const view = computed(() => f.value.days[dayIdx.value] ?? f.value.days[0])
-const fact = computed(() => {
-  const today = f.value.days[0]
-  return today ? actualDay(props.stations.map((st) => st.history.value), today.start, now.value, (t) => lightAt(days.value, t)) : null
-})
-const factToday = computed(() => (view.value === f.value.days[0] ? fact.value : null))
-// The week against the schedule, kept a day at a time; shown once a day before today is kept.
-const week = computed(() => factWeek(loadFactDays(), now.value))
-const weekShown = computed(() => week.value.rows.some((r) => r.day !== 'сьогодні'))
+// The marker at now: with every station switched off its charge is the one last seen, so it says when.
+const nowLabel = computed(() => seen.value ?? `зараз ${clock(new Date(now.value))}`)
 const keys = computed(() => KEYS.filter((k) => factToday.value?.segments.some((g) => g.kind === k.kind)))
 // The outage going on now: since when the stations saw it, over the schedule's guess.
 const chain = computed(() => {
@@ -92,33 +52,6 @@ onMounted(toNow)
 // Each source on its own: a getter making a new array would fire at every reading and pull the day back under the finger.
 watch([dayIdx, () => f.value.days.length, scheduleFolded], toNow)
 
-const problem = computed(() => scheduleProblem(state.value, queue.value, !!fetched.value, f.value.days.length > 0))
-const why = computed(() => chargeWhy(f.value.charge, props.stations.some((st) => st.deviceName.value), many.value))
-const footnote = computed(() => {
-  const past = 'Заряд до зараз — як його записав сайт («—»: даних від станції тоді не було)'
-  if (f.value.charge !== 'ok') return `${past}.`
-  // On line: the appliances and the station as now. Switched off: its last seen charge, kept.
-  const live = batteries.value.filter((b) => b.seenAt === undefined)
-  const load = live.reduce((a, b) => a + b.loadW, 0)
-  const own = live.reduce((a, b) => a + b.ownW!, 0)
-  const m = batteries.value.length > 1
-  const from = [
-    ...(live.length ? [`якщо прилади братимуть стільки ж, як зараз (~${load} W), а ${live.length > 1 ? 'станції самі' : 'станція сама'} ~${own} W`] : []),
-    ...batteries.value
-      .filter((b) => b.seenAt !== undefined)
-      .map((b) => `${m ? `${b.name} — ` : ''}${Math.round(b.soc)} %, як сайт бачив ${m ? 'її' : 'станцію'} ${when(b.seenAt!, now.value)}: вимкнена станція не розряджається`),
-  ]
-  // Charged by the grid only in the socket: said, since a station out of it stays where it is when the power is back.
-  const out = batteries.value.filter((b) => b.plugged !== true)
-  const plug = !out.length
-    ? `Коли світло є, ${m ? 'станції заряджаються' : 'станція заряджається'} від мережі.`
-    : m
-      ? `Зарядку від мережі не рахую для: ${out.map((b) => b.name).join(', ')} — коли світло було, ${out.length > 1 ? 'вони були' : 'вона була'} не в розетці.`
-      : `Зарядку від мережі не рахую: ${out[0].plugged === false ? 'коли світло було, станція була не в розетці' : 'сайт ще не бачив станцію в розетці'}.`
-  return `${past}, далі — прогноз: ${from.join('; ')}. ${plug} Сайт перераховує його щохвилини.`
-})
-// The aggregator gets tomorrow only once DTEK publishes it, and the card says why there is no «Завтра».
-const noTomorrow = computed(() => lightAt(days.value, new Date(now.value).setHours(24, 0, 0, 0)) === null)
 const pad = (h: number) => String(h).padStart(2, '0')
 const BULB = 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3z'
 const TONE = { on: 'var(--ok)', off: 'var(--warn)', empty: 'var(--warn)', later: 'var(--muted)' }
@@ -135,7 +68,7 @@ const KEYS = [
       <h2 id="sch-h">{{ queue ? `Світло і заряд по годинах · черга ${queue}` : 'Графік відключень ДТЕК' }}</h2>
       <div v-if="queue && !scheduleFolded" class="tools">
         <span v-if="fetched" class="when">графік оновлено {{ clock(new Date(fetched)) }}</span>
-        <button v-if="!editing" type="button" class="ghost" @click="edit">Змінити чергу</button>
+        <button v-if="!editing" type="button" class="ghost" @click="editing = true">Змінити чергу</button>
       </div>
       <button v-if="queue" type="button" class="ghost fold" :aria-expanded="!scheduleFolded" :aria-label="scheduleFolded ? 'Розгорнути' : 'Згорнути'" @click="scheduleFolded = !scheduleFolded">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -143,18 +76,9 @@ const KEYS = [
         </svg>
       </button>
     </div>
-    <p v-if="!queue" class="ask">Вкажіть свою чергу — тут з’явиться світло по годинах на сьогодні й завтра, а сайт сам підставлятиме, коли повернеться світло і чи вистачить заряду станції.</p>
-    <form v-if="asking" class="row" @submit.prevent="setQueue">
-      <label for="queue-here" class="muted">Черга</label>
-      <input id="queue-here" v-model="typed" type="text" inputmode="decimal" maxlength="5" placeholder="напр. 14.1" :aria-invalid="typedWrong" />
-      <button type="submit">{{ queue ? 'Зберегти' : 'Показати графік' }}</button>
-      <button v-if="queue" type="button" class="ghost" @click="editing = false">Скасувати</button>
-      <a href="https://www.dtek-dnem.com.ua/ua/shutdowns" target="_blank" rel="noopener">Як дізнатися свою чергу</a>
-    </form>
-    <p v-if="asking && typedWrong" class="foot warn">Черга записується так: 14.1 — номер, крапка, підчерга.</p>
-    <p v-if="!queue" class="foot">Дніпро, ДнЕМ. Графік береться з відкритого джерела, ваша черга лишається в цьому браузері.</p>
-    <p v-else-if="problem" class="problem">{{ problem }}</p>
-    <template v-else>
+    <QueueForm v-if="asking" @close="editing = false" />
+    <p v-if="queue && problem" class="problem">{{ problem }}</p>
+    <template v-else-if="queue">
       <ol v-if="scheduleFolded" class="chain">
         <li v-for="(s, i) in chain" :key="i" :class="{ alert: s.warn }">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" :stroke="TONE[s.icon]" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -183,16 +107,7 @@ const KEYS = [
           </tr>
         </tbody>
       </table>
-      <div v-for="p in plans" :key="p.who" class="plan">
-        <p v-if="p.charging">{{ p.charging }}</p>
-        <template v-else>
-          <p>Якщо поставити {{ p.who }} на зарядку зараз, до відключення <b>{{ p.by }}</b> вона набере:</p>
-          <ul>
-            <li v-for="s in p.steps" :key="s.w" :class="{ set: s.set, full: s.full }"><small>{{ s.w }}</small><b>{{ s.soc }}</b></li>
-          </ul>
-          <p class="note">{{ p.note }}</p>
-        </template>
-      </div>
+      <ChargePlans :plans="plans" />
       <p v-if="scheduleFolded && fact" class="foot">{{ fact.short }}</p>
     </template>
     <template v-if="queue && !problem && !scheduleFolded">
@@ -242,22 +157,7 @@ const KEYS = [
           <span v-for="k in keys" :key="k.kind"><i :class="`k-${k.kind}`" />{{ k.text }}</span>
         </div>
       </div>
-      <div v-if="weekShown" class="week">
-        <p>{{ week.line }}</p>
-        <table>
-          <thead>
-            <tr><th scope="col">День</th><th scope="col">За графіком</th><th scope="col">Фактично</th><th scope="col">Різниця</th></tr>
-          </thead>
-          <tbody>
-            <tr v-for="r in week.rows" :key="r.key">
-              <th scope="row">{{ r.day }}<span v-if="r.outside" class="outside">{{ r.outside }}</span><span v-if="r.unknown">{{ r.unknown }}</span></th>
-              <td>{{ r.plan }}</td>
-              <td>{{ r.fact }}</td>
-              <td>{{ r.diff }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <FactWeek :now="now" />
       <p v-if="why" class="why">{{ why }}</p>
       <!-- With today's hours shown, the emergency outages the file declares are tomorrow's. -->
       <p v-if="noTomorrow && state === 'emergency'" class="foot warn">На завтра оголошено екстрені відключення — графіка немає, світло можуть вимкнути будь-коли.</p>
@@ -354,31 +254,7 @@ const KEYS = [
   .needs th, .needs td { padding: 8px 4px; font-size: 13px; }
   .needs tbody th { white-space: normal; text-wrap: balance; }
 }
-.plan { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--line); }
-.plan p { margin: 0; font-size: 15px; color: var(--text-2); }
-.plan p b { color: var(--text); }
-.plan ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.plan li { display: flex; flex-direction: column; gap: 2px; min-width: 104px; padding: 8px 14px; border-radius: 12px; background: var(--raised); }
-.plan li small { font-size: 12px; color: var(--muted); }
-.plan li b { font-family: var(--display); font-size: 18px; font-weight: 700; }
-.plan li.full b { color: var(--ok); }
-.plan li.set { box-shadow: inset 0 0 0 1px var(--glow-info, #3B4A66); }
-.plan .note { font-size: 13px; color: var(--muted); }
 .why { margin: 0; padding: 12px 16px; border-radius: 12px; background: var(--raised); font-size: 14px; color: var(--text-2); }
 .foot { margin: 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
-.week p { margin: 0 0 8px; font-size: 15px; line-height: 1.5; color: var(--text-2); }
-.week table { width: 100%; max-width: 640px; border-collapse: collapse; font-size: 14px; }
-.week th, .week td { padding: 8px; text-align: right; border-top: 1px solid var(--line); white-space: nowrap; }
-.week thead th { border-top: 0; padding-top: 0; font-size: 12px; font-weight: 600; color: var(--muted); }
-.week th:first-child { text-align: left; padding-left: 0; }
-.week td:last-child, .week th:last-child { padding-right: 0; }
-.week tbody th { font-weight: 600; }
-.week tbody th span { display: block; font-size: 12px; font-weight: 400; color: var(--muted); }
-.week tbody th span.outside { color: var(--warn); }
-@media (max-width: 600px) { .week th, .week td { padding: 8px 4px; font-size: 13px; white-space: normal; } }
 .foot.warn { color: var(--warn); }
-.ask { margin: 0; max-width: 760px; font-size: 15px; color: var(--text-2); }
-.row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-.row input { width: 140px; min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--bg); color: var(--text); font: 600 17px var(--display); }
-.row a { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 600; text-decoration: none; }
 </style>

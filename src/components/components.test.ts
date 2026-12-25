@@ -868,7 +868,7 @@ describe('ScheduleCard', () => {
     expect(await render(ScheduleCard, { stations: [] })).not.toMatch(/Світло і заряд|Графік відключень/)
     const html = await render(ScheduleCard, { stations: [], askQueue: true })
     expect(text(html)).toMatch(/Графік відключень ДТЕК Вкажіть свою чергу/)
-    expect(html).toMatch(/<label for="queue-here"[^>]*>Черга<\/label>/)
+    expect(html).toMatch(/<label for="([^"]+)"[^>]*>Черга<\/label><input id="\1"/)
     expect(text(html)).toMatch(/Показати графік/)
   })
   test('with nothing loaded yet it says whether it is loading or failed, not that there is no schedule', async () => {
