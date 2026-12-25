@@ -8,6 +8,7 @@ export function useWall() {
   const { status, settings, live: current } = useStation()
   const inputs = useStationInputs()
   const list = computed(() => inputs.value.map((x) => x.input))
+  const stations = computed(() => inputs.value.map((x) => x.st))
   const input = computed(() => list.value[0]) // the time and the schedule are the same for every station
   const home = computed(() => homeOverview(list.value))
   const banner = computed(() => home.value.banner)
@@ -27,5 +28,5 @@ export function useWall() {
   onMounted(() => (tick = window.setInterval(() => (now.value = Date.now()), 10_000)))
   onUnmounted(() => clearInterval(tick))
 
-  return { input, home, banner, many, columns, live, big, soc, now }
+  return { list, stations, input, home, banner, many, columns, live, big, soc, now }
 }

@@ -19,6 +19,9 @@
   :root[data-skin='halcyon'] #app:has(.hbar) { padding: 12px 14px calc(96px + env(safe-area-inset-bottom)); }
 }
 
+/* The page does not scroll under the wall: its light goes to the very edge. */
+:root[data-skin='halcyon']:has(.wall) { scrollbar-gutter: auto; }
+
 /* «Огляд»: the cards 16 px apart both ways, as in the mockup. */
 :root[data-skin='halcyon'] .on-home { --blocks-gap: 16px; }
 :root[data-skin='halcyon'] body .on-home .blocks { column-gap: 16px; }

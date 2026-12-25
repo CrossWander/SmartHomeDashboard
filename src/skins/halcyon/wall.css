@@ -1,0 +1,50 @@
+/* The wall in Halcyon (mockups wall-off-1280.png, wall-on-1280.png, wall-390.png): its light, where its parts stand until
+   the user lays them out, and the parts that are the site's own. Every rule starts from .wall (station.test.ts). A measure is
+   the mockup's times --u, or --s for the smaller texts (WallView.vue). A part is as tall as what it says, never stretched:
+   the first edit starts from its box. */
+
+/* Warm without power, green with it. */
+:root[data-skin='halcyon'] .wall { --m1: transparent; --m2: transparent;
+  background:
+    radial-gradient(70% 69% at 88% -10%, var(--m1) 0%, transparent 65%),
+    radial-gradient(62% 62% at 10% 115%, var(--m2) 0%, transparent 60%),
+    var(--bg);
+}
+:root[data-skin='halcyon'] .wall.mood-off { --m1: color-mix(in srgb, var(--warn-fill) 26%, transparent); --m2: color-mix(in srgb, var(--err-fill) 16%, transparent); }
+:root[data-skin='halcyon'] .wall.mood-on { --m1: color-mix(in srgb, var(--ok-fill) 26%, transparent); --m2: color-mix(in srgb, var(--info-fill) 16%, transparent); }
+
+:root[data-skin='halcyon'] .wall .page { gap: calc(22 * var(--u)); padding: calc(36 * var(--u)) calc(48 * var(--u)) calc(14 * var(--u)); }
+:root[data-skin='halcyon'] .wall header { flex-wrap: nowrap; }
+
+/* The clock: the site's own block. */
+:root[data-skin='halcyon'] body .wall .time { font-size: calc(132 * var(--u)); font-weight: 640; line-height: 0.92; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+:root[data-skin='halcyon'] body .wall .time span { margin-top: calc(10 * var(--u)); font: 400 max(12px, calc(22 * var(--s))) / 1.3 var(--font); letter-spacing: normal; color: var(--text-2); }
+
+/* Muted: they are not what the wall is looked at for. */
+:root[data-skin='halcyon'] body .wall .tools > * { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border-radius: 99px; background: var(--surface-solid); border: 1px solid var(--line); color: var(--muted); font-size: 14px; font-weight: 560; white-space: nowrap; }
+:root[data-skin='halcyon'] body .wall .tools > :hover { color: var(--text); }
+:root[data-skin='halcyon'] body .wall footer.note { font-size: max(11px, calc(13 * var(--s))); color: var(--text-2); }
+
+/* The headline over the flow at the left, together in the middle of the height; the stations beside them. */
+:root[data-skin='halcyon'] .wall main {
+  display: grid;
+  grid-template: 'top charge' 1fr 'head charge' auto 'flow charge' auto 'end charge' 1fr / minmax(0, 1fr) calc(430 * var(--u));
+  gap: 0 calc(44 * var(--u));
+}
+:root[data-skin='halcyon'] .wall main > [data-block='wallHeadline'] { grid-area: head; }
+:root[data-skin='halcyon'] .wall main > [data-block='wallFlow'] { grid-area: flow; margin-top: calc(10 * var(--u)); }
+:root[data-skin='halcyon'] .wall main > [data-block='wallCharge'] { grid-area: charge; align-self: center; }
+
+/* Upright: one under another; on a phone the page scrolls and its buttons are last. */
+@container (orientation: portrait) {
+  :root[data-skin='halcyon'] .wall .tools { flex-wrap: wrap; justify-content: flex-end; }
+  :root[data-skin='halcyon'] .wall main { display: flex; justify-content: space-evenly; gap: calc(18 * var(--u)); }
+  :root[data-skin='halcyon'] .wall main > [data-block='wallFlow'] { margin-top: calc(-8 * var(--u)); }
+  :root[data-skin='halcyon'] .wall main > [data-block='wallCharge'] { align-self: stretch; }
+}
+@container (orientation: portrait) and (max-width: 599px) {
+  :root[data-skin='halcyon'] .wall .page { gap: 18px; padding: 22px 18px 18px; }
+  :root[data-skin='halcyon'] .wall:not(.free) header { display: contents; }
+  :root[data-skin='halcyon'] .wall:not(.free) .tools { order: 1; justify-content: flex-start; }
+  :root[data-skin='halcyon'] .wall main { flex: none; gap: 18px; }
+}

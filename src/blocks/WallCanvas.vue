@@ -6,6 +6,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { stationLabels, useStationInputs } from '../devices/core/overview'
 import { useStations } from '../devices/core/stations'
+import { activeSkin, wallView } from '../skins/skins'
 import { BLOCKS } from './registry'
 import StationScope from './StationScope.vue'
 import { moveBox, type WallPlaced } from './wall'
@@ -23,8 +24,9 @@ const stationOptions = computed(() => stations.value.flatMap((s) => (s.id.value 
 const items = computed(() => {
   const many = inputs.value.length > 1
   return props.list.flatMap((p, i) => {
+    const view = wallView(activeSkin.value, p.block)
+    if (!view) return []
     const def = BLOCKS[p.block]
-    if (!def || !(def.screens ?? ['wall']).includes('wall')) return []
     const st = !def.station ? null : p.station ? (stations.value.find((s) => s.id.value === p.station) ?? null) : current.value
     const name = st ? nameOf(st) : undefined
     return [{
@@ -32,12 +34,13 @@ const items = computed(() => {
       i,
       p,
       def,
+      component: view.component,
       st,
       name,
       own: def.screens?.join() === 'wall',
       gone: def.station && !st,
       label: def.station && many ? name : undefined,
-      cardProps: def.props?.({ mode: 'simple', stations: inputs.value.map((x) => x.st) }) ?? {},
+      cardProps: { ...def.props?.({ mode: 'simple', stations: inputs.value.map((x) => x.st) }), ...view.choice },
     }]
   })
 })
@@ -171,7 +174,7 @@ onBeforeUnmount(() => {
     >
       <div class="inner" :inert="editing || undefined">
         <div v-if="it.own" :ref="(el) => fitTo(it.key, el as Element | null)" class="fit">
-          <component :is="it.def.component" v-bind="it.cardProps" />
+          <component :is="it.component" v-bind="it.cardProps" />
         </div>
         <template v-else-if="it.def.station">
           <StationScope v-if="it.st" :station="it.st">
@@ -179,10 +182,10 @@ onBeforeUnmount(() => {
             <section v-if="it.def.needsReading && !it.st.status.value" class="card nodata">
               <p>{{ it.name }}: немає даних</p>
             </section>
-            <component :is="it.def.component" v-else v-bind="it.cardProps" />
+            <component :is="it.component" v-else v-bind="it.cardProps" />
           </StationScope>
         </template>
-        <component :is="it.def.component" v-else v-bind="it.cardProps" />
+        <component :is="it.component" v-else v-bind="it.cardProps" />
       </div>
       <template v-if="editing">
         <p v-if="it.gone" class="ph">Станцію «{{ it.p.station }}» прибрано</p>

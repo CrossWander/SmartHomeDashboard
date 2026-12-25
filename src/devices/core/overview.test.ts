@@ -141,6 +141,15 @@ describe('homeOverview', () => {
     expect(due.banner.text).toBe('Заряду вистачить: Вітальня — до 14:01 · Кухня — до 17:30. За графіком світло повернеться ~14:08.')
   })
 
+  test('since when it is as it is: the outage from the first to see it, the light from the first station in the socket', () => {
+    expect(homeOverview([lounge(), kitchen()]).since).toBe(now - 134 * MIN)
+    const lit = (onSince: number | null) => ({ status: status({ soc: 41, gridHz: 50 }), offSince: null, onSince })
+    expect(homeOverview([lounge(lit(now - 30 * MIN)), kitchen(lit(now - 40 * MIN))]).since).toBe(now - 40 * MIN)
+    expect(homeOverview([lounge(lit(now - 30 * MIN)), kitchen()]).since).toBe(now - 30 * MIN) // the kitchen's is out of the socket: no outage
+    expect(homeOverview([lounge(lit(null))]).since).toBe(null)
+    expect(homeOverview([lounge({ state: 'reconnecting' })]).since).toBe(null)
+  })
+
   test('the numbers add up over the stations: sun, use, and one charge for all the batteries', () => {
     expect(homeOverview([lounge(), kitchen()]).stats).toEqual({ many: true, sunW: 0, inW: 0, useW: 570, soc: 59.5, kwh: 2.44, capKwh: 4.1 })
   })

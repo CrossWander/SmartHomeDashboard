@@ -2336,6 +2336,26 @@ describe('the wall from blocks', () => {
     }
   })
 
+  test('Halcyon’s wall: its parts in their order, the headline in its own words; the skin draws the free one too', async () => {
+    look.value = { ...DEFAULT_LOOK, skin: 'halcyon' }
+    const st = useStation()
+    const [was, wasState] = [st.status.value, st.state.value]
+    st.status.value = status({ soc: 62, outTotal: 420, inTotal: 35, minutesLeft: 91 })
+    st.state.value = 'connected'
+    try {
+      const html = await render(WallView, {})
+      expect([...html.matchAll(/data-block="(\w+)"/g)].map((m) => m[1])).toEqual(SKINS.halcyon.wall)
+      expect(text(html)).toMatch(/^ 15:19 вівторок, 15 грудня Змінити Вийти Від станції Світла немає Коли повернеться — невідомо /)
+      expect(html).toMatch(/class="wall mood-off/)
+      wallLayout.value = [{ block: 'wallHeadline', x: 0, y: 0, w: 100, h: 20 }]
+      expect(text(await render(WallView, {}))).toMatch(/Від станції Світла немає Коли повернеться — невідомо/)
+    } finally {
+      wallLayout.value = null
+      st.status.value = was
+      st.state.value = wasState
+    }
+  })
+
   test('a wall laid out freely draws its boxes, and only the blocks it knows', async () => {
     wallLayout.value = [
       { block: 'wallHeadline', x: 0, y: 0, w: 100, h: 20 },

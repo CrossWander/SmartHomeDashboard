@@ -2,7 +2,7 @@ import { effectScope, onScopeDispose, ref, watch, type Ref } from 'vue'
 import { outages, type Outage, type Point } from './history'
 import { stationName } from './name'
 import { returnMoment } from './powerReturn'
-import { nextOutage, plannedAt, useSchedule } from './schedule'
+import { lightAt, nextOutage, plannedAt, useSchedule, type ScheduleDays } from './schedule'
 import type { Reading, StationSettings } from './types'
 import { clock, dayClock, formatDuration, runwayOf, vsPowerReturn } from './runway'
 import type { ConnState, Station } from './station'
@@ -277,6 +277,15 @@ export function gridSince(history: Point[], nowMs: number, live: LiveGrid | null
   const last = outages(history, nowMs)[0]
   if (!last) return { off: null, on: null }
   return last.end === null ? { off: last.start, on: null } : { off: null, on: last.end }
+}
+
+/**
+ * When the light came back, out of an outage of the schedule; null when it cannot be told: the grid is seen again also
+ * when the charger is put back in the socket, so by the schedule there was no light in the half hour before.
+ */
+export function litSince(history: Point[], days: ScheduleDays, nowMs: number): number | null {
+  const { on } = gridSince(history, nowMs)
+  return on !== null && [1, 30].some((min) => lightAt(days, on - min * MIN) === false) ? on : null
 }
 
 /**

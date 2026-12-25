@@ -4,7 +4,7 @@ import { decodeSettings } from '../fossibot/protocol'
 import { regsFrom, status } from '../fossibot/fixtures'
 import type { Point } from './history'
 import {
-  BUILTIN, checkCondition, sinceOf, describeCondition, gridSince, lastOutage, messageOf, ruleState, rulesFromPrefs, runActions, stepRules, trackGrid, trackIdle,
+  BUILTIN, checkCondition, sinceOf, describeCondition, gridSince, lastOutage, litSince, messageOf, ruleState, rulesFromPrefs, runActions, stepRules, trackGrid, trackIdle,
   type Condition, type Ctx, type Rule,
 } from './scenarios'
 import { telegram } from './telegram'
@@ -295,6 +295,25 @@ describe('gridSince', () => {
     const live = trackGrid(trackGrid(trackGrid(null, false, now - 10 * MIN), true, now - 9 * MIN), true, now)
     expect(live.since).toBe(null)
   })
+})
+
+describe('litSince', () => {
+  const day = Array.from({ length: 48 }, (_, i) => !(i / 2 >= 13 && i / 2 < 17)) // no light 13:00–17:00
+  const at = (h: number, m = 0) => new Date(2026, 10, 30, h, m).getTime()
+  /** The minutes of a day up to 20:00: no grid from a to b. */
+  const run = (a: number, b: number): Point[] => Array.from({ length: 1200 }, (_, i) => at(0) + i * MIN).map((t) => ({ t, soc: 50, inW: 0, outW: 100, grid: t < a || t >= b }))
+  const since = (a: number, b: number, days: Record<string, boolean[]> = { '2026-11-30': day }) => litSince(run(a, b), days, at(20))
+
+  test('the light is back out of an outage of the schedule: since then, also when it is late or early', () => {
+    expect(since(at(13), at(17))).toBe(at(17))
+    expect(since(at(13), at(17, 20))).toBe(at(17, 20))
+    expect(since(at(13, 10), at(15))).toBe(at(15))
+  })
+  test('the charger pulled out and put back with light by the schedule: the station did not see the light come back', () => {
+    expect(since(at(10), at(10, 40))).toBe(null)
+    expect(since(at(10), at(18))).toBe(null) // over the outage: back at 17:00, seen at 18:00
+  })
+  test('no schedule: it cannot be told', () => expect(since(at(13), at(17), {})).toBe(null))
 })
 
 describe('useScenarios', () => {

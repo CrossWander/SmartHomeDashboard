@@ -5,7 +5,8 @@ import { stationName } from './name'
 import { returnMoment } from './powerReturn'
 import type { Reading, StationSettings } from './types'
 import { clock, dayClock, formatDuration, runwayOf, vsPowerReturn } from './runway'
-import { ctxOf, gridSince } from './scenarios'
+import { ctxOf, gridSince, litSince } from './scenarios'
+import { useSchedule } from './schedule'
 import type { ConnState, Station } from './station'
 import { useStation, useStations } from './stations'
 
@@ -19,6 +20,8 @@ export interface Input {
   lastUpdate: number | null
   /** Start of the current outage from the minute history; null when unknown. */
   offSince: number | null
+  /** When the light came back, as far as the station can tell (litSince). */
+  onSince?: number | null
   /** When the power is due back by the schedule the user typed in. */
   returnAt: Date | null
   deviceName?: string | null
@@ -147,26 +150,29 @@ export function homeOverview(list: Input[]) {
         capKwh: round(shown.reduce((a, x) => a + storedKWh(100, x.i.capacityWh), 0), 2),
       }
     : null
-  if (!many || list[0].state === 'unsupported') return { banner: homeBanner(list[0]), attention, stats }
+  // Since when there is light or none: the outage began when the station that has watched longest saw it go; the light is
+  // seen by the stations in the socket, and one put in later says less.
+  const seeing = live.filter((i) => i.status!.gridHz > 0)
+  const starts = (seeing.length ? seeing.map((i) => i.onSince) : live.map((i) => i.offSince)).filter((t) => t != null)
+  const since = starts.length ? Math.min(...starts) : null
+  if (!many || list[0].state === 'unsupported') return { banner: homeBanner(list[0]), attention, stats, since }
   // Several, none on line: about all of them, each with what was seen last, not the first one alone.
   if (!live.length) {
     const seen = list.map((i) => `${label(i)} — ${i.status && i.lastUpdate !== null ? `${seenAt(i.lastUpdate, i.now)}, ${pct(i.status.soc)} %` : 'даних ще немає'}`)
-    return { banner: { tone: 'none' as const, title: 'Жодна станція не на зв’язку', text: `Останні дані: ${seen.join(' · ')}.` }, attention, stats }
+    return { banner: { tone: 'none' as const, title: 'Жодна станція не на зв’язку', text: `Останні дані: ${seen.join(' · ')}.` }, attention, stats, since }
   }
 
   const now = live[0].now
-  const gridOn = live.some((i) => i.status!.gridHz > 0)
+  const gridOn = seeing.length > 0
   const parts = live.map((i) => `${label(i)} — ${partOf(i, i.status!, gridOn)}`).join(' · ')
   const offline = list.length - live.length
   const ten = offline % 100 >= 11 && offline % 100 <= 14
   const word = offline % 10 === 1 && !ten ? 'станція' : offline % 10 >= 2 && offline % 10 <= 4 && !ten ? 'станції' : 'станцій'
   const tail = offline ? ` ${offline} ${word} не на зв’язку.` : ''
-  if (gridOn) return { banner: { tone: 'on' as const, title: 'Світло є', text: `${parts}.${tail}` }, attention, stats }
-  // The outage began when the station that has watched longest saw it go.
-  const starts = live.map((i) => i.offSince).filter((t): t is number => t !== null)
-  const dur = starts.length ? ` ${formatDuration(Math.floor((now - Math.min(...starts)) / MIN))}` : ''
+  if (gridOn) return { banner: { tone: 'on' as const, title: 'Світло є', text: `${parts}.${tail}` }, attention, stats, since }
+  const dur = since === null ? '' : ` ${formatDuration(Math.floor((now - since) / MIN))}`
   const due = live[0].returnAt ? ` За графіком світло повернеться ~${dayClock(live[0].returnAt, now)}.` : ''
-  return { banner: { tone: 'off' as const, title: `Світла немає${dur} — дім працює від станцій`, text: `Заряду вистачить: ${parts}.${due}${tail}` }, attention, stats }
+  return { banner: { tone: 'off' as const, title: `Світла немає${dur} — дім працює від станцій`, text: `Заряду вистачить: ${parts}.${due}${tail}` }, attention, stats, since }
 }
 
 export type DeviceCard = {
@@ -225,7 +231,7 @@ export function useNow(ms = 30_000) {
 const inputOf = (st: Station, now: number): Input => ({
   // Live from the cloud reads as connected: the numbers are the station now, only another device holds its Bluetooth.
   status: st.status.value, settings: st.settings.value, state: st.live.value ? 'connected' : st.state.value, now, lastUpdate: st.lastUpdate.value,
-  offSince: gridSince(st.history.value, now).off, returnAt: returnMoment(now), deviceName: st.deviceName.value, blank: st.id.value === null,
+  offSince: gridSince(st.history.value, now).off, onSince: litSince(st.history.value, useSchedule().days.value, now), returnAt: returnMoment(now), deviceName: st.deviceName.value, blank: st.id.value === null,
   name: stationName(st.deviceName.value, st.driver.model), capacityWh: st.driver.capacityWh,
 })
 

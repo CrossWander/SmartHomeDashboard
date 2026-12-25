@@ -4,17 +4,19 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import AddBlock from '../blocks/AddBlock.vue'
 import WallCanvas from '../blocks/WallCanvas.vue'
-import { BLOCKS } from '../blocks/registry'
 import { clampBox, MIDDLE, seedWall, wallLayout, type WallPlaced } from '../blocks/wall'
 import { useStation } from '../devices/core/stations'
 import { keepScreenOn, type Awake } from '../devices/core/wakeLock'
+import HalcyonIcon from '../skins/halcyon/HalcyonIcon.vue'
+import { activeSkin, wallView } from '../skins/skins'
 import ConnectionBar from './ConnectionBar.vue'
-import WallCharge from './wall/WallCharge.vue'
-import WallClock from './wall/WallClock.vue'
-import WallFlow from './wall/WallFlow.vue'
-import WallHeadline from './wall/WallHeadline.vue'
+import { useWall } from './wall/useWall'
 
 const { live: current } = useStation()
+const { home } = useWall()
+// The skin's wall: the clock beside the buttons, the rest under them; where each stands, the skin's styles say.
+const parts = computed(() => activeSkin.value.wall.map((id) => ({ id, component: wallView(activeSkin.value, id)!.component })))
+const icons = computed(() => activeSkin.value.id === 'halcyon')
 
 // Laid out freely once edited (wallLayout); till then today's wall. The first edit starts from today's parts, measured
 // on the screen. Edits go to a draft: «Готово» keeps it, «Скасувати» drops it, «Повернути як було» drops the layout.
@@ -25,12 +27,11 @@ const draft = ref<WallPlaced[]>([])
 const shown = computed(() => (on.value ? draft.value : wallLayout.value))
 function edit() {
   const r = wall.value!.getBoundingClientRect()
-  const parts = [...wall.value!.querySelectorAll<HTMLElement>('[data-block]')].map((el) => {
+  const seen = [...wall.value!.querySelectorAll<HTMLElement>('[data-block]')].map((el) => {
     const b = el.getBoundingClientRect()
     return { block: el.dataset.block!, left: b.left - r.left, top: b.top - r.top, width: b.width, height: b.height }
   })
-  const own = Object.values(BLOCKS).flatMap((b) => (b.screens?.join() === 'wall' ? [b.id] : []))
-  draft.value = wallLayout.value ?? seedWall(parts, { w: r.width, h: r.height }, own)
+  draft.value = wallLayout.value ?? seedWall(seen, { w: r.width, h: r.height }, activeSkin.value.wall)
   on.value = true
 }
 function done() {
@@ -65,24 +66,22 @@ const goFull = () => void document.documentElement.requestFullscreen().catch(() 
 <template>
   <!-- A tap anywhere asks for the screen lock again: some browsers grant it only after one. -->
   <!-- The wall is its blocks' container, the size of the screen: their text is measured in cqmin, as it was in vmin. -->
-  <div ref="wall" class="wall" :class="{ free: shown }" @click="awake === 'off' && screen?.retry()">
+  <div ref="wall" class="wall" :class="[`mood-${home.banner.tone}`, { free: shown }]" @click="awake === 'off' && screen?.retry()">
     <WallCanvas v-if="shown" :list="shown" :editing="on" @change="(l) => (draft = l)" />
     <div class="page">
       <header>
-        <WallClock v-if="!shown" />
+        <component :is="parts[0].component" v-if="!shown" />
         <div v-if="!on" class="tools">
-          <button type="button" class="ghost" @click="edit">Змінити</button>
-          <button v-if="canFull && !full" type="button" class="ghost" @click="goFull">На весь екран</button>
-          <a class="secondary" href="#">Вийти</a>
+          <button type="button" class="ghost" @click="edit"><HalcyonIcon v-if="icons" name="pen" :size="17" />Змінити</button>
+          <button v-if="canFull && !full" type="button" class="ghost" @click="goFull"><HalcyonIcon v-if="icons" name="expand" :size="17" />На весь екран</button>
+          <a class="secondary" href="#"><HalcyonIcon v-if="icons" name="exit" :size="17" />Вийти</a>
         </div>
       </header>
 
       <ConnectionBar v-if="!current" />
 
       <main v-if="!shown">
-        <WallHeadline />
-        <WallCharge />
-        <WallFlow />
+        <component :is="p.component" v-for="p in parts.slice(1)" :key="p.id" />
       </main>
 
       <!-- At the bottom, where today's wall has only its note; ⇅ takes it up when a block is under it. -->
@@ -113,6 +112,11 @@ const goFull = () => void document.documentElement.requestFullscreen().catch(() 
   container-type: size;
   background: var(--bg);
 }
+/* Halcyon's wall grows and shrinks as one picture. --u is a pixel of its mockup, 1280 × 900; --s the same for the smaller
+   texts, which on a phone shrink less. For the root of a block only: under a container of its own cqw would be of that one. */
+.wall > * { --u: min(100cqw / 1280, 100cqh / 900); --s: var(--u); }
+@container (orientation: portrait) { .wall > * { --u: min(100cqw / 768, 100cqh / 1080); } }
+@container (orientation: portrait) and (max-width: 599px) { .wall > * { --u: 100cqw / 610; --s: 100cqw / 490; } }
 .page {
   height: 100%;
   overflow: auto;

@@ -3,7 +3,7 @@ import { defineComponent, h } from 'vue'
 import { DEFAULTS, type Choice } from '../blocks/layout'
 import { BLOCKS } from '../blocks/registry'
 import type { SkinId } from './look'
-import { SKINS, blockView, defaultsOf, type Skin } from './skins'
+import { SKINS, blockView, defaultsOf, wallView, type Skin } from './skins'
 
 const Fake = defineComponent({ render: () => h('p', 'fake') })
 const skin: Skin = { ...SKINS.classic, id: 'halcyon', blocks: { now: { component: Fake, widths: [8, 12] }, attention: { component: Fake } }, defaults: { home: [{ block: 'now', width: 8 }] } }
@@ -31,13 +31,34 @@ test('only today’s card needs half a page', () => {
   expect(schedule('halcyon', { show: 'rows', size: 'full' }).widths).toEqual([6, 8, 9, 12])
   expect(schedule('classic', { size: 'compact', show: 'bars' }).widths).toEqual([4, 6, 8, 9, 12])
 })
+test('the wall draws the skin’s own block, or the site’s; not one of the grid alone, nor one of a later version', () => {
+  expect(wallView(SKINS.classic, 'wallHeadline')).toEqual({ component: BLOCKS.wallHeadline.component, choice: {} })
+  expect(wallView(SKINS.halcyon, 'wallHeadline')!.component).toBe(SKINS.halcyon.blocks.wallHeadline!.component)
+  expect(wallView(SKINS.halcyon, 'now')!.component).toBe(SKINS.halcyon.blocks.now!.component)
+  expect(wallView(SKINS.halcyon, 'wallClock')!.component).toBe(BLOCKS.wallClock.component)
+  expect(wallView(SKINS.halcyon, 'constructor')).toBeUndefined()
+  BLOCKS.gridOnly = { ...BLOCKS.glossary, id: 'gridOnly', screens: ['grid'] }
+  try {
+    expect(wallView(SKINS.halcyon, 'gridOnly')).toBeUndefined()
+  } finally {
+    delete BLOCKS.gridOnly
+  }
+})
+test('on the wall a block with a choice of sizes is in full: there is nowhere to pick another', () => {
+  expect(wallView(SKINS.halcyon, 'schedule')!.choice).toEqual({ show: 'bars', size: 'full' })
+  expect(wallView(SKINS.classic, 'schedule')!.choice).toEqual({ show: 'rows', size: 'full' })
+})
+test('what stands on a skin’s wall until the user lays it out: the wall’s own blocks', () => {
+  for (const s of Object.values(SKINS)) for (const id of s.wall) expect(BLOCKS[id]?.screens, id).toEqual(['wall'])
+  expect(SKINS.classic.wall).toEqual(['wallClock', 'wallHeadline', 'wallCharge', 'wallFlow'])
+})
 test('a screen the skin has no layout for gets the site’s', () => {
   expect(defaultsOf(skin, 'home')).toEqual([{ block: 'now', width: 8 }])
   expect(defaultsOf(skin, 'station')).toEqual(DEFAULTS.station)
 })
 test('every skin’s own blocks and layouts name blocks there are, at widths they allow', () => {
   for (const s of Object.values(SKINS)) {
-    for (const id of Object.keys(s.blocks)) expect(blockView(s, id), id).toBeDefined()
+    for (const id of Object.keys(s.blocks)) expect(blockView(s, id) ?? wallView(s, id), id).toBeDefined()
     for (const p of Object.values(s.defaults).flat()) expect(blockView(s, p.block)?.widths, p.block).toContain(p.width)
   }
 })

@@ -11,6 +11,7 @@ import '@fontsource-variable/manrope/wght.css'
 import './styles.css'
 import './skins/halcyon/halcyon.css'
 import './skins/halcyon/station.css'
+import './skins/halcyon/wall.css'
 import './components/theme'
 
 // A settings link from another device: asked, put in place, and the site opens afresh on its «Налаштування».

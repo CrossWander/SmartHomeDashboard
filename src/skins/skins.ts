@@ -9,6 +9,7 @@ import HalcyonDevices from './halcyon/HalcyonDevices.vue'
 import HalcyonEnergyWeek from './halcyon/HalcyonEnergyWeek.vue'
 import HalcyonNow from './halcyon/HalcyonNow.vue'
 import HalcyonOutages from './halcyon/HalcyonOutages.vue'
+import HalcyonWallHead from './halcyon/HalcyonWallHead.vue'
 import { look, type SkinId } from './look'
 
 /**
@@ -16,7 +17,15 @@ import { look, type SkinId } from './look'
  * block that can be shown in several ways, until the user picks.
  */
 export type BlockSkin = { component?: Component; widths?: Width[]; choice?: Choice }
-export type Skin = { id: SkinId; title: string; blocks: Partial<Record<string, BlockSkin>>; defaults: Partial<Record<Screen, Placed[]>> }
+export type Skin = {
+  id: SkinId
+  title: string
+  blocks: Partial<Record<string, BlockSkin>>
+  defaults: Partial<Record<Screen, Placed[]>>
+  /** What stands on the wall until the user lays it out, in this order; where, the styles of the skin say. */
+  wall: string[]
+}
+const WALL = ['wallClock', 'wallHeadline', 'wallCharge', 'wallFlow']
 
 export const SKINS: Record<SkinId, Skin> = {
   halcyon: {
@@ -32,7 +41,9 @@ export const SKINS: Record<SkinId, Skin> = {
       detailPanel: { choice: { show: 'tiles' }, widths: [4, 6, 8, 9, 12] },
       stationChart: { choice: { show: 'marked' } },
       events: { choice: { show: 'dots' } },
+      wallHeadline: { component: HalcyonWallHead },
     },
+    wall: WALL,
     defaults: {
       home: [
         { block: 'now', width: 8 },
@@ -62,7 +73,7 @@ export const SKINS: Record<SkinId, Skin> = {
       ],
     },
   },
-  classic: { id: 'classic', title: 'Класичний', blocks: {}, defaults: {} },
+  classic: { id: 'classic', title: 'Класичний', blocks: {}, defaults: {}, wall: WALL },
 }
 export const activeSkin = computed(() => SKINS[look.value.skin])
 
@@ -78,6 +89,16 @@ export function blockView(skin: Skin, id: string, picked: Choice = {}): { compon
   const choice: Choice = { ...def.choice, ...own?.choice }
   for (const o of def.options ?? []) if (o.values.some((v) => v.id === picked[o.key])) choice[o.key] = picked[o.key]
   return { component: own?.component ?? def.component, widths: def.widthsAt?.(choice) ?? own?.widths ?? widths, choice }
+}
+/**
+ * How a skin draws a block on the wall; undefined — no such block there. The wall has nowhere to pick a choice, so what the
+ * skin would make smaller stays in full: nothing is left out for good.
+ */
+export function wallView(skin: Skin, id: string): { component: Component; choice: Choice } | undefined {
+  const def = Object.hasOwn(BLOCKS, id) ? BLOCKS[id] : undefined
+  if (!def || !(def.screens ?? ['wall']).includes('wall')) return undefined
+  const own = skin.blocks[id]
+  return { component: own?.component ?? def.component, choice: { ...def.choice, ...own?.choice, ...(def.choice?.size && { size: def.choice.size }) } }
 }
 export const defaultsOf = (skin: Skin, screen: Screen): Placed[] => skin.defaults[screen] ?? DEFAULTS[screen]
 
