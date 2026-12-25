@@ -4,7 +4,7 @@ let touchTimer = 0
 </script>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, useId } from 'vue'
 import { gapKind, gapNote, splitGaps, tickLabel, timeTicks, type Point } from '../devices/core/history'
 import { clock, formatDuration } from '../devices/core/runway'
 
@@ -44,6 +44,8 @@ const props = withDefaults(
     gapNotes?: boolean
     /** The last point before the window: a gap that began earlier (a night or days off) gets its line and note too. */
     before?: Point | null
+    /** Hatches the time nobody recorded, up to now too, and marks the right edge: «зараз». */
+    marks?: boolean
   }>(),
   { height: 180, legend: true },
 )
@@ -66,6 +68,8 @@ const bottom = computed(() => H.value - PAD.b)
 const x = (t: number) => PAD.l + ((t - props.from) / (props.to - props.from)) * plotW.value
 const y = (v: number) => PAD.t + (1 - Math.min(v, props.yMax) / props.yMax) * (bottom.value - PAD.t)
 
+const MINUTE = 60_000
+const pause = computed(() => props.gapMs ?? 2 * MINUTE)
 const segments = computed(() => splitGaps(props.points, props.gapMs))
 const paths = computed(() =>
   props.series.map((s) =>
@@ -88,9 +92,19 @@ const paths = computed(() =>
 const gaps = computed(() => {
   const out = segments.value.slice(1).map((seg, i) => ({ a: segments.value[i].at(-1)!, b: seg[0] }))
   const first = props.points[0]
-  if (props.before && first && first.t - props.before.t > (props.gapMs ?? 2 * 60_000)) out.unshift({ a: props.before, b: first })
+  if (props.before && first && first.t - props.before.t > pause.value) out.unshift({ a: props.before, b: first })
   return out
 })
+const hatches = computed(() => {
+  const [first, end] = [props.points[0], props.points.at(-1)]
+  if (!props.marks || !first || !end) return []
+  const spans = gaps.value.map(({ a, b }) => [Math.max(a.t, props.from), b.t])
+  if (!props.before && first.t - props.from > pause.value) spans.unshift([props.from, first.t]) // before the first minute ever
+  // A minute is written when the next one begins, and the window moves once a minute: a station on line is that late.
+  if (props.to - end.t > pause.value + MINUTE) spans.push([end.t, props.to])
+  return spans.map(([a, b]) => ({ x: x(a), w: x(b) - x(a) }))
+})
+const hatch = useId()
 // A gap from before the window starts at its left edge, at the value the dashed line has there.
 const edge = (a: Point, b: Point, v: (p: Point) => number) => {
   const t = Math.max(a.t, props.from)
@@ -124,8 +138,8 @@ const order = computed(() => props.series.map((s, i) => ({ s, i })).sort((a, b) 
 
 const yTicks = computed(() => [0, props.yMax / 2, props.yMax])
 // Labels on round local times (days for a week), as many as fit the width; formatted once here, not on every hover.
-// A label centred closer than ~16 px to the right edge would be cut off.
-const xTicks = computed(() => timeTicks(props.from, props.to, plotW.value).filter((k) => x(k.t) <= width.value - PAD.r - 16))
+// A label centred closer than ~16 px to the right edge would be cut off; «зараз» there needs 58.
+const xTicks = computed(() => timeTicks(props.from, props.to, plotW.value).filter((k) => x(k.t) <= width.value - PAD.r - (props.marks ? 58 : 16)))
 // Over more than a day a bare time does not say which day.
 const tipTime = (t: number) => (props.to - props.from > 24 * 3600_000 ? `${tickLabel(t, 1440)}, ${clock(new Date(t))}` : clock(new Date(t)))
 
@@ -201,13 +215,19 @@ function onMove(e: PointerEvent) {
     <div ref="wrap" class="plot">
       <svg :width="width" :height="H" role="img" :aria-label="summary" @pointerdown="onMove" @pointermove="onMove" @pointerleave="onLeave">
         <rect v-for="(b, i) in bandRects" :key="i" class="band" :x="b.x" :y="PAD.t" :width="b.w" :height="bottom - PAD.t" fill="#1C2027" />
+        <template v-if="marks">
+          <pattern :id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="stripe" width="2" height="6" /></pattern>
+          <rect v-for="(g, i) in hatches" :key="`g${i}`" class="gap" :x="g.x" :y="PAD.t" :width="g.w" :height="bottom - PAD.t" :fill="`url(#${hatch})`" />
+        </template>
         <g class="grid">
           <line v-for="v in yTicks" :key="v" :class="{ base: v === 0 }" :x1="PAD.l" :x2="width - PAD.r" :y1="y(v)" :y2="y(v)" />
         </g>
         <g class="axis">
           <text v-for="v in yTicks" :key="v" :x="PAD.l - 8" :y="y(v) + 4" text-anchor="end">{{ v }}</text>
           <text v-for="k in xTicks" :key="k.t" :x="x(k.t)" :y="H - 6" text-anchor="middle">{{ k.label }}</text>
+          <text v-if="marks" :x="width - PAD.r" :y="H - 6" text-anchor="end" class="at-now">зараз</text>
         </g>
+        <line v-if="marks" class="now" :x1="width - PAD.r" :x2="width - PAD.r" :y1="PAD.t" :y2="bottom" />
         <path v-for="(b, i) in bridges" :key="`b${i}`" :d="b.d" :stroke="b.color" class="bridge" />
         <template v-for="o in order" :key="o.s.name">
           <path v-if="o.s.area" :d="paths[o.i]" :fill="o.s.color" class="area" />
@@ -221,7 +241,7 @@ function onMove(e: PointerEvent) {
           <circle v-for="s in series" :key="s.name" :cx="x(hovered.t)" :cy="y(s.value(hovered))" r="4" :fill="s.color" class="dot" />
         </g>
       </svg>
-      <div v-for="(n, i) in notes" :key="i" class="gap-note" :style="{ left: `${n.left}px`, width: `${n.width}px`, top: `${PAD.t}px`, height: `${bottom - PAD.t}px` }">{{ n.text }}</div>
+      <div v-for="(n, i) in notes" :key="i" class="gap-note" :style="{ left: `${n.left}px`, width: `${n.width}px`, top: `${PAD.t}px`, height: `${bottom - PAD.t}px` }"><span :class="{ said: marks }">{{ n.text }}</span></div>
       <div v-if="hovered" class="tip" :style="tipStyle">
         <b>{{ tipTime(hovered.t) }}</b>
         <div v-for="s in series" :key="s.name"><i :style="{ background: s.color }"></i>{{ s.name }}: {{ num(s.value(hovered)) }} {{ unit }}</div>
@@ -245,6 +265,10 @@ svg { display: block; touch-action: pan-y; }
 .area { opacity: 0.7; }
 .bridge { fill: none; stroke-width: 1.5; stroke-dasharray: 4 4; opacity: 0.6; }
 .gap-note { position: absolute; display: flex; align-items: center; justify-content: center; padding: 0 8px; text-align: center; font-size: 12px; line-height: 1.3; color: var(--muted); overflow: hidden; pointer-events: none; }
+.gap-note .said { padding: 3px 8px; border-radius: 8px; background: var(--surface-solid); }
+.stripe { fill: var(--muted); opacity: 0.28; }
+.now { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+.axis .at-now { font-weight: 650; fill: var(--text); }
 .cross { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
 .dot { stroke: var(--surface-solid); stroke-width: 2; }
 .tip { position: absolute; top: 8px; width: 150px; padding: 8px 10px; border-radius: 10px; background: var(--raised-solid); border: 1px solid var(--line); font-size: 13px; pointer-events: none; }

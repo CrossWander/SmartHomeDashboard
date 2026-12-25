@@ -17,6 +17,19 @@
 :root[data-skin='halcyon'] body .flows .src { margin: 6px 0; } /* under the time on a phone: clear of the pill's edge */
 /* Old numbers: the dial and the field are grey by themselves, and a filter would turn the skin's bluish greys brown. */
 :root[data-skin='halcyon'] body .flows.faded > :is(.flowdial, .foot) { filter: none; }
+
+/* «Заряд і потужність»: the periods as pills beside the title, on the next row when there is no room. */
+:root[data-skin='halcyon'] body .chart-card { container-type: inline-size; padding: 20px; }
+:root[data-skin='halcyon'] body .chart-card h2 { font-size: 17px; font-weight: 620; }
+:root[data-skin='halcyon'] body .chart-card .seg.small { padding: 4px; border: 0; border-radius: 22px; background: var(--surface-3); }
+:root[data-skin='halcyon'] body .chart-card .seg.small button { padding: 0 13px; border-radius: 18px; }
+/* On a phone the five periods stay in one row. */
+@container (max-width: 360px) { :root[data-skin='halcyon'] body .chart-card .seg.small button { padding: 0 9px; } }
+@container (max-width: 300px) {
+  :root[data-skin='halcyon'] body .chart-card .seg.small { gap: 2px; }
+  :root[data-skin='halcyon'] body .chart-card .seg.small button { padding: 0 4px; font-size: 12px; }
+}
+
 /* On the narrowest phones the pill goes under the answer instead of squeezing it into a column. */
 @container (max-width: 300px) {
   :root[data-skin='halcyon'] body .flows .answer { flex-basis: 100%; }

@@ -1,10 +1,13 @@
 <script setup lang="ts">
-// No props: reads the minute history from useStation(), and for 15 minutes and an hour its live readings.
+// Reads the minute history from useStation(), and for 15 minutes and an hour its live readings.
+// show 'marked': the time without data hatched, now at the edge, and the legend, which names it, under the charts.
 import { computed, onUnmounted, ref, watchEffect } from 'vue'
 import { downsample, lastBefore, outages, type Point } from '../devices/core/history'
 import { useStation } from '../devices/core/stations'
 import LineChart, { type Series } from './LineChart.vue'
 
+const props = defineProps<{ show?: string }>()
+const marked = computed(() => props.show === 'marked')
 const { history, recent } = useStation()
 
 const HOUR = 3600_000
@@ -58,6 +61,12 @@ const POWER: Series[] = [
   { name: 'вхід', color: 'var(--in-area)', value: (p) => p.inW, area: true },
   { name: 'вихід', color: 'var(--warn-fill)', value: (p) => p.outW, width: 1.5 },
 ]
+const KEYS = [
+  { mark: 'ln', color: 'var(--text)', text: 'заряд, %' },
+  { mark: 'ln', color: 'var(--warn-fill)', text: 'вихід, W' },
+  { mark: 'sq', color: 'var(--in-area)', text: 'вхід, W' },
+  { mark: 'sq off', text: 'без світла' },
+]
 const wMax = computed(() => Math.max(100, Math.ceil(Math.max(0, ...points.value.map((p) => Math.max(p.outW, p.inW))) / 100) * 100))
 </script>
 
@@ -66,11 +75,8 @@ const wMax = computed(() => Math.max(100, Math.ceil(Math.max(0, ...points.value.
     <div class="head">
       <h2 id="chart-h">Заряд і потужність</h2>
       <div class="tools">
-        <div class="key" aria-hidden="true">
-          <span><i class="ln" style="background: var(--text)"></i>заряд, %</span>
-          <span><i class="ln" style="background: var(--warn-fill)"></i>вихід, W</span>
-          <span><i class="sq" style="background: var(--in-area)"></i>вхід, W</span>
-          <span><i class="sq off"></i>без світла</span>
+        <div v-if="!marked" class="key" aria-hidden="true">
+          <span v-for="k in KEYS" :key="k.text"><i :class="k.mark" :style="{ background: k.color }"></i>{{ k.text }}</span>
         </div>
         <div class="seg small many" role="group" aria-label="Період">
           <button v-for="r in RANGES" :key="r.id" :aria-pressed="range === r.id" @click="range = r.id">{{ r.label }}</button>
@@ -79,8 +85,11 @@ const wMax = computed(() => Math.max(100, Math.ceil(Math.max(0, ...points.value.
     </div>
 
     <template v-if="points.length">
-      <LineChart v-model:hover="hover" label="заряд, %" unit="%" :points="points" :series="SOC" :y-max="100" :from="win.from" :to="win.to" :bands="bands" :gap-ms="gapMs" :height="170" :legend="false" :before="before" bridge />
-      <LineChart v-model:hover="hover" label="потужність, W" unit="W" :points="points" :series="POWER" :y-max="wMax" :from="win.from" :to="win.to" :bands="bands" :gap-ms="gapMs" :height="140" :legend="false" :before="before" gap-notes />
+      <LineChart v-model:hover="hover" label="заряд, %" unit="%" :points="points" :series="SOC" :y-max="100" :from="win.from" :to="win.to" :bands="bands" :gap-ms="gapMs" :height="170" :legend="false" :before="before" :marks="marked" bridge />
+      <LineChart v-model:hover="hover" label="потужність, W" unit="W" :points="points" :series="POWER" :y-max="wMax" :from="win.from" :to="win.to" :bands="bands" :gap-ms="gapMs" :height="140" :legend="false" :before="before" :marks="marked" gap-notes />
+      <div v-if="marked" class="key" aria-hidden="true">
+        <span v-for="k in [...KEYS, { mark: 'sq unseen', color: undefined, text: 'немає даних' }]" :key="k.text"><i :class="k.mark" :style="{ background: k.color }"></i>{{ k.text }}</span>
+      </div>
     </template>
     <p v-else class="muted">За цей період ще немає даних — вони пишуться, лише поки сайт відкритий і станцію підключено.</p>
   </section>
@@ -95,6 +104,7 @@ const wMax = computed(() => Math.max(100, Math.ceil(Math.max(0, ...points.value.
 .ln { width: 14px; height: 3px; border-radius: 2px; }
 .sq { width: 10px; height: 10px; border-radius: 2px; }
 .sq.off { width: 12px; height: 12px; background: var(--band); border: 1px solid var(--line-2); }
+.sq.unseen { width: 12px; height: 12px; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--muted) 60%, transparent) 0 2px, transparent 2px 5px); }
 /* The mockup's small period switch: dark well, the chosen one raised. */
 .seg.small { padding: 3px; border-radius: 10px; background: var(--bg); }
 .seg.small button { min-height: 34px; padding: 0 10px; border-radius: 7px; font-size: 13px; font-weight: 600; color: var(--text-2); white-space: nowrap; }

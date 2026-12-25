@@ -30,6 +30,7 @@ export const SKINS: Record<SkinId, Skin> = {
       attention: { component: HalcyonAttention, widths: [4, 6, 8, 9, 12] },
       outages: { component: HalcyonOutages },
       detailPanel: { choice: { show: 'tiles' }, widths: [4, 6, 8, 9, 12] },
+      stationChart: { choice: { show: 'marked' } },
     },
     defaults: {
       home: [

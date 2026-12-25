@@ -322,6 +322,47 @@ describe('LineChart', () => {
     const power = text(await render(LineChart, { ...base, points, before, from: to - 6 * H, to, gapNotes: true }))
     expect(power).toMatch(/станція була вимкнена або без навантаження/)
   })
+
+  describe('marked', () => {
+    // An hour of a chart 600 px wide: the plot is from 40 to 590 px.
+    const M = 60_000
+    const from = to - H
+    const minutes = (...spans: [number, number][]) => spans.flatMap(([a, b]) => Array.from({ length: b - a + 1 }, (_, i) => ({ t: from + (a + i) * M, soc: 50, inW: 0, outW: 50 })))
+    const chart = (points: object[], o: object = {}) => render(LineChart, { ...base, points, from, to, marks: true, ...o })
+    /** Each hatched stretch: from and to, px. */
+    const hatched = (html: string) =>
+      [...html.matchAll(/<rect class="gap"[^>]*>/g)].map(([r]) => {
+        const n = (k: string) => Number(r.match(new RegExp(` ${k}="([\\d.]+)"`))![1])
+        return [Math.round(n('x')), Math.round(n('x') + n('width'))]
+      })
+
+    test('every gap is hatched, also from the last minute recorded to now', async () => {
+      expect(hatched(await chart(minutes([0, 10], [30, 40])))).toEqual([[132, 315], [407, 590]])
+      expect(hatched(await chart(minutes([0, 10], [30, 40]), { marks: false }))).toEqual([])
+    })
+    test('also what the window has before the first minute ever recorded, and a gap that began before it', async () => {
+      expect(hatched(await chart(minutes([30, 59])))).toEqual([[40, 315]])
+      expect(hatched(await chart(minutes([30, 59]), { before: { t: from - 5 * H, soc: 60, inW: 0, outW: 0 } }))).toEqual([[40, 315]])
+      expect(hatched(await chart(minutes([1, 59]), { before: { t: from, soc: 50, inW: 0, outW: 0 } }))).toEqual([])
+    })
+    test('a station on line has no hatch at the end: its last minute is written only when the next one begins', async () => {
+      expect(hatched(await chart(minutes([0, 58]), { to: to + 5000 }))).toEqual([])
+    })
+    test('now is at the right edge, and no time label under it', async () => {
+      const at = { from: from + 3 * M, to: to + 3 * M } // 12:00 is at 562 px, under the word
+      const html = await chart(minutes([3, 62]), at)
+      const plain = await chart(minutes([3, 62]), { ...at, marks: false })
+      expect(text(html)).toMatch(/зараз/)
+      expect(text(plain)).not.toMatch(/зараз/)
+      expect(html).toMatch(/<line class="now" x1="590" x2="590"/)
+      expect(text(plain)).toMatch(/11:30 .*12:00/)
+      expect(text(html)).toMatch(/11:30/)
+      expect(text(html)).not.toMatch(/12:00/)
+    })
+    test('what the station did in a gap stays, over the hatch', async () => {
+      expect(text(await chart(minutes([0, 5], [40, 59]), { gapNotes: true }))).toMatch(/станція була вимкнена або без навантаження/)
+    })
+  })
 })
 
 describe('DetailPanel', () => {
@@ -1622,6 +1663,12 @@ describe('Halcyon’s «Огляд»', () => {
       expect(html).toMatch(/<li[^>]*class="going"/)
       expect(text(html)).toMatch(/Вхід 0 W мережа 0 · сонце 0/)
       expect(text(await page({ tab: 'station' }, heard({ history: ref([]) })))).toMatch(/Відключень за тиждень не було/)
+    })
+    test('its chart names what is hatched; in Класичний nothing is', async () => {
+      const chart = async () => text(await page({ tab: 'station' })).match(/Заряд і потужність.*/)![0]
+      expect(await chart()).toMatch(/15 хв 1 год 6 год 24 год 7 днів .*зараз.* заряд, % вихід, W вхід, W без світла немає даних/)
+      look.value = CLASSIC
+      expect(await chart()).not.toMatch(/немає даних|зараз/)
     })
     test('laid out by default as in the mockup: the flow with the schedule and the outages, then the rest', async () => {
       const order = (t: string, res: RegExp[]) => {
