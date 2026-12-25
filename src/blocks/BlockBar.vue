@@ -1,7 +1,9 @@
 <script setup lang="ts">
-// The bar over a block in edit mode: its name, earlier and later, its width, its station, away. Every change by a button:
-// dragging by the handle is a shortcut, not the only way, so the handle is hidden from a screen reader.
-import type { Width } from './layout'
+// The bar over a block in edit mode: its name, earlier and later, its width, how it is shown, its station, away. Every
+// change by a button: dragging by the handle is a shortcut, not the only way, so the handle is hidden from a screen reader.
+import type { OptionKey, Width } from './layout'
+import OptionMenu from './OptionMenu.vue'
+import type { BlockOption } from './registry'
 
 const props = defineProps<{
   title: string
@@ -9,11 +11,13 @@ const props = defineProps<{
   count: number
   widths: Width[]
   width: Width
+  /** What else can be picked of the block, with what is picked now. */
+  options?: (BlockOption & { value: string })[]
   /** The stations to pick from (id, name); none — the block has no station setting here. */
   stations?: { id: string; name: string }[]
   station?: string
 }>()
-const emit = defineEmits<{ move: [by: -1 | 1]; width: [w: Width]; station: [id: string | undefined]; remove: []; grab: [e: PointerEvent] }>()
+const emit = defineEmits<{ move: [by: -1 | 1]; width: [w: Width]; option: [key: OptionKey, id: string]; station: [id: string | undefined]; remove: []; grab: [e: PointerEvent] }>()
 
 const WIDTH: Record<Width, string> = { 3: '¼ ширини', 4: '⅓ ширини', 6: '½ ширини', 8: '⅔ ширини', 9: '¾ ширини', 12: 'Уся ширина' }
 const onStation = (e: Event) => emit('station', (e.target as HTMLSelectElement).value || undefined)
@@ -32,6 +36,7 @@ const onWidth = (e: Event) => emit('width', Number((e.target as HTMLSelectElemen
       <select v-if="widths.length > 1" :value="width" :aria-label="`Ширина «${title}»`" @change="onWidth">
         <option v-for="w in widths" :key="w" :value="w">{{ WIDTH[w] }}</option>
       </select>
+      <OptionMenu v-for="o in options" :key="o.key" :title="o.title" :of="title" :values="o.values" :value="o.value" @pick="(id) => emit('option', o.key, id)" />
       <select v-if="stations" :value="station ?? ''" :aria-label="`Станція «${title}»`" @change="onStation">
         <option value="">Поточна</option>
         <option v-for="s in stations" :key="s.id" :value="s.id">{{ s.name }}</option>

@@ -40,6 +40,12 @@ test('setOption changes one choice of one block and not the input', () => {
   expect(was[0]).toEqual({ block: 'schedule', width: 4, show: 'heatmap' })
 })
 
+test('a choice of a later version stays in the draft while the rest of it changes', () => {
+  const home: Placed[] = [{ block: 'schedule', width: 4, show: 'heatmap' }]
+  const draft = setOption(setWidth(layoutOf({ v: 2, home }, 'home', () => true), 0, 6), 0, 'size', 'normal')
+  expect(readLayouts(JSON.stringify({ v: 2, home: draft })).home).toEqual([{ block: 'schedule', width: 6, show: 'heatmap', size: 'normal' }])
+})
+
 test('nearest: the width a card allows that is closest to the one set', () => {
   expect(nearest([6, 8, 12], 4)).toBe(6)
   expect(nearest([6, 8, 12], 9)).toBe(8)

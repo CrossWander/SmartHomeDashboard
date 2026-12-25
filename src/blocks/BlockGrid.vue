@@ -10,7 +10,7 @@ import AddBlock from './AddBlock.vue'
 import BlockBar from './BlockBar.vue'
 import { dropIndex, dropPlace, type Box } from './drag'
 import { draft, editing, resetEditing, stopEditing } from './editing'
-import { add, columnsFor, move, nearest, remove, setStation, setWidth, span, type Columns, type Screen, type Width } from './layout'
+import { add, columnsFor, move, nearest, remove, setOption, setStation, setWidth, span, type Columns, type OptionKey, type Screen, type Width } from './layout'
 import { BLOCKS } from './registry'
 import StationScope from './StationScope.vue'
 
@@ -121,6 +121,13 @@ function moveBy(i: number, by: -1 | 1) {
   said.value = `Блок «${titleOf(j)}» — ${j + 1} з ${draft.value.length}`
   void focusIn(j, `[data-dir="${by}"]`)
 }
+function pick(i: number, key: OptionKey, id: string) {
+  draft.value = setOption(draft.value, i, key, id)
+  const def = BLOCKS[draft.value[i].block]
+  def.picked?.()
+  const o = def.options!.find((x) => x.key === key)!
+  said.value = `${o.title}: ${o.values.find((v) => v.id === id)!.title.toLowerCase()}`
+}
 function dropAt(i: number) {
   said.value = `«${titleOf(i)}» прибрано`
   draft.value = remove(draft.value, i)
@@ -210,10 +217,12 @@ function reset() {
               :count="items.length"
               :widths="it.view.widths"
               :width="it.width"
+              :options="it.def.options?.map((o) => ({ ...o, value: it.view.choice[o.key]! }))"
               :stations="it.own && stationOptions.length ? stationOptions : undefined"
               :station="it.p.station"
               @move="(by) => moveBy(i, by)"
               @width="(w) => (draft = setWidth(draft, i, w))"
+              @option="(key, id) => pick(i, key, id)"
               @station="(id) => (draft = setStation(draft, i, id))"
               @remove="dropAt(i)"
               @grab="(e) => grab(i, e)"

@@ -46,7 +46,7 @@ import StationView from './StationView.vue'
 import WallView from './WallView.vue'
 import ConnectionInfo from './ConnectionInfo.vue'
 import StationScope from '../blocks/StationScope.vue'
-import { layouts, remove } from '../blocks/layout'
+import { layouts, remove, setOption } from '../blocks/layout'
 import { wallLayout } from '../blocks/wall'
 import { BLOCKS } from '../blocks/registry'
 import { draft, editing, resetEditing, startEditing, stopEditing } from '../blocks/editing'
@@ -1854,6 +1854,23 @@ describe('editing a layout', () => {
     }
     expect(text(html)).toMatch(/Готово .*Скасувати .*Повернути як було/)
     expect(text(html)).toMatch(/Додати блок/)
+  })
+
+  test('edit mode offers how the schedule is shown and how large, with a line on each', async () => {
+    startEditing('home')
+    const html = await render(HomeView, { mode: 'simple' })
+    const t = text(html)
+    expect(t).toMatch(/Показ: як зараз .*Стовпчики година — стовпчик, висота — заряд .*Як зараз рядки «Світло», «Факт», «Заряд» по годинах/)
+    expect(t).toMatch(/Вигляд: повністю .*Компактно стан, малюнок без підписів, найближча проблема .*Звичайно .*Повністю ще факт за день, легенда, завтра/)
+    expect(t.match(/Показ:/g)).toHaveLength(1) // the schedule alone has a choice
+    expect([...html.matchAll(/aria-pressed="true"[^>]*><b[^>]*>([^<]*)/g)].map((m) => m[1])).toEqual(['Як зараз', 'Повністю'])
+    draft.value = setOption(draft.value, 2, 'show', 'bars')
+    expect(text(await render(HomeView, { mode: 'simple' }))).toMatch(/Показ: стовпчики .*Вигляд: повністю/)
+  })
+  test('a picked show unfolds the card: folded, it would look the same', () => {
+    scheduleFolded.value = true
+    BLOCKS.schedule.picked!()
+    expect(scheduleFolded.value).toBe(false)
   })
 
   test('an empty block is a placeholder in edit mode', async () => {

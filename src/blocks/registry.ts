@@ -20,6 +20,7 @@ import OutagesCard from '../components/OutagesCard.vue'
 import ScenarioTiles from '../components/ScenarioTiles.vue'
 import ScheduleBlock from '../components/schedule/ScheduleBlock.vue'
 import { SHOWS, SIZES } from '../components/schedule/shows'
+import { scheduleFolded } from '../components/scheduleFolded'
 import StationChart from '../components/StationChart.vue'
 import StationFlowBlock from '../components/StationFlowBlock.vue'
 import StationSettingsCard from '../components/StationSettingsCard.vue'
@@ -47,6 +48,8 @@ export type BlockDef = {
   /** What the user can pick of it; choice: what is drawn until they or the skin say otherwise. */
   options?: BlockOption[]
   choice?: Choice
+  /** Told when the user picks. */
+  picked?: () => void
   /** Its widths where they hang on the choice. */
   widthsAt?: (c: Choice) => Width[]
   /** Where it can be placed; none — everywhere. */
@@ -73,6 +76,8 @@ export const BLOCKS: Record<string, BlockDef> = Object.fromEntries(
         id: 'schedule', title: 'Графік відключень', about: 'Графік ДТЕК і заряд станцій по годинах', component: ScheduleBlock, station: false, widths: HALF, props: ({ stations }) => ({ stations, askQueue: true }),
         options: [{ key: 'show', title: 'Показ', values: SHOWS }, { key: 'size', title: 'Вигляд', values: SIZES }],
         choice: { show: 'rows', size: 'full' },
+        // Folded, as it is until the user unfolds it, it would look the same whatever they pick.
+        picked: () => (scheduleFolded.value = false),
         // Only the site's own card needs the room: the others are laid out by their box.
         widthsAt: (c) => (c.show === 'rows' && c.size === 'full' ? HALF : THIRD),
       },
