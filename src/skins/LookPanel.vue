@@ -1,17 +1,21 @@
+<script lang="ts">
+import { ref } from 'vue'
+
+// A browser without popovers ignores popovertarget: there the button opens the panel itself.
+const noPopover = typeof HTMLElement !== 'undefined' && !('showPopover' in HTMLElement.prototype)
+const open = ref(false)
+export const togglePanel = () => noPopover && (open.value = !open.value)
+</script>
+
 <script setup lang="ts">
-// «Тема»: the button of a top bar and the panel it opens — the skin, in Halcyon its palette and colours, light or dark.
-// Every change is on the page at once and kept on this device. A native popover, as the account's menu.
-import { computed, ref } from 'vue'
+// «Тема», the panel: the skin, in Halcyon its palette and colours, light or dark. Every change is on the page at once and
+// kept on this device. A native popover, as the account's menu; its button (LookButton.vue) is in each skin's top bar.
+import { computed } from 'vue'
 import { THEMES, theme } from '../components/theme'
 import { PALETTES } from './halcyon/palettes'
 import { look, PALETTE_IDS, shown, shownOf, systemLight, withColor, withoutColors, type PaletteId, type Role } from './look'
 import { SKINS } from './skins'
 
-defineOptions({ inheritAttrs: false }) // the bar's class is the button's
-
-const noPopover = typeof HTMLElement !== 'undefined' && !('showPopover' in HTMLElement.prototype)
-const open = ref(false)
-const toggle = () => noPopover && (open.value = !open.value)
 
 const halcyon = computed(() => look.value.skin === 'halcyon')
 const own = (p: PaletteId, mode = shown.value) => PALETTES[p].modes[mode] ?? PALETTES[p].modes.dark
@@ -38,11 +42,7 @@ function reset(e: Event) {
 </script>
 
 <template>
-  <button type="button" v-bind="$attrs" class="look-button" aria-label="Тема" title="Тема" popovertarget="look" @click="toggle">
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-1 2-2 0-1.3-1-1.6-1-2.8 0-1 .8-1.7 1.8-1.7H17a4 4 0 0 0 4-4C21 6.3 17 3 12 3Z" /><path d="M7.5 12h.01M9.5 7.5h.01M14.5 7.5h.01" stroke-width="2.6" />
-    </svg>
-  </button>
+
   <div id="look" popover class="look" :class="{ open }">
     <!-- On a phone the panel lies over its button, and an iPhone before iOS 18.3 closes it by no tap outside. -->
     <div class="top">
@@ -85,7 +85,7 @@ function reset(e: Event) {
 </template>
 
 <style scoped>
-.look-button { anchor-name: --look; }
+
 /* Under the button where the browser can anchor it, else at the top right of the window; on a phone across it. Narrower
    than 1160 px the classic bar takes two rows, its buttons at the left: the panel stays at the right. */
 .look { display: none; position: fixed; inset: 72px 16px auto auto; margin: 0; width: min(372px, calc(100vw - 32px)); max-height: calc(100dvh - 96px); overflow-y: auto; padding: 0 18px 18px; border-radius: 20px; background: var(--surface-solid); border: 1px solid var(--line-2); color: var(--text); box-shadow: 0 16px 40px rgb(0 0 0 / 45%); }

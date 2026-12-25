@@ -9,7 +9,7 @@ import AccountButton from '../../components/AccountButton.vue'
 import { NAV } from '../../components/HomeBar.vue'
 import { stationLabels, useStationInputs } from '../../devices/core/overview'
 import { useStations } from '../../devices/core/stations'
-import LookPanel from '../LookPanel.vue'
+import LookButton from '../LookButton.vue'
 import HalcyonIcon from './HalcyonIcon.vue'
 
 const mode = defineModel<'simple' | 'detail'>('mode', { required: true })
@@ -45,7 +45,7 @@ const stations = computed(() => {
       <button type="button" class="rb" aria-label="Деталі" title="Деталі — усі цифри" :aria-pressed="mode === 'detail'" @click="mode = mode === 'detail' ? 'simple' : 'detail'">
         <HalcyonIcon name="sliders" />
       </button>
-      <LookPanel class="rb" />
+      <LookButton class="rb" />
       <button
         v-if="editable"
         type="button"

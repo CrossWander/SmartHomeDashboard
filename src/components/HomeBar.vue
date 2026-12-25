@@ -13,7 +13,7 @@ export const NAV = [
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { editing, startEditing } from '../blocks/editing'
 import type { Screen } from '../blocks/layout'
-import LookPanel from '../skins/LookPanel.vue'
+import LookButton from '../skins/LookButton.vue'
 import AccountButton from './AccountButton.vue'
 
 const mode = defineModel<'simple' | 'detail'>('mode', { required: true })
@@ -49,7 +49,7 @@ const date = computed(() => DATE.format(now.value))
           <path v-if="mode === 'detail'" d="M5 12.5l4.5 4.5L19 7.5" /><path v-else d="M12 6v12M6 12h12" />
         </svg>Деталі
       </button>
-      <LookPanel class="theme" />
+      <LookButton class="theme" />
       <button
         v-if="editable"
         type="button"

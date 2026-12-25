@@ -935,9 +935,29 @@ describe('HomeBar', () => {
     expect(detail.match(chip)?.[1]).toBe('true')
     expect(text(detail)).toMatch(/Деталі/)
     expect(detail).toMatch(/<button[^>]*aria-label="Тема"[^>]*popovertarget="look"/)
-    expect(detail).toMatch(/<div id="look" popover/)
+    expect(detail).not.toMatch(/<div id="look"/) // it is App's: a change of the skin swaps the bar, the panel stays
     expect(await render(HomeBar, { mode: 'simple', page: 'device' })).toMatch(/href="#devices" aria-current="page"/) // a station is among the devices
   })
+})
+
+test('the page’s first heading is its content’s own, where a change of the page puts the focus: the panel of the theme is after it, once', async () => {
+  vi.stubGlobal('location', { hash: '#rooms', pathname: '/', search: '' })
+  vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
+  vi.stubGlobal('history', { replaceState: () => {} })
+  vi.stubGlobal('window', { addEventListener: () => {} })
+  vi.doMock('../devices/core/tabTitle', () => ({ watchTitle: () => {} })) // it needs a document
+  try {
+    const { default: App } = await import('../App.vue')
+    for (const skin of ['classic', 'halcyon'] as const) {
+      look.value = { ...DEFAULT_LOOK, skin }
+      const html = await render(App, {})
+      expect(html.match(/<h[12][^>]*>(.*?)<\/h[12]>/s)?.[1]).toBe('Кімнати')
+      expect(html.match(/id="look"/g)).toHaveLength(1)
+    }
+  } finally {
+    look.value = DEFAULT_LOOK
+    vi.unstubAllGlobals()
+  }
 })
 
 describe('HalcyonBar', () => {
@@ -975,7 +995,8 @@ describe('HalcyonBar', () => {
     const html = await bar({ mode: 'detail', editable: 'home' })
     expect(html).toMatch(/<button[^>]*aria-label="Змінити розкладку"/)
     expect(html).toMatch(/<button[^>]*aria-label="Деталі"[^>]*aria-pressed="true"/)
-    expect(html).toMatch(/<div id="look" popover/)
+    expect(html).toMatch(/<button[^>]*aria-label="Тема"[^>]*popovertarget="look"/)
+    expect(html).not.toMatch(/<div id="look"/)
     const plain = await bar({ editable: null })
     expect(plain).not.toMatch(/Змінити розкладку/)
     expect(plain).toMatch(/<button[^>]*aria-label="Деталі"[^>]*aria-pressed="false"/)

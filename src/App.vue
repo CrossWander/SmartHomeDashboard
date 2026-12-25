@@ -8,6 +8,7 @@ import HomeView from './components/HomeView.vue'
 import SiteSettingsView from './components/SiteSettingsView.vue'
 import StationCheck from './components/StationCheck.vue'
 import WallView from './components/WallView.vue'
+import LookPanel from './skins/LookPanel.vue'
 import HalcyonBar from './skins/halcyon/HalcyonBar.vue'
 import { look, type SkinId } from './skins/look'
 import { stopEditing } from './blocks/editing'
@@ -119,6 +120,8 @@ const deviceTab = computed({
         </p>
       </section>
       </main>
+      <!-- After the content: its heading must not be the first on the page. Not in a bar: another skin has another bar. -->
+      <LookPanel />
     </template>
     <StationCheck v-if="asking" :q="asking" />
   </div>
