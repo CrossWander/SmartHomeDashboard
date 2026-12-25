@@ -23,6 +23,15 @@ describe('runwayOf', () => {
     expect(runwayOf(status({ inTotal: 0, outTotal: 0, gridHz: 0, minutesLeft: 0xffff }), now)).toEqual({ kind: 'idle' })
   })
 
+  test('counts to the discharge limit, where the station switches its outputs off, not to an empty battery', () => {
+    // 100 minutes to empty at 40 %: three quarters of them are above 10 %.
+    const r = runwayOf(status({ soc: 40, floor: 10, outTotal: 420, minutesLeft: 100 }), now)
+    expect(r).toEqual({ kind: 'discharging', minutesLeft: 75, until: new Date(at(13, 45)) })
+    // At the limit with nothing going out the time is over; still going out under it, the limit does not hold here.
+    expect(runwayOf(status({ soc: 10, floor: 10, outTotal: 0, minutesLeft: 100 }), now)).toEqual({ kind: 'idle' })
+    expect(runwayOf(status({ soc: 9, floor: 10, outTotal: 50, minutesLeft: 100 }), now)).toMatchObject({ kind: 'discharging', minutesLeft: 100 })
+  })
+
   test('charging: full at now + minutesToFull', () => {
     const r = runwayOf(status({ inTotal: 500, outTotal: 0, minutesToFull: 90 }), now)
     expect(r).toEqual({ kind: 'charging', minutesToFull: 90, fullAt: new Date(at(14, 0)) })

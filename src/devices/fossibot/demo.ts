@@ -11,8 +11,9 @@ const DEMO = [
   { name: 'POWER-DEMO-2', soc: 78, outW: 150 },
 ]
 const of = (i: number) => DEMO[i % DEMO.length]
-// Only the energy above the 10 % discharge limit is usable.
-const minutesLeft = (soc: number, outW: number) => Math.round(((((soc - 10) / 100) * CAPACITY_WH) / outW) * 60)
+// As the live station (2026-12-08): it takes about 45 W for itself, and its time left is to an empty battery.
+const OWN_W = 45
+const minutesLeft = (soc: number, outW: number) => Math.round((((soc / 100) * CAPACITY_WH) / (outW + OWN_W)) * 60)
 
 /** A day: grid at full charge, an evening outage, a grid charge, a closed-site gap, then the outage going on now. */
 export function demoHistory(nowMs: number, i = 0): Point[] {
@@ -28,7 +29,7 @@ export function demoHistory(nowMs: number, i = 0): Point[] {
   for (let soc = SOC, i = 1; soc < 100; i++) {
     const outW = OUT_W + Math.round(40 * Math.sin(i / 15))
     current.unshift({ t: now - i * M, soc: tenth(soc), inW: 0, outW, grid: false })
-    soc += pct(outW)
+    soc += pct(outW + OWN_W)
   }
 
   const pts: Point[] = []
@@ -37,7 +38,7 @@ export function demoHistory(nowMs: number, i = 0): Point[] {
     const grid = t < now - 18 * H || t >= now - 13.5 * H // evening outage 18 h to 13.5 h ago
     const outW = (grid ? 150 : 230) + Math.round(40 * Math.sin((now - t) / 20 / M))
     const inW = !grid ? 0 : soc < 100 ? 1100 : outW // charges at the 1100 W level, at full passes the load through
-    soc = Math.min(100, soc + pct(inW - outW))
+    soc = Math.min(100, soc + pct(inW - outW - (grid ? 0 : OWN_W)))
     const closed = t >= now - 8 * H && t < now - 6 * H // site was closed overnight
     if (!closed) pts.push({ t, soc: tenth(soc), inW, outW, grid })
   }

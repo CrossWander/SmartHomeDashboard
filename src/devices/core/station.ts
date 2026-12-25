@@ -174,6 +174,7 @@ export function createStation<S extends Reading, C extends StationSettings>(
 
   let parser = driver.parser()
   let eta: EtaSample[] = []
+  const floor = () => settings.value?.dischargeLimit ?? 10
 
   /**
    * The station's live document from the cloud, when Bluetooth here is not in use: shown as if read here, its minute kept
@@ -185,8 +186,8 @@ export function createStation<S extends Reading, C extends StationSettings>(
     const { status: s, settings: c } = driver.decode(l.s, l.c)
     eta = addSample(eta, s, l.t)
     const e = smoothed(eta, l.t)
-    status.value = { ...s, minutesLeft: e.left, minutesToFull: e.full }
     if (c) settings.value = c
+    status.value = { ...s, minutesLeft: e.left, minutesToFull: e.full, floor: floor() }
     lastUpdate.value = l.t
     source.value = 'cloud'
     const left = l.t + CLOUD_LIVE_MS - Date.now()
@@ -237,7 +238,7 @@ export function createStation<S extends Reading, C extends StationSettings>(
         eta = addSample(eta, s, now)
         const e = smoothed(eta, now)
         // Every page reads the smoothed times; the station's own readings stay in s.raw.
-        status.value = { ...s, minutesLeft: e.left, minutesToFull: e.full }
+        status.value = { ...s, minutesLeft: e.left, minutesToFull: e.full, floor: floor() }
         record(status.value)
         const live = { t: now, soc: s.soc, inW: s.inTotal, outW: s.outTotal, grid: s.gridHz > 0 || s.acIn > 0 }
         recent.value = [...recent.value.filter((p) => p.t >= now - 3600_000), live]

@@ -7,11 +7,15 @@ export type Runway =
 
 const MIN = 60_000
 
+/** The share of the charge that is above the discharge limit: under it the station feeds its outputs no more. */
+export const usable = (s: Reading) => (s.floor !== undefined && s.soc > s.floor ? (s.soc - s.floor) / s.soc : 1)
+
 export function runwayOf(s: Reading, nowMs: number): Runway {
+  if (s.floor !== undefined && s.soc <= s.floor && !s.outTotal && !s.inTotal) return { kind: 'idle' } // at the limit, all is off
   // Nothing in and no grid: the battery feeds the station itself (sockets on with nothing plugged in), however little goes out.
   const drains = s.outTotal > s.inTotal || (s.inTotal === 0 && s.gridHz === 0 && s.acIn === 0 && s.minutesLeft < 0xffff)
-  if (s.minutesLeft > 0 && drains)
-    return { kind: 'discharging', minutesLeft: s.minutesLeft, until: new Date(nowMs + s.minutesLeft * MIN) }
+  const left = s.minutesLeft * usable(s)
+  if (left > 0 && drains) return { kind: 'discharging', minutesLeft: left, until: new Date(nowMs + left * MIN) }
   if (s.minutesToFull > 0 && s.inTotal > s.outTotal)
     return { kind: 'charging', minutesToFull: s.minutesToFull, fullAt: new Date(nowMs + s.minutesToFull * MIN), ...(s.balancing && { balancing: true }) }
   return { kind: 'idle' }

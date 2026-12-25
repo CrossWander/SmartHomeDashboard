@@ -142,6 +142,8 @@ export interface Status {
   extra: [number | null, number | null]
   minutesToFull: number
   minutesLeft: number
+  /** The discharge limit, % (`Reading`). */
+  floor?: number
   /** What the station reports wrong, said for the user, most urgent first. */
   faults: string[]
   /**

@@ -3,7 +3,7 @@
 import { computed } from 'vue'
 import type { BatteryDraw } from '../devices/core/energy'
 import { learned, ownSamples } from '../devices/core/ownDraw'
-import { dayClock } from '../devices/core/runway'
+import { dayClock, usable } from '../devices/core/runway'
 import { fossibotF2400 } from '../devices/fossibot/driver'
 import { CAPACITY_WH, acOutW } from '../devices/fossibot/energy'
 import type { Status } from '../devices/fossibot/protocol'
@@ -24,7 +24,7 @@ export function useDrawLines(p: { status: Status; stale?: boolean; draw?: Batter
   const without = computed(() => {
     if (own.value === null) return ''
     const w = p.status.outTotal + own.value
-    const minutes = w > 0 ? ((p.status.soc / 100) * CAPACITY_WH * 60) / w : Infinity
+    const minutes = w > 0 ? (usable(p.status) * (p.status.soc / 100) * CAPACITY_WH * 60) / w : Infinity
     const now = Date.now()
     // Past two days a clock would name no day (and nothing drawn has no end at all).
     const until = minutes > 48 * 60 ? 'понад 2 доби' : `приблизно до ${dayClock(new Date(now + minutes * 60_000), now)}`

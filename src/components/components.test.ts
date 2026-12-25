@@ -771,10 +771,12 @@ describe('EnergyFlowCard', () => {
     ownSamples('fossibot-f2400', false).value = Array(10).fill(8)
     const s = status({ soc: 80.5, outTotal: 42, acOutW: 42, minutesLeft: 1016, outputs: { usb: false, dc: false, ac: true, light: false } })
     const t = text(await render(EnergyFlowCard, { status: s, instant: { fromBatteryW: 97, outW: 42, lossW: 55 } }))
+    const floored = text(await render(EnergyFlowCard, { status: { ...s, floor: 10 }, instant: { fromBatteryW: 97, outW: 42, lossW: 55 } }))
     ownSamples('fossibot-f2400', false).value = []
     vi.useRealTimers()
     // 80.5 % of 2048 Wh at 42 W + 8 W: about 33 hours.
     expect(t).toMatch(/Без розеток вистачило б приблизно до післязавтра 02:58 \(станція без них бере ~8 W\)\./)
+    expect(floored).toMatch(/Без розеток вистачило б приблизно до завтра 22:52/) // to 10 %: four hours less
   })
 
   test('without sockets for over two days, or with nothing drawn at all: «понад 2 доби», never a clock of the wrong day', async () => {

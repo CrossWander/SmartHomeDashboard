@@ -276,7 +276,8 @@ describe('demo day', () => {
     expect(o[0].socTo).toBe(41) // the live charge of the demo station
     for (const x of o) {
       const fromSoc = ((x.socFrom - x.socTo) / 100) * 2.048
-      expect(Math.abs(x.usedKWh / fromSoc - 1)).toBeLessThan(0.1)
+      expect(Math.abs((x.usedKWh + x.ownKWh!) / fromSoc - 1)).toBeLessThan(0.02)
+      expect(Math.abs((x.ownKWh! * 60_000) / x.minutes - 45)).toBeLessThan(6) // the station's own, as the live one: 42–48 W
     }
   })
 })

@@ -142,6 +142,18 @@ describe('createStation', () => {
     expect(st.status.value!.raw[59]).toBe(1620) // the station's own reading stays in the raw registers
   })
 
+  test('each reading carries the discharge limit set in the station, 10 % until its settings are read', async () => {
+    const t = fakeTransport()
+    const st = createStation(fossibotF2400, t, { support: ok })
+    await st.connect()
+    const read = () => t.emit(frame(0x04, regsFrom({ 56: 400, 39: 420, 59: 100 })))
+    read()
+    expect(st.status.value!.floor).toBe(10)
+    t.emit(frame(0x03, regsFrom({ 66: 200, 67: 1000 })))
+    read()
+    expect(st.status.value!.floor).toBe(20)
+  })
+
   test('connect reads status at once, settings on the next tick, then status', async () => {
     const t = fakeTransport()
     t.answering = true

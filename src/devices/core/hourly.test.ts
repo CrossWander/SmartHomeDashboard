@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { decodeSettings } from '../fossibot/protocol'
 import { regsFrom, status } from '../fossibot/fixtures'
 import { batteryOf, chargePlan, houseForecast, type Battery } from './hourly'
+import { runwayOf, vsPowerReturn } from './runway'
 import type { Point } from './history'
 import type { Station } from './station'
 
@@ -215,6 +216,20 @@ describe('houseForecast', () => {
     expect(none.map((s) => s.text)).toEqual(['за графіком світло є', 'світло зникне на 4 год', 'світло повернеться'])
     const alone = houseForecast({ '2026-12-08': days['2026-12-08'] }, at(19, 0), true, [one]).chain
     expect(alone.slice(1).map((s) => [s.when, s.text.replace(/ · .*/, '')])).toEqual([['о 21:30', 'світло зникне'], ['завтра', 'графік ще не вийшов']])
+  })
+
+  test('advises the same load as «Потоки енергії», which counts from the station’s own time left', () => {
+    // The outage now, until 18:00, at every charge from 11 to 95 % and 420 W + 45 W: the same watts in both cards.
+    for (let soc = 11; soc <= 95; soc++) {
+      const tip = houseForecast(days, at(15, 0), false, [{ ...one, soc, loadW: 420 }]).needs[0].tip
+      const left = Math.round(((soc / 100) * 2048 * 60) / 465)
+      const r = runwayOf(status({ soc, floor: 10, outTotal: 420, minutesLeft: left }), at(15, 0))
+      const vs = vsPowerReturn(r.kind === 'discharging' ? r.minutesLeft : 0, 420, at(15, 0), new Date(at(18, 0)), 45)
+      const said = Number(tip.match(/до (\d+) W/)?.[1] ?? 0)
+      // The station gives whole minutes, so a load on the edge of a ten may fall to the next one.
+      if (tip) expect(Math.abs(said - Math.max(0, vs.maxLoadW)), `${soc} %`).toBeLessThanOrEqual(10)
+      expect(vs.reaches, `${soc} %`).toBe(!tip)
+    }
   })
 
   test('each outage ahead: the charge it needs at its start, what there will be, and the load that would last', () => {

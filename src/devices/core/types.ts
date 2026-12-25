@@ -12,9 +12,11 @@ export interface Reading {
   acIn: number
   /** DC input (solar panels or a car), W. */
   dcIn: number
-  /** The station's own estimates, minutes (smoothed by the station before pages see them). */
+  /** The station's own estimates, minutes (smoothed by the station before pages see them); minutesLeft: to an empty battery. */
   minutesToFull: number
   minutesLeft: number
+  /** The discharge limit, %, where it switches its outputs off (put in by station.ts): the time left is told to it. */
+  floor?: number
   /** What the station reports wrong, said for the user, most urgent first; absent when the brand does not say. */
   faults?: string[]
   /** The BMS evens out the cells: on the grid at 100 %, the input falling to nothing; absent when the brand does not say. */
