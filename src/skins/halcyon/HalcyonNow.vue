@@ -41,7 +41,7 @@ const chips = computed(() => {
 </script>
 
 <template>
-  <section class="card hero" :class="home.banner.tone" aria-labelledby="now-h">
+  <section class="card hero" :class="home.banner.tone" aria-labelledby="now-h" data-grows>
     <div class="in">
       <div class="top">
         <div class="say">
@@ -86,7 +86,7 @@ const chips = computed(() => {
     linear-gradient(120deg, color-mix(in srgb, var(--accent) 18%, var(--veil)) 0%, color-mix(in srgb, var(--glow-2) 38%, var(--veil)) 100%);
 }
 
-.top { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
+.top { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; margin-bottom: var(--grow, 0px); } /* a taller block: the numbers stay at its foot */
 .say { flex: 0 1 440px; min-width: 0; }
 .say p { margin: 0; font-size: 15px; color: var(--text-2); }
 .say p + p { margin-top: 8px; }
@@ -121,8 +121,9 @@ h1 { margin: 6px 0 8px; font-size: 40px; line-height: 1.05; font-weight: 660; le
   .chips { display: grid; grid-template-columns: repeat(3, minmax(min-content, 1fr)); gap: 8px; }
   .chips li { flex-direction: column; align-items: flex-start; gap: 6px; padding: 10px; }
 }
-/* Two thirds of the twelve columns: as tall as the schedule and the scenarios beside it. */
+/* Two thirds of the twelve columns: as tall as the schedule and the scenarios beside it. On a grid with places the height
+   is the user's. */
 @media (min-width: 1254px) {
-  @container (min-width: 700px) and (max-width: 900px) { .in { min-height: 434px; } }
+  @container (min-width: 700px) and (max-width: 900px) { .in { min-height: var(--hero-h, 434px); } }
 }
 </style>

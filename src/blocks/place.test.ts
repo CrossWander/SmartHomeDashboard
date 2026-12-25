@@ -1,0 +1,141 @@
+import { describe, expect, test } from 'vitest'
+import type { Placed, Width } from './layout'
+import { freeze, moveTo, pack, rowsFor, sizeTo, stack, trim, type Need, type Rect } from './place'
+
+type Row = [block: string, x: number, width: number, top?: number, h?: number]
+const L = (...rows: Row[]): Placed[] => rows.map(([block, x, width, top, h]) => ({ block, width: width as Width, x, ...(top && { top }), ...(h && { h }) }))
+const L0 = (...rows: [string, number][]): Placed[] => rows.map(([block, width]) => ({ block, width: width as Width }))
+const needs = (...rows: number[]): Need[] => rows.map((r) => ({ min: 3, rows: r }))
+const out = (list: Placed[]) => list.map((p) => [p.block, p.x, p.width, p.top ?? 0, p.h ?? 0].join(' ')).join(' | ')
+const at = (r: Rect[]) => r.map((b) => [b.x, b.y, b.w, b.h])
+
+// «Огляд» in short: the hero and the devices at the left, the schedule and the battery at the right.
+const A = L(['now', 0, 8], ['sch', 8, 4], ['dev', 0, 8], ['bat', 8, 4])
+const nA = needs(8, 6, 7, 9)
+
+describe('where blocks stand', () => {
+  test('each right under the lowest of those before it in its columns, its empty rows between', () => {
+    expect(at(stack(A, nA))).toEqual([[0, 0, 8, 8], [8, 0, 4, 6], [0, 8, 8, 7], [8, 6, 4, 9]])
+    expect(at(stack(L(['a', 0, 4, 2], ['b', 0, 12, 3]), needs(4, 1)))).toEqual([[0, 2, 4, 4], [0, 9, 12, 1]])
+  })
+  test('never lower than its content, higher when set so', () => {
+    expect(stack(L(['a', 0, 4, 0, 9], ['b', 4, 4, 0, 2]), needs(4, 5)).map((r) => r.h)).toEqual([9, 5])
+  })
+  test('the other skin’s wider card steps left and pushes; what is saved stays', () => {
+    const list = L(['a', 0, 8], ['b', 9, 3])
+    expect(at(stack(list, [{ min: 3, rows: 5 }, { min: 6, rows: 4 }]))).toEqual([[0, 0, 8, 5], [6, 5, 6, 4]])
+    expect(out(list)).toBe('a 0 8 0 0 | b 9 3 0 0')
+    // Another block is changed in that skin: b keeps the column it has in the first one.
+    const next = moveTo(list, [{ min: 3, rows: 5 }, { min: 6, rows: 4 }], 0, 0, 12)
+    expect(next.find((p) => p.block === 'b')!.x).toBe(9)
+  })
+  test('an empty block is as if not there, its empty rows neither', () => {
+    expect(at(stack(L(['a', 0, 12], ['no', 0, 12, 5], ['c', 0, 12, 1]), needs(4, 0, 4)))[2]).toEqual([0, 5, 12, 4])
+  })
+  test('a folded block keeps the height it was set to and does not take it', () => {
+    const list = L(['a', 0, 12, 0, 14])
+    expect(stack(list, [{ min: 3, rows: 2, folded: true }])[0].h).toBe(2)
+    expect(trim(list, [{ min: 3, rows: 20, folded: true }])).toEqual(list)
+  })
+  test('rows for a height: the gap goes with them', () => {
+    expect([1, 24, 25, 304].map((px) => rowsFor(px, 16))).toEqual([1, 1, 2, 8])
+    expect(rowsFor(109, 16, 4)).toBe(32)
+  })
+})
+
+describe('a list without places', () => {
+  test('pack: the first free place from the top, from the left', () => {
+    expect(pack([8, 4, 4, 8, 4, 8, 4], [109, 60, 60, 70, 90, 100, 60], 12).map((r) => [r.x, r.y])).toEqual([[0, 0], [8, 0], [8, 60], [0, 109], [8, 120], [0, 179], [8, 210]])
+    expect(pack([1, 2, 1], [5, 3, 4], 2).map((r) => [r.x, r.y])).toEqual([[0, 0], [0, 5], [1, 0]])
+  })
+  test('freeze: the columns and heights it was drawn at; an empty block goes under the one before it and takes no column', () => {
+    expect(out(freeze(L0(['att', 6], ['now', 6], ['c', 12]), pack([6, 6, 12], [0, 50, 30], 12), [0, 6, 4]))).toBe('att 0 6 0 0 | now 0 6 0 6 | c 0 12 0 4')
+  })
+  test('freeze changes the order only where the picture would not come out without it', () => {
+    // c went up into the hole beside a, over b that is before it in the list and shares its columns.
+    const seen = pack([8, 12, 4], [6, 4, 5], 12)
+    expect(out(freeze(L0(['a', 8], ['b', 12], ['c', 4]), seen, [6, 4, 5]))).toBe('a 0 8 0 6 | c 8 4 0 5 | b 0 12 0 4')
+    expect(freeze(L0(['a', 4], ['b', 4], ['c', 4]), pack([4, 4, 4], [9, 2, 5], 12), [9, 2, 5]).map((p) => p.block)).toEqual(['a', 'b', 'c'])
+  })
+  test('trim drops a height the content reaches', () => {
+    expect(out(trim(L(['a', 0, 4, 0, 6], ['b', 4, 4, 0, 7]), needs(6, 6)))).toBe('a 0 4 0 0 | b 4 4 0 7')
+  })
+})
+
+describe('moving', () => {
+  test('over the upper half of a block — in its place, over the lower half — under it, over nothing — right there', () => {
+    expect(out(moveTo(A, nA, 3, 2, 9))).toBe('now 0 8 0 0 | sch 8 4 0 0 | bat 2 4 0 0 | dev 0 8 0 0')
+    expect(out(moveTo(A, nA, 3, 0, 5))).toBe('now 0 8 0 0 | sch 8 4 0 0 | bat 0 4 0 0 | dev 0 8 0 0')
+    expect(out(moveTo(A, nA, 3, 0, 3))).toBe('bat 0 4 0 0 | now 0 8 0 0 | sch 8 4 0 0 | dev 0 8 0 0')
+    expect(out(moveTo(A, nA, 1, 8, 20))).toBe('now 0 8 0 0 | dev 0 8 0 0 | bat 8 4 0 0 | sch 8 4 11 0')
+  })
+  test('dropped where it stood changes nothing', () => {
+    const list = L(['a', 0, 4, 2], ['b', 0, 4, 3], ['c', 4, 8])
+    expect(moveTo(list, needs(4, 4, 4), 0, 0, 2)).toBe(list)
+    expect(moveTo(A, nA, 2, 0, 7)).toBe(A) // over the lower half of «now»: under it, where it is
+  })
+  test('the place it left closes up, the empty rows left on purpose stay', () => {
+    expect(out(moveTo(L(['a', 0, 4], ['b', 0, 4], ['c', 0, 4, 3]), needs(4, 5, 4), 1, 6, 0))).toBe('a 0 4 0 0 | b 6 4 0 0 | c 0 4 3 0')
+  })
+  test('it stays inside the twelve columns', () => {
+    expect(moveTo(A, nA, 3, 11, 30).find((p) => p.block === 'bat')!.x).toBe(8)
+    expect(moveTo(A, nA, 3, -4, 30).find((p) => p.block === 'bat')!.x).toBe(0)
+  })
+  test('a phone’s order of blocks side by side outlives a change elsewhere', () => {
+    const list = L(['sch', 8, 4], ['now', 0, 8], ['dev', 0, 8], ['bat', 8, 4])
+    expect(moveTo(list, needs(6, 8, 7, 9), 3, 8, 30).map((p) => p.block)).toEqual(['sch', 'now', 'dev', 'bat'])
+  })
+})
+
+describe('sizing', () => {
+  test('it stays where it is; a neighbour it runs into goes under it, those under it follow', () => {
+    expect(out(sizeTo(A, nA, 0, { x: 0, w: 12, h: 8 }))).toBe('now 0 12 0 0 | sch 8 4 0 0 | dev 0 8 0 0 | bat 8 4 0 0')
+    expect(out(sizeTo(A, nA, 0, { x: 0, w: 5, h: 10 }))).toBe('now 0 5 0 10 | sch 8 4 0 0 | dev 0 8 0 0 | bat 8 4 0 0')
+  })
+  test('an empty place beside is eaten, not pushed', () => {
+    expect(out(sizeTo(L(['a', 0, 6], ['c', 6, 6, 5]), needs(4, 4), 0, { x: 0, w: 9, h: 4 }))).toBe('a 0 9 0 0 | c 6 6 1 0')
+  })
+  test('one far below in the new columns does not jump over what is between', () => {
+    const list = L(['a', 0, 6], ['wide', 0, 12, 2], ['z', 6, 6])
+    expect(out(sizeTo(list, needs(4, 3, 4), 0, { x: 0, w: 12, h: 4 }))).toBe('a 0 12 0 0 | wide 0 12 2 0 | z 6 6 0 0')
+  })
+  test('no lower than the content, no narrower than the card holds', () => {
+    expect(out(sizeTo(L(['a', 0, 6]), [{ min: 4, rows: 5 }], 0, { x: 0, w: 1, h: 2 }))).toBe('a 0 4 0 0')
+  })
+})
+
+test('random moves and sizes: no overlap, the sized one stays and nobody above it moves', () => {
+  let seed = 11
+  const R = (k: number) => ((seed = (seed * 48271) % 2147483647), seed % k)
+  type D = Placed & { k: number }
+  for (let t = 0; t < 2000; t++) {
+    const need = Array.from({ length: 3 + R(7) }, (): Need => ({ min: 3 + R(4), rows: 1 + R(10) }))
+    const N = (l: D[]) => l.map((p) => need[p.k])
+    const by = (l: D[]) => new Map(stack(l, N(l)).map((r, i) => [l[i].k, r]))
+    let list: D[] = need.map((_, k) => {
+      const w = 3 + R(10)
+      return { block: `b${k}`, k, width: w as Width, x: R(13 - w), ...(R(3) === 0 && { top: 1 + R(6) }), ...(R(3) === 0 && { h: 1 + R(14) }) }
+    })
+    for (let u = 0; u < 4; u++) {
+      const i = R(list.length)
+      const [k, was] = [list[i].k, by(list)]
+      const own = was.get(k)!
+      let next: D[]
+      if (R(2)) next = moveTo(list, N(list), i, R(12), R(40))
+      else {
+        const w = 3 + R(10)
+        if (own.x + Math.max(w, need[k].min) > 12) continue
+        const h = R(20)
+        next = sizeTo(list, N(list), i, { x: own.x, w, h })
+        const now = by(next)
+        expect([now.get(k)!.x, now.get(k)!.y, now.get(k)!.h]).toEqual([own.x, own.y, Math.max(h, need[k].rows)])
+        for (const [j, r] of was) if (j !== k && r.y + r.h <= own.y) expect(now.get(j)!.y).toBe(r.y)
+      }
+      const rs = [...by(next).values()]
+      const hit = rs.some((a, m) => rs.some((b, n) => n > m && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h))
+      expect(hit, `round ${t}.${u}`).toBe(false)
+      expect(next.map((p) => p.k).sort()).toEqual(list.map((p) => p.k).sort())
+      list = next
+    }
+  }
+})

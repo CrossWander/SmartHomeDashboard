@@ -2,13 +2,17 @@
 // like the other settings of the house. Pure apart from `layouts`, which reads and writes the key.
 import { ref, watch } from 'vue'
 
-/** Twelfths of the page: a quarter, a third, a half, two thirds, three quarters, all of it. */
-export type Width = 3 | 4 | 6 | 8 | 9 | 12
+/** Twelfths of the page. */
+export type Width = 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12
 /** What the user picks of a block that can be shown in several ways: how, and how large. The block names the values. */
 export type OptionKey = 'show' | 'size'
 export type Choice = Partial<Record<OptionKey, string>>
-/** station: the id (Bluetooth name) of the station the block shows; none — the current one. */
-export type Placed = { block: string; width: Width; station?: string } & Choice
+/**
+ * station: the id (Bluetooth name) of the station the block shows; none — the current one.
+ * The place, on twelve columns alone (place.ts): x — its first column, on every block of a screen or on none; top — empty
+ * rows left above it; h — rows it was pulled to, none — as its content. Without them each takes the first place free.
+ */
+export type Placed = { block: string; width: Width; station?: string; x?: number; top?: number; h?: number } & Choice
 export type Screen = 'home' | 'station' | 'stationDetail'
 export type Layouts = { v: 2; home?: Placed[]; station?: Placed[]; stationDetail?: Placed[] }
 
@@ -55,16 +59,22 @@ export function readLayouts(raw: string | null): Layouts {
 
 /** Whatever is set, also a value of a later version: what this one can draw is judged when the block is drawn. */
 const choiceOf = (p: Placed): Choice => ({ ...(typeof p.show === 'string' && { show: p.show }), ...(typeof p.size === 'string' && { size: p.size }) })
+const MOST = 60 // rows: a taller block, or more empty ones above it, is a broken number
+const whole = (v: unknown, from: number, to: number): v is number => Number.isInteger(v) && (v as number) >= from && (v as number) <= to
+const placeOf = (p: Placed) => ({ ...(whole(p.x, 0, 11) && { x: p.x }), ...(whole(p.top, 1, MOST) && { top: p.top }), ...(whole(p.h, 1, MOST) && { h: p.h }) })
+/** Whether the user has put the blocks of a list in their places. */
+export const placed = (list: Placed[]): boolean => list.some((p) => p.x !== undefined)
 /**
  * The blocks of a screen that can be drawn; defaults: what the screen shows until the user changes it. The widths stay as
  * the user set them: how narrow a card holds is each skin's own, and `nearest` fits it when the block is drawn.
  */
 export function layoutOf(ls: Layouts, screen: Screen, known: (block: string) => boolean, defaults: Placed[] = DEFAULTS[screen]): Placed[] {
-  return (ls[screen] ?? defaults).flatMap((p) =>
+  const list = (ls[screen] ?? defaults).flatMap((p): Placed[] =>
     typeof p?.block === 'string' && known(p.block)
-      ? [{ block: p.block, width: typeof p.width === 'number' ? p.width : 12, ...(typeof p.station === 'string' ? { station: p.station } : {}), ...choiceOf(p) }]
+      ? [{ block: p.block, width: typeof p.width === 'number' ? p.width : 12, ...(typeof p.station === 'string' ? { station: p.station } : {}), ...placeOf(p), ...choiceOf(p) }]
       : [],
   )
+  return placed(list) ? list.map((p) => ({ x: 0, ...p })) : list
 }
 /** Of the widths a card allows, the one closest to the one set. */
 export const nearest = (widths: Width[], want: Width): Width => widths.reduce((best, w) => (Math.abs(w - want) < Math.abs(best - want) ? w : best))

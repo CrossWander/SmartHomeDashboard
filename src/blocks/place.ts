@@ -1,0 +1,134 @@
+// Where the blocks of a layout with places stand on the twelve columns, and what a move or a new size does to the others.
+// Pure. A block stands right under the lowest of those before it in its columns, its empty rows between: nothing can
+// overlap whatever is saved, and a card that got taller pushes those under it.
+import type { Placed, Width } from './layout'
+
+/** px: a row together with the gap under it. */
+export const ROW = 40
+const COLS = 12
+/** In columns and rows. */
+export type Rect = { x: number; y: number; w: number; h: number }
+/** min: the least width of the card on screen; rows: what its content takes, 0 — it has nothing to say; folded: its height is its own. */
+export type Need = { min: number; rows: number; folded?: boolean }
+
+/** Rows for a card this tall, the gap under it counted. */
+export const rowsFor = (px: number, gap: number, row = ROW) => Math.max(1, Math.ceil((px + gap) / row))
+
+const crosses = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w
+/** The lowest edge of those in r's columns; one of no height counts for nothing. */
+const under = (r: Rect, over: Rect[]) => Math.max(0, ...over.filter((o) => o.h && crosses(o, r)).map((o) => o.y + o.h))
+function box(p: Placed, n: Need): Rect {
+  const w = Math.min(COLS, Math.max(n.min, p.width))
+  return { x: Math.min(p.x ?? 0, COLS - w), y: 0, w, h: n.rows && (n.folded ? n.rows : Math.max(n.rows, p.h ?? 0)) }
+}
+
+export function stack(list: Placed[], needs: Need[]): Rect[] {
+  const done: Rect[] = []
+  list.forEach((p, i) => {
+    const r = box(p, needs[i])
+    done.push({ ...r, y: under(r, done) + (r.h ? (p.top ?? 0) : 0) })
+  })
+  return done
+}
+
+/** A list without places: each in the first place free from the top, from the left, as CSS «dense» puts it. */
+export function pack(spans: number[], rows: number[], cols: number): Rect[] {
+  const done: Rect[] = []
+  spans.forEach((w, i) => {
+    const there = done.filter((o) => o.h)
+    const free = (r: Rect) => !there.some((o) => crosses(o, r) && o.y < r.y + r.h && r.y < o.y + o.h)
+    let at: Rect = { x: 0, y: 0, w, h: rows[i] }
+    if (at.h)
+      find: for (const y of [0, ...there.map((o) => o.y + o.h)].sort((a, b) => a - b))
+        for (let x = 0; x + w <= cols; x++)
+          if (free({ ...at, x, y })) {
+            at = { ...at, x, y }
+            break find
+          }
+    done.push(at)
+  })
+  return done
+}
+
+/** The list that stacks into these rectangles. Its order is what a phone shows: changed only where the picture needs it. */
+function relist<T extends Placed>(list: T[], at: Rect[]): T[] {
+  const left = list.map((_, i) => i)
+  const taken: Rect[] = []
+  const out: T[] = []
+  while (left.length) {
+    const next = left.findIndex((i) => !left.some((j) => at[j].y < at[i].y && crosses(at[j], at[i])))
+    const [i] = left.splice(next, 1)
+    const { top: _, ...p } = list[i]
+    const top = at[i].y - under(at[i], taken)
+    out.push({ x: at[i].x, ...p, ...(top > 0 && { top }) } as unknown as T) // its own x stays: another skin's card may be narrower
+    taken.push(at[i])
+  }
+  return out
+}
+
+/** m, the i-th, stands still; whoever it runs into goes under it and pushes those below; the rest stand where they stood. */
+function settle(m: Rect, i: number, was: Rect[], y = (j: number, lowest: number) => Math.max(was[j].y, lowest)): Rect[] {
+  const at: Rect[] = []
+  const done = [m]
+  at[i] = m
+  for (const j of was.map((_, j) => j).filter((j) => j !== i).sort((a, b) => was[a].y - was[b].y)) {
+    at[j] = { ...was[j], y: was[j].y + was[j].h <= m.y ? was[j].y : y(j, under(was[j], done)) }
+    done.push(at[j])
+  }
+  return at
+}
+
+/** Block i put down at column x, row y. The same list — it stands where it stood. */
+export function moveTo<T extends Placed>(list: T[], needs: Need[], i: number, x: number, y: number): T[] {
+  const own = stack(list, needs)[i]
+  const m = { ...own, x: Math.min(Math.max(0, x), COLS - own.w), y: Math.max(0, y) }
+  if (m.x === own.x && m.y === own.y) return list
+  // The others as they stand without it: those under it close up.
+  const others = stack(list.filter((_, j) => j !== i), needs.filter((_, j) => j !== i))
+  // Over the lower half of a block it stands under it, over the upper half in its place, over nothing right there.
+  const met = others.filter((o) => o.h && crosses(o, m) && o.y <= m.y)
+  const upper = met.filter((o) => o.y + o.h / 2 > m.y)
+  m.y = Math.max(...met.filter((o) => !upper.includes(o)).map((o) => o.y + o.h), Math.min(m.y, ...upper.map((o) => o.y)))
+  if (m.x === own.x && m.y === own.y) return list
+  const at = settle(m, i, [...others.slice(0, i), m, ...others.slice(i)])
+  // In the list it goes where it is read: from the top down, from left to right.
+  const order = list.map((_, j) => j).filter((j) => j !== i)
+  const k = order.findIndex((j) => at[j].y > m.y || (at[j].y === m.y && at[j].x > m.x))
+  order.splice(k < 0 ? order.length : k, 0, i)
+  return relist(order.map((j) => (j === i ? { ...list[j], x: m.x } : list[j])), order.map((j) => at[j]))
+}
+
+/** Block i made w columns by h rows, its left edge at x; h within its content — by its content. */
+export function sizeTo<T extends Placed>(list: T[], needs: Need[], i: number, to: { x: number; w: number; h: number }): T[] {
+  const { h: was_h, ...p } = list[i]
+  const h = needs[i].folded ? was_h : to.h > needs[i].rows ? to.h : undefined
+  const sized = { ...p, width: Math.min(COLS, Math.max(needs[i].min, to.w)) as Width, x: to.x, ...(h && { h }) } as unknown as T
+  const was = stack(list, needs)
+  // Those that stood under it, at once or through others, follow its lower edge with the empty rows they had.
+  const tail = [was[i]]
+  const at = settle({ ...box(sized, needs[i]), y: was[i].y }, i, was, (j, lowest) => {
+    if (!tail.some((o) => o.y < was[j].y && crosses(o, was[j]))) return Math.max(was[j].y, lowest)
+    tail.push(was[j])
+    return lowest + (list[j].top ?? 0)
+  })
+  return relist(list.map((q, j) => (j === i ? sized : q)), at)
+}
+
+/**
+ * Places for a list that has none, from where it was drawn (`pack`; an empty block took no rows there): the same columns,
+ * and h as tall as it was drawn, for `trim` to drop where the content is that tall itself. An empty block goes under the
+ * one before it.
+ */
+export function freeze<T extends Placed>(list: T[], seen: Rect[], rows: number[]): T[] {
+  const at: Rect[] = []
+  seen.forEach((r, i) => at.push(r.h || !i ? r : { ...r, x: Math.min(at[i - 1].x, COLS - r.w), y: at[i - 1].y + at[i - 1].h }))
+  return relist(list.map((p, i) => ({ ...p, ...(seen[i].h && { h: rows[i] }) })), at).map(({ top: _, ...p }) => p as unknown as T)
+}
+
+/** Without the heights the content reaches by itself. */
+export const trim = <T extends Placed>(list: T[], needs: Need[]): T[] =>
+  list.map((p, i) => {
+    if (needs[i].folded || !p.h || p.h > needs[i].rows) return p
+    const { h: _, ...q } = p
+    return q as unknown as T
+  })

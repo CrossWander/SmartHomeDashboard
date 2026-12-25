@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // A screen's blocks on a grid. While every block takes a whole row it lays out as the page did before blocks. When some
 // stand side by side, the rows are a few pixels each and every block spans as many as it is tall: a narrow one sits next
-// to a tall wide one with no hole under it. In edit mode it draws the draft, a bar over every block and the catalog.
+// to a tall wide one with no hole under it. A list with places stands on twelve columns as place.ts says, each block in a
+// box of whole rows that its card fills. In edit mode it draws the draft, a bar over every block and the catalog.
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { stationLabels, useStationInputs } from '../devices/core/overview'
 import { useStations } from '../devices/core/stations'
@@ -10,7 +11,8 @@ import AddBlock from './AddBlock.vue'
 import BlockBar from './BlockBar.vue'
 import { dropIndex, dropPlace, type Box } from './drag'
 import { draft, editing, resetEditing, stopEditing } from './editing'
-import { add, columnsFor, move, nearest, remove, setOption, setStation, setWidth, span, type Columns, type OptionKey, type Screen, type Width } from './layout'
+import { add, columnsFor, move, nearest, placed, remove, setOption, setStation, setWidth, span, type Columns, type OptionKey, type Screen, type Width } from './layout'
+import { ROW as STEP, rowsFor, stack } from './place'
 import { BLOCKS } from './registry'
 import StationScope from './StationScope.vue'
 
@@ -27,9 +29,10 @@ const stationOptions = computed(() => list.value.flatMap((s) => (s.id.value ? [{
 // The new visitor: a card of the station there is not yet has nothing to say on Огляд.
 const nobody = computed(() => props.screen === 'home' && inputs.value.every((x) => x.input.blank))
 
+const shown = computed(() => (on.value ? draft.value : placedOn(props.screen)))
 const items = computed(() => {
   const many = inputs.value.length > 1
-  return (on.value ? draft.value : placedOn(props.screen)).map((p, i) => {
+  return shown.value.map((p, i) => {
     const def = BLOCKS[p.block]
     const view = blockView(activeSkin.value, p.block, p)!
     // Only on Огляд a block may name a station; the station page shows its own.
@@ -56,8 +59,40 @@ const ROW = 4 // px: a block ends at most this much lower than its content
 const grid = ref<HTMLElement>()
 const cols = ref<Columns>(12)
 const gap = ref(0)
-const heights = reactive<Record<string, number>>({})
+const between = ref(12) // px between columns
 const packed = computed(() => items.value.some((it) => span(it.width, cols.value) < cols.value))
+
+// A card made taller than its content is handed the pixels over it: its picture takes them (--grow, a card with
+// data-grows on it or in it), or else its bottom padding (--extra). So the content's own height is the measured one less
+// what was handed, however tall the card is. A block without one card of its own to stretch is handed nothing.
+type Own = { px: number; takes: 'grow' | 'extra' | null }
+const own = reactive<Record<string, Own>>({})
+function ownOf(box: HTMLElement, px: number): Own {
+  const inner = box.lastElementChild
+  const card = inner?.lastElementChild
+  const one = card?.classList.contains('card') && inner!.querySelectorAll(':scope > .card').length === 1
+  const grows = !!one && (card!.matches('[data-grows]') || !!card!.querySelector('[data-grows]'))
+  const had = (v: string) => parseFloat(box.style.getPropertyValue(v)) || 0
+  return { px: px && px - had('--extra') - (grows ? had('--grow') : 0), takes: grows ? 'grow' : one ? 'extra' : null }
+}
+
+const free = computed(() => !on.value && cols.value === 12 && placed(shown.value))
+const rects = computed(() =>
+  stack(
+    shown.value,
+    items.value.map((it) => ({ min: Math.min(...it.view.widths), rows: own[it.key]?.px ? rowsFor(own[it.key].px, gap.value) : 0 })),
+  ),
+)
+/** Pixels to hand the i-th block: up to its box on the free grid, elsewhere up to the height it was pulled to. */
+function handed(i: number): number {
+  const o = own[items.value[i].key]
+  const h = free.value ? rects.value[i].h : cols.value > 1 ? shown.value[i].h : undefined
+  return o?.px && o.takes && h ? Math.max(0, h * STEP - gap.value - o.px) : 0
+}
+function boxStyle(i: number) {
+  const px = handed(i)
+  return px ? { [own[items.value[i].key].takes === 'grow' ? '--grow' : '--extra']: `${px}px` } : undefined
+}
 
 let ro: ResizeObserver | undefined
 const byKey = new Map<string, Element>()
@@ -82,10 +117,12 @@ onMounted(() => {
       if (e.target === grid.value) {
         cols.value = columnsFor(e.contentRect.width)
         // The page's gap between sections (--blocks-gap), kept between blocks when the rows are small.
-        gap.value = parseFloat(getComputedStyle(grid.value).getPropertyValue('--blocks-gap') || '24') || 0
+        const css = getComputedStyle(grid.value)
+        gap.value = parseFloat(css.getPropertyValue('--blocks-gap') || '24') || 0
+        between.value = parseFloat(css.columnGap) || 0
       } else {
         const k = keyOf.get(e.target)
-        if (k !== undefined) heights[k] = e.contentRect.height
+        if (k !== undefined) own[k] = ownOf(e.target as HTMLElement, e.contentRect.height)
       }
     }
   })
@@ -97,15 +134,26 @@ onBeforeUnmount(() => {
   stopDrag?.()
 })
 
-function cellStyle(it: (typeof items.value)[number]) {
+function cellStyle(it: (typeof items.value)[number], i: number) {
+  if (free.value) {
+    const r = rects.value[i]
+    const part = (n: number) => `(100% + ${between.value}px) * ${n / 12}`
+    // Not measured yet, a block's place is not known: it is not seen till then.
+    const visibility = own[it.key] ? undefined : 'hidden'
+    return { left: `calc(${part(r.x)})`, width: `calc(${part(r.w)} - ${between.value}px)`, top: `${r.y * STEP}px`, height: `${Math.max(0, r.h * STEP - gap.value)}px`, visibility } as const
+  }
   const s: Record<string, string> = { gridColumn: `span ${span(it.width, cols.value)}` }
-  const h = heights[it.key]
-  if (packed.value && h !== undefined) {
-    s.gridRowEnd = `span ${Math.max(1, Math.ceil((h + gap.value) / ROW))}`
+  if (packed.value && own[it.key]) {
+    s.gridRowEnd = `span ${Math.max(1, Math.ceil((own[it.key].px + handed(i) + gap.value) / ROW))}`
     s.paddingBottom = `${gap.value}px`
   }
   return s
 }
+const gridStyle = computed(() => ({
+  '--cols': cols.value,
+  height: free.value ? `${Math.max(0, Math.max(0, ...rects.value.map((r) => r.y + r.h)) * STEP - gap.value)}px` : undefined,
+  marginBottom: packed.value && !free.value ? `${-gap.value}px` : undefined,
+}))
 
 // What changed, for a screen reader: the bars' buttons say what they do, this says where the block went.
 const said = ref('')
@@ -207,9 +255,9 @@ function reset() {
       <button type="button" class="ghost" @click="reset">Повернути як було</button>
       <p class="sr-only" aria-live="polite">{{ said }}</p>
     </div>
-    <div ref="grid" class="blocks" :class="{ packed, editing: on }" :style="{ '--cols': cols, marginBottom: packed ? `${-gap}px` : undefined }">
-      <div v-for="(it, i) in items" :key="it.key" class="cell" :class="{ lifted: lifted === i }" :style="cellStyle(it)">
-        <div :ref="(el) => track(it.key, el as Element | null)" class="box">
+    <div ref="grid" class="blocks" :class="{ packed: packed && !free, free, editing: on }" :style="gridStyle">
+      <div v-for="(it, i) in items" :key="it.key" class="cell" :class="{ lifted: lifted === i }" :style="cellStyle(it, i)">
+        <div :ref="(el) => track(it.key, el as Element | null)" class="box" :class="{ filled: free || (cols > 1 && it.p.h) }" :style="boxStyle(i)">
           <template v-if="on">
             <BlockBar
               :title="it.def.title"
@@ -256,6 +304,11 @@ function reset() {
 /* The page sets the gap between its sections: --blocks-gap (Огляд's 24 px by default). */
 .blocks { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: var(--blocks-gap, 24px) 12px; }
 .blocks.packed { grid-auto-rows: 4px; grid-auto-flow: dense; row-gap: 0; }
+/* --hero-h: a height a card asks for of itself is none here, the user sets it. */
+.blocks.free { display: block; position: relative; --hero-h: 0px; }
+.free > .cell { position: absolute; }
+/* A card in a box of whole rows fills it to the edge: the rest of the height goes under its content. */
+.filled > .inner > :deep(.card:not([data-grows], :has([data-grows]))) { padding-bottom: calc(18px + var(--extra, 0px)) !important; }
 .cell { min-width: 0; }
 /* A block with nothing to say takes no place and no gap; in edit mode it stays, to be moved or taken away. */
 .blocks:not(.editing) > .cell:has(> .box > .inner:empty),

@@ -48,7 +48,7 @@ import StationView from './StationView.vue'
 import WallView from './WallView.vue'
 import ConnectionInfo from './ConnectionInfo.vue'
 import StationScope from '../blocks/StationScope.vue'
-import { layouts, remove, setOption } from '../blocks/layout'
+import { layouts, remove, setOption, type Placed } from '../blocks/layout'
 import { wallLayout } from '../blocks/wall'
 import { BLOCKS } from '../blocks/registry'
 import { draft, editing, resetEditing, startEditing, stopEditing } from '../blocks/editing'
@@ -2222,6 +2222,23 @@ describe('Огляд from blocks', () => {
 
   test('a block of a station this device has not got is not drawn', async () => {
     layouts.value = { v: 2, home: [{ block: 'outages', width: 12, station: 'NOPE' }, { block: 'devices', width: 12 }] }
+    const t = text(await render(HomeView, { mode: 'simple' }))
+    expect(t).not.toMatch(/Останні відключення/)
+    expect(t).toMatch(/Пристрої · /)
+  })
+
+  test('a layout with places draws every block and says the same', async () => {
+    const plain: Placed[] = [{ block: 'now', width: 8 }, { block: 'devices', width: 4 }]
+    layouts.value = { v: 2, home: plain }
+    const said = text(await render(HomeView, { mode: 'simple' }))
+    layouts.value = { v: 2, home: [{ ...plain[0], x: 0, h: 12 }, { ...plain[1], x: 8, top: 3 }] }
+    const html = await render(HomeView, { mode: 'simple' })
+    expect(text(html)).toBe(said)
+    expect(html).toMatch(/class="free blocks"/)
+  })
+
+  test('with places, a block of a station this device has not got is not drawn', async () => {
+    layouts.value = { v: 2, home: [{ block: 'outages', width: 4, station: 'NOPE', x: 0 }, { block: 'devices', width: 8, x: 4 }] }
     const t = text(await render(HomeView, { mode: 'simple' }))
     expect(t).not.toMatch(/Останні відключення/)
     expect(t).toMatch(/Пристрої · /)

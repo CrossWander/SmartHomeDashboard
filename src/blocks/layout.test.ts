@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { add, columnsFor, layoutOf, move, nearest, readLayouts, remove, setOption, setStation, setWidth, span, type Placed, type Width } from './layout'
+import { add, columnsFor, layoutOf, move, nearest, placed, readLayouts, remove, setOption, setStation, setWidth, span, type Placed, type Width } from './layout'
 
 const TWELFTHS: Width[] = [3, 4, 6, 8, 9, 12]
 
@@ -96,4 +96,21 @@ test('a quarter is never narrower than a 320 px phone: twelve columns only on th
   expect(columnsFor(1100)).toBe(2)
   expect(columnsFor(600)).toBe(2)
   expect(columnsFor(358)).toBe(1)
+})
+
+const known = () => true
+test('a block’s place and height are read as they are; out of bounds they are as if absent', () => {
+  const one = (p: object) => layoutOf({ v: 2, home: [{ block: 'a', width: 5, ...p } as Placed] }, 'home', known)[0]
+  expect(one({ x: 3, top: 2, h: 9 })).toEqual({ block: 'a', width: 5, x: 3, top: 2, h: 9 })
+  for (const p of [{ x: 12 }, { x: -1 }, { x: 1.5 }, { x: '3' }, { top: -1 }, { top: 61 }, { h: 0 }, { h: 61 }, { h: null }]) expect(one(p)).toEqual({ block: 'a', width: 5 })
+})
+test('every block of a screen has a place or none has: in a mix the missing ones stand at the first column', () => {
+  const list = layoutOf({ v: 2, home: [{ block: 'a', width: 4, x: 3 }, { block: 'b', width: 4, top: 2 }] }, 'home', known)
+  expect(list.map((p) => p.x)).toEqual([3, 0])
+  expect([placed(list), placed([{ block: 'a', width: 4 }])]).toEqual([true, false])
+  expect(layoutOf({ v: 2, home: [{ block: 'a', width: 4 }, { block: 'b', width: 4 }] }, 'home', known)).toEqual([{ block: 'a', width: 4 }, { block: 'b', width: 4 }])
+})
+test('a block of a later version goes, the others keep their places', () => {
+  const home: Placed[] = [{ block: 'a', width: 4, x: 0 }, { block: 'b', width: 4, x: 4, top: 3 }, { block: 'c', width: 4, x: 8, top: 1 }]
+  expect(layoutOf({ v: 2, home }, 'home', (b) => b !== 'b')).toEqual([home[0], home[2]])
 })
