@@ -15,7 +15,7 @@ const past = shallowRef<State[]>([])
 export const draft = computed(() => now.value.list)
 export const canUndo = computed(() => past.value.length > 0)
 export const canReset = computed(() => !now.value.skins)
-/** The list of blocks to add is open. */
+/** The gallery of blocks to add is open. */
 export const adding = ref(false)
 /** For a screen reader: what has just been done. */
 export const said = ref('')

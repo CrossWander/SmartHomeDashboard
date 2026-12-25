@@ -4,18 +4,19 @@
 // to a tall wide one with no hole under it. A list with places stands on twelve columns as place.ts says, each block in a
 // box of whole rows that its card fills. In edit mode it draws the draft, every block in a box of its own at any width:
 // carried by the pointer, changed through its menu or by the keyboard.
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch, type ComponentPublicInstance } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import { stationLabels, useStationInputs } from '../devices/core/overview'
 import { useStations } from '../devices/core/stations'
 import { activeSkin, blockView, placedOn, presets } from '../skins/skins'
-import AddBlock from './AddBlock.vue'
+
 import BlockBody from './BlockBody.vue'
 import BlockMenu, { type SizeChoice } from './BlockMenu.vue'
+import Gallery from './Gallery.vue'
 import { dropIndex } from './drag'
 import { adding, canReset, change, draft, editing, nextKey, rebase, resetEditing, said, say, startEditing, type Draft } from './editing'
 import { follow, longPress } from './gesture'
 import { add, columnsFor, move, nearest, placed, remove, setOption, setStation, span, type Columns, type OptionKey, type Placed, type Screen, type Width } from './layout'
-import { freeze, MOST, moveTo, narrow, pack, ROW as STEP, rowsFor, sizeTo, stack, stepTo, trim, type Need, type Rect } from './place'
+import { freeze, MOST, moveTo, narrow, pack, putNew, ROW as STEP, rowsFor, sizeTo, stack, stepTo, trim, type Need, type Rect } from './place'
 import { BLOCKS } from './registry'
 
 const props = defineProps<{ screen: Screen; mode: 'simple' | 'detail' }>()
@@ -221,8 +222,8 @@ function tell(k: number) {
 async function reveal(k: number) {
   await nextTick()
   const r = rects.value[indexOf(k)]
-  const top = grid.value!.getBoundingClientRect().top + r.y * row.value - 84 // under the bar of edit mode
-  const by = top < 0 ? top : Math.min(top, Math.max(0, top + 84 + r.h * row.value - innerHeight))
+  const top = grid.value!.getBoundingClientRect().top + r.y * row.value - BAR
+  const by = top < 0 ? top : Math.min(top, Math.max(0, top + BAR + r.h * row.value - innerHeight))
   if (by) scrollBy({ top: by, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
 }
 /** Block i in turn `to`; its empty rows were for the place it leaves. */
@@ -408,12 +409,17 @@ async function takeAway(k: number) {
   const next = draft.value[Math.min(i, draft.value.length - 1)]
   ;(next ? cellOf(next.k) : document.querySelector<HTMLElement>('.ebar .plus'))?.focus({ preventScroll: true })
 }
-async function addBlock(block: string) {
-  const skin = activeSkin.value
-  const { w, h, size } = presets(skin, block, {})[0] ?? { w: Math.max(...blockView(skin, block)!.widths) as Width }
+const BAR = 84 // px: the bar of edit mode at the window's top
+/** p, whose card is px tall, in the first place free in view. */
+async function addBlock(p: Placed, px: number) {
   const k = nextKey()
-  commit(add(draft.value, { block, width: w, k, ...(h && { h }), ...(size && { size }), ...(placed(draft.value) && { x: 0 }) }))
-  say(`Додано «${BLOCKS[block].title}»`)
+  if (cols.value === 12) {
+    const { widths, choice } = blockView(activeSkin.value, p.block, p)!
+    const need = { min: Math.min(...widths), rows: rowsFor(Math.max(80, px), gap.value) /* 80: the words in place of an empty one */, folded: BLOCKS[p.block].folded?.(choice) }
+    const from = Math.ceil((BAR - grid.value!.getBoundingClientRect().top) / STEP)
+    commit(putNew(draft.value, needs.value, { ...p, k }, need, Math.max(0, from)))
+  } else commit(add(draft.value, { ...p, k, ...(placed(draft.value) && { x: 0 }) }))
+  say(`Додано «${BLOCKS[p.block].title}»`)
   await nextTick()
   cellOf(k)?.focus({ preventScroll: true })
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))) // measured by then
@@ -440,12 +446,8 @@ function onKey(e: KeyboardEvent, { k }: Item) {
   e.preventDefault()
 }
 
-const adder = ref<ComponentPublicInstance>()
-watch(adding, async (v) => {
-  if (!v) return
-  await nextTick()
-  ;(adder.value?.$el as HTMLElement | undefined)?.scrollIntoView({ block: 'center' })
-})
+/** px: a block so many twelfths wide, on the columns there are. */
+const px = (w: Width) => span(w, cols.value) * cw.value - between.value
 watch(
   on,
   (v) => {
@@ -499,7 +501,7 @@ watch([draft, lift, pull], () => {
     </div>
     <template v-if="on">
       <button type="button" class="ghost under" :disabled="!canReset" @click="resetEditing">Повернути як було</button>
-      <AddBlock ref="adder" v-model:open="adding" :on="items.map((it) => it.p.block)" @add="addBlock" />
+      <Gallery v-if="adding" :screen="screen" :mode="mode" :on="items.map((it) => it.p.block)" :wide="px" @add="addBlock" @close="adding = false" />
       <BlockMenu
         v-if="menu && picked"
         :key="menu.k"

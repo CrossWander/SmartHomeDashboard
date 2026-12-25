@@ -91,7 +91,7 @@ const goFull = () => void document.documentElement.requestFullscreen().catch(() 
         <button type="button" class="ghost" @click="on = false">Скасувати</button>
         <button type="button" class="ghost" @click="reset">Повернути як було</button>
         <button type="button" class="ghost" :aria-label="up ? 'Панель униз' : 'Панель нагору'" @click="up = !up">⇅</button>
-        <AddBlock screen="wall" :on="draft.map((p) => p.block)" @add="addBlock" />
+        <AddBlock :on="draft.map((p) => p.block)" @add="addBlock" />
       </div>
 
       <footer v-else class="note">

@@ -52,6 +52,7 @@ import { layouts, remove, type Placed } from '../blocks/layout'
 import { wallLayout } from '../blocks/wall'
 import { BLOCKS } from '../blocks/registry'
 import BlockMenu from '../blocks/BlockMenu.vue'
+import Gallery from '../blocks/Gallery.vue'
 import { change, draft, editing, resetEditing, startEditing, stopEditing } from '../blocks/editing'
 import HalcyonBar from '../skins/halcyon/HalcyonBar.vue'
 import HalcyonAttention from '../skins/halcyon/HalcyonAttention.vue'
@@ -2385,6 +2386,19 @@ describe('editing a layout', () => {
     expect(phone).not.toMatch(/Малий|Ліворуч|Праворуч/)
     expect(phone).toContain('aria-label="Вище"')
     expect(text(phone)).toMatch(/Станція Поточна Вітальня/)
+  })
+
+  test('the gallery: the blocks the page has not got first, the others marked, none of the wall’s own', async () => {
+    const html = await render(Gallery, { screen: 'home', mode: 'simple', on: ['now', 'ports'], wide: () => 300 })
+    const names = [...html.matchAll(/aria-label="Додати «([^»]*)»"/g)].map((m) => m[1])
+    const grid = Object.values(BLOCKS).filter((b) => !b.screens)
+    expect(names).toHaveLength(grid.length)
+    expect(names.slice(-2)).toEqual(['Зараз', 'Виходи'])
+    expect(names).not.toContain('Годинник')
+    expect(text(html).match(/вже є/g)).toHaveLength(2)
+    expect(text(html)).toMatch(/Зараз вже є Чи є світло, сонце, споживання й заряд усіх станцій/)
+    expect(text(html).match(/зараз порожньо/g)).toHaveLength(grid.length) // seen only where the card is empty (CSS)
+    expect(html).toContain('aria-label="Закрити"')
   })
 
   test('a picked show unfolds the card: folded, it would look the same', () => {

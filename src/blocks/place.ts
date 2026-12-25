@@ -106,6 +106,19 @@ export function moveTo<T extends Placed>(list: T[], needs: Need[], i: number, x:
   return relist(order.map((j) => (j === i ? { ...list[j], x: m.x } : list[j])), order.map((j) => at[j]))
 }
 
+/** A new block, p, put in the first place free from row `from` down, or else under them all; the others stand. */
+export function putNew<T extends Placed>(list: T[], needs: Need[], p: T, need: Need, from: number): T[] {
+  const all = [...list, { ...p, x: 0 }]
+  const n = [...needs, need]
+  const there = stack(list, needs).filter((o) => o.h)
+  const low = Math.max(0, ...there.map((o) => o.y + o.h))
+  const r = box(p, need)
+  for (let y = from; y < low; y++)
+    for (let x = 0; x + r.w <= COLS; x++)
+      if (!there.some((o) => crosses(o, { ...r, x }) && o.y < y + r.h && y < o.y + o.h)) return moveTo(all, n, list.length, x, y)
+  return moveTo(all, n, list.length, 0, low)
+}
+
 /** Block i one cell over; where that does not bring it on, further past the neighbour. The same list — there is nowhere to go. */
 export function stepTo<T extends Placed>(list: T[], needs: Need[], i: number, dx: number, dy: number): T[] {
   const at = stack(list, needs)

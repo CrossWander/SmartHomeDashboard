@@ -19,7 +19,7 @@ async function leave(save: boolean) {
 // By the letter, or by its place on a keyboard that writes no Latin (Ukrainian: «я»).
 const isZ = (e: KeyboardEvent) => e.key.toLowerCase() === 'z' || (e.code === 'KeyZ' && !/^[a-z]$/i.test(e.key))
 function onKey(e: KeyboardEvent) {
-  if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || !isZ(e)) return
+  if (adding.value || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || !isZ(e)) return
   if ((e.target as Element).closest?.('input, textarea, select')) return
   e.preventDefault()
   undo()

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { Placed, Width } from './layout'
-import { freeze, moveTo, narrow, pack, rowsFor, sizeTo, stack, stepTo, trim, type Need, type Rect } from './place'
+import { freeze, moveTo, narrow, pack, putNew, rowsFor, sizeTo, stack, stepTo, trim, type Need, type Rect } from './place'
 
 type Row = [block: string, x: number, width: number, top?: number, h?: number]
 const L = (...rows: Row[]): Placed[] => rows.map(([block, x, width, top, h]) => ({ block, width: width as Width, x, ...(top && { top }), ...(h && { h }) }))
@@ -114,6 +114,31 @@ describe('a step by the arrows', () => {
   })
   test('carried far below everything, it leaves no more empty rows than are kept', () => {
     expect(out(moveTo(A, nA, 3, 8, 200))).toBe('now 0 8 0 0 | sch 8 4 0 0 | dev 0 8 0 0 | bat 8 4 60 0')
+  })
+})
+
+describe('a new block', () => {
+  const list = L(['a', 0, 8], ['b', 0, 12])
+  const n = needs(6, 4)
+  const put = (rows: number, from: number, to = list, need = n) => putNew(to, need, L0(['new', 4])[0], { min: 3, rows }, from)
+  test('stands in the first place free from the row in view, the others stay', () => {
+    expect(out(put(3, 0))).toBe('a 0 8 0 0 | new 8 4 0 0 | b 0 12 0 0')
+    expect(out(put(6, 0))).toBe('a 0 8 0 0 | new 8 4 0 0 | b 0 12 0 0')
+    expect(out(put(2, 3))).toBe('a 0 8 0 0 | new 8 4 3 0 | b 0 12 0 0')
+    expect(at(stack(put(2, 3), needs(6, 2, 4)))).toEqual([[0, 0, 8, 6], [8, 3, 4, 2], [0, 6, 12, 4]])
+  })
+  test('where it does not fit — at the end', () => {
+    expect(out(put(7, 0))).toBe('a 0 8 0 0 | b 0 12 0 0 | new 0 4 0 0')
+    expect(out(put(3, 6))).toBe('a 0 8 0 0 | b 0 12 0 0 | new 0 4 0 0')
+  })
+  test('in the empty rows left above a block it takes from them', () => {
+    expect(out(put(3, 0, L(['low', 0, 12, 9]), needs(4)))).toBe('new 0 4 0 0 | low 0 12 6 0')
+  })
+  test('on an empty page — at its head', () => {
+    expect(out(put(3, 5, [], []))).toBe('new 0 4 0 0')
+  })
+  test('no narrower than its card, with what else it is', () => {
+    expect(putNew(list, n, { block: 'new', width: 4, size: 'compact' }, { min: 6, rows: 3 }, 0).at(-1)).toEqual({ block: 'new', width: 4, size: 'compact', x: 0 })
   })
 })
 

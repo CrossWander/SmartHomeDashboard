@@ -1,14 +1,13 @@
 <script setup lang="ts">
-// «Додати блок»: the tile at the end of the grid in edit mode (on the wall, in its bar), and the catalog it opens: the
-// blocks of this kind of screen, those not on it first.
-import { computed } from 'vue'
+// «Додати блок» in the wall's bar, and the catalog it opens: the wall's blocks, those not on it first. A page has the Gallery.
+import { computed, ref } from 'vue'
 import { BLOCKS } from './registry'
 
-const props = defineProps<{ on: string[]; screen?: 'grid' | 'wall' }>()
+const props = defineProps<{ on: string[] }>()
 const emit = defineEmits<{ add: [id: string] }>()
-const open = defineModel<boolean>('open', { default: false })
+const open = ref(false)
 const catalog = computed(() => {
-  const all = Object.values(BLOCKS).filter((b) => (b.screens ?? ['grid', 'wall']).includes(props.screen ?? 'grid'))
+  const all = Object.values(BLOCKS).filter((b) => (b.screens ?? ['grid', 'wall']).includes('wall'))
   return [...all.filter((b) => !props.on.includes(b.id)), ...all.filter((b) => props.on.includes(b.id))]
 })
 function pick(id: string) {
