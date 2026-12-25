@@ -17,6 +17,7 @@ import Glossary from '../components/Glossary.vue'
 import MetricsTable from '../components/MetricsTable.vue'
 import NowCard from '../components/NowCard.vue'
 import OutagesCard from '../components/OutagesCard.vue'
+import PortsCard from '../components/PortsCard.vue'
 import ScenarioTiles from '../components/ScenarioTiles.vue'
 import ScheduleBlock from '../components/schedule/ScheduleBlock.vue'
 import { SHOWS, SIZES } from '../components/schedule/shows'
@@ -85,6 +86,7 @@ export const BLOCKS: Record<string, BlockDef> = Object.fromEntries(
       { id: 'scenarios', title: 'Сценарії', about: 'Головні сповіщення плитками: увімкнути чи вимкнути дотиком', component: ScenarioTiles, station: false, widths: THIRD },
       { id: 'battery', title: 'Заряд батареї', about: 'Заряд шкалою, на скільки вистачить, вхід, вихід і межа', component: BatteryDial, station: true, needsReading: true, widths: ANY },
       { id: 'flow', title: 'Потоки енергії', about: 'Схема потоків енергії станції', component: StationFlowBlock, station: true, needsReading: true, widths: ANY },
+      { id: 'ports', title: 'Виходи', about: 'Розетки, USB, 12 V і лампа: що увімкнено і скільки бере', component: PortsCard, station: true, needsReading: true, widths: ANY },
       { id: 'outages', title: 'Відключення', about: 'Останні відключення, які бачила станція', component: OutagesCard, station: true, widths: ANY },
       { id: 'glossary', title: 'Словничок', about: 'Що означають слова на сторінці станції', component: Glossary, station: false, widths: ANY },
       { id: 'detailPanel', title: 'Панель показників', about: 'Заряд, вхід, вихід, напруга — плитками', component: DetailPanelBlock, station: true, needsReading: true, widths: WIDE },

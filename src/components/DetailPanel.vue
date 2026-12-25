@@ -4,7 +4,7 @@
 // draw — what the battery really gives over the last 30 minutes, when it is counted; asOf — when the numbers were read.
 import { computed } from 'vue'
 import { storedKWh, type BatteryDraw } from '../devices/core/energy'
-import { CAPACITY_WH } from '../devices/fossibot/energy'
+import { CAPACITY_WH, dcOutW } from '../devices/fossibot/energy'
 import { attentionOf } from '../devices/core/health'
 import { returnMoment } from '../devices/core/powerReturn'
 import type { Settings, Status } from '../devices/fossibot/protocol'
@@ -40,9 +40,7 @@ const outSub = computed(() => {
   const usb = `USB ${trim(usbW)}`
   const ac = s.outputs.ac ? `AC ${s.acOutW}` : 'AC вимк.'
   if (!s.outputs.dc) return [ac, usb].join(' · ')
-  // 12 V has no reading of its own: what is left past the sockets and USB.
-  const dc = Math.max(0, Math.round(s.outTotal - usbW - (s.outputs.ac ? s.acOutW : 0)))
-  return [...(s.outputs.ac ? [ac] : []), `12 V ≈${dc}`, usb].join(' · ')
+  return [...(s.outputs.ac ? [ac] : []), `12 V ≈${dcOutW(s)}`, usb].join(' · ')
 })
 
 const tiles = computed<Tile[]>(() => {

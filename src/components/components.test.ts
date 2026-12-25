@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { createSSRApp, h, nextTick, ref, type Component } from 'vue'
 import { renderToString } from 'vue/server-renderer'
-import { decodeSettings, decodeStatus } from '../devices/fossibot/protocol'
+import { decodeSettings, decodeStatus, type Status } from '../devices/fossibot/protocol'
 import { regsFrom, status } from '../devices/fossibot/fixtures'
 import { rememberReturn } from '../devices/core/runway'
 import { ownSamples } from '../devices/core/ownDraw'
@@ -29,6 +29,7 @@ import ScheduleCard from './ScheduleCard.vue'
 import ScenarioList from './ScenarioList.vue'
 import ScenarioTiles from './ScenarioTiles.vue'
 import BatteryDial from './BatteryDial.vue'
+import PortsCard from './PortsCard.vue'
 import { permission, useScenarios } from '../devices/core/scenarios'
 import SettingsView from './SettingsView.vue'
 import SiteSettingsView from './SiteSettingsView.vue'
@@ -429,6 +430,32 @@ describe('ScenarioTiles', () => {
       telegram.value = { token: '', chat: '', name: '' }
       permission.value = was
     }
+  })
+})
+
+describe('PortsCard', () => {
+  const off = { ac: false, usb: false, dc: false, light: false }
+  const ports = (s: Partial<Status>, o: Record<string, unknown> = {}) => {
+    const st = { ...useStation(), status: ref(status(s)), settings: ref(settings), live: ref(true), lastUpdate: ref(new Date(2026, 11, 24, 15, 19).getTime()), ...o } as unknown as Station
+    return renderToString(createSSRApp({ render: () => h(StationScope, { station: st }, () => h(PortsCard)) }))
+  }
+
+  test('each output: on or off, and what it gives; read only, with no switch', async () => {
+    const html = await ports({ outTotal: 420, acOutW: 405, usbA: [7.5, 0], usbC: [7.5, 0, 0, 0], outputs: { ...off, ac: true, usb: true } })
+    expect(text(html)).toMatch(/Виходи лише читання Розетки 230 V увімкнено 405 W USB увімкнено 15 W 12V Вихід 12 V вимкнено — Лампа вимкнено — Сайт лише дивиться/)
+    expect(html).not.toMatch(/<button|<input|role="switch"/)
+  })
+  test('12 V is what is left over, so about; a lamp calling for help says so', async () => {
+    const all = { outTotal: 432, acOutW: 405, usbA: [15, 0] as [number, number], outputs: { ac: true, usb: true, dc: true, light: true } }
+    expect(text(await ports(all, { settings: ref({ ...settings, lightMode: 'sos' }) }))).toMatch(/Вихід 12 V увімкнено ≈ 12 W Лампа увімкнено · SOS —/)
+    expect(text(await ports(all, { settings: ref(null) }))).toMatch(/Лампа увімкнено —/)
+  })
+  test('old numbers say when they are from, and nothing is lit as if now', async () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 24, 15, 40).getTime() })
+    const html = await ports({ outTotal: 405, acOutW: 405, outputs: { ...off, ac: true } }, { live: ref(false) })
+    vi.useRealTimers()
+    expect(text(html)).toMatch(/Розетки 230 V увімкнено 405 W .*Зв’язку зі станцією немає — це дані на 15:19/)
+    expect(html).not.toMatch(/<li[^>]*class="on"/)
   })
 })
 
@@ -1582,7 +1609,7 @@ describe('Halcyon’s «Огляд»', () => {
       const of = (s: 'station' | 'stationDetail') => SKINS.halcyon.defaults[s]?.map((p) => [p.block, p.width])
       expect(of('station')).toEqual([['flow', 8], ['schedule', 4], ['outages', 4], ['glossary', 12]])
       expect(of('stationDetail')).toEqual([
-        ['flow', 8], ['schedule', 4], ['outages', 4], ['detailPanel', 12], ['stationChart', 8], ['events', 4], ['connection', 4], ['stationSettings', 4],
+        ['flow', 8], ['schedule', 4], ['outages', 4], ['detailPanel', 12], ['stationChart', 8], ['ports', 4], ['events', 4], ['connection', 4], ['stationSettings', 4],
       ])
     })
   })

@@ -12,6 +12,7 @@ export const HALCYON_ICONS = {
   batt: '<rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2M6 10v4M9.5 10v4"/>',
   plug: '<path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4"/>',
   usb: '<rect x="3" y="8" width="18" height="8" rx="2.5"/><path d="M7 12h10"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   bulb: '<path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2V18h6v-1.3c0-.8.4-1.5 1-2A7 7 0 0 0 12 2z"/>',
   bulboff: '<path d="M9 18h6M10 22h4M2 2l20 20M15 15.5V18H9v-1.3c0-.8-.4-1.5-1-2a7 7 0 0 1-2.7-7.2M8.6 3a7 7 0 0 1 9.5 9.6"/>',

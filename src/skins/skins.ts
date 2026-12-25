@@ -50,6 +50,7 @@ export const SKINS: Record<SkinId, Skin> = {
         { block: 'outages', width: 4 },
         { block: 'detailPanel', width: 12 },
         { block: 'stationChart', width: 8 },
+        { block: 'ports', width: 4 },
         { block: 'events', width: 4 },
         { block: 'connection', width: 4 },
         { block: 'stationSettings', width: 4 },
