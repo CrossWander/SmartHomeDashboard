@@ -27,9 +27,10 @@ const draft = ref<WallPlaced[]>([])
 const shown = computed(() => (on.value ? draft.value : wallLayout.value))
 function edit() {
   const r = wall.value!.getBoundingClientRect()
+  const down = wall.value!.querySelector('.page')!.scrollTop // on a phone the button is under the blocks
   const seen = [...wall.value!.querySelectorAll<HTMLElement>('[data-block]')].map((el) => {
     const b = el.getBoundingClientRect()
-    return { block: el.dataset.block!, left: b.left - r.left, top: b.top - r.top, width: b.width, height: b.height }
+    return { block: el.dataset.block!, left: b.left - r.left, top: b.top - r.top + down, width: b.width, height: b.height }
   })
   draft.value = wallLayout.value ?? seedWall(seen, { w: r.width, h: r.height }, activeSkin.value.wall)
   on.value = true

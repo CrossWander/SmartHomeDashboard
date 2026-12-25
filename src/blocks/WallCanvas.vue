@@ -57,7 +57,8 @@ function setStation(i: number, id: string) {
 
 // A wall's own block, fitted: laid out at the box's width divided by the scale and scaled, the largest scale at which
 // it fits. Within a step (0.5 % of the screen) of its own height the box shows it as it is: the box was seeded from it.
-// A block lower than the smallest box (5 %) counts from that box, so it is as it was there and grows smoothly from it.
+// A block lower than the smallest box (5 %) counts from that box, so it is as it was there and grows smoothly from it;
+// a line as wide as its box, which cannot grow, stays as it is.
 const canvas = ref<HTMLElement>()
 const tall = ref(0) // the canvas's height, px: where a block's bar fits
 const fits = new Map<Element, HTMLElement>() // a fitted element by itself and by its box
@@ -81,7 +82,7 @@ function refit(el: HTMLElement) {
       if (ok(m)) lo = m
       else hi = m
     }
-    s = lo * Math.min(1, own / (screen * 0.05))
+    s = Math.max(Math.min(1, lo), lo * Math.min(1, own / (screen * 0.05)))
   }
   el.style.width = `${W / s}px`
   el.style.transform = s === 1 ? '' : `scale(${s})`

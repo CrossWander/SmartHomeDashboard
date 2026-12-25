@@ -14,8 +14,15 @@ describe('the free wall', () => {
     ])
   })
 
-  test('seedWall keeps a part below the fold on the screen', () => {
-    expect(seedWall([{ block: 'wallFlow', left: 0, top: 700, width: 800, height: 60 }], { w: 800, h: 600 })).toEqual([{ block: 'wallFlow', x: 0, y: 90, w: 100, h: 10 }])
+  test('seedWall squeezes a wall taller than the screen into it: no part goes over another', () => {
+    const parts = [
+      { block: 'wallCharge', left: 0, top: 100, width: 800, height: 500 },
+      { block: 'wallSchedule', left: 0, top: 600, width: 800, height: 200 },
+    ]
+    expect(seedWall(parts, { w: 800, h: 600 })).toEqual([
+      { block: 'wallCharge', x: 0, y: 12.5, w: 100, h: 62.5 },
+      { block: 'wallSchedule', x: 0, y: 75, w: 100, h: 25 },
+    ])
   })
 
   test('clampBox keeps a box on the screen', () => {

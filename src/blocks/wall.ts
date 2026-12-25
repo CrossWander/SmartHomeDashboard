@@ -24,11 +24,13 @@ export const MIDDLE = { x: 30, y: 35, w: 40, h: 30 }
 
 /**
  * The parts of today's wall, measured on the screen, as boxes: the first edit starts from what is seen. A block of
- * `every` that draws nothing now (no reading yet) is not lost: it lands in the middle, to be placed.
+ * `every` that draws nothing now (no reading yet) is not lost: it lands in the middle, to be placed. A wall taller than the
+ * screen (a phone, where it scrolls) is squeezed into it whole.
  */
 export function seedWall(parts: { block: string; left: number; top: number; width: number; height: number }[], view: { w: number; h: number }, every: string[] = []): WallPlaced[] {
   const pc = (n: number, of: number) => (n / of) * 100
-  const seen = parts.map((p) => clampBox({ block: p.block, x: pc(p.left, view.w), y: pc(p.top, view.h), w: pc(p.width, view.w), h: pc(p.height, view.h) }))
+  const tall = Math.max(view.h, ...parts.map((p) => p.top + p.height))
+  const seen = parts.map((p) => clampBox({ block: p.block, x: pc(p.left, view.w), y: pc(p.top, tall), w: pc(p.width, view.w), h: pc(p.height, tall) }))
   return [...seen, ...every.filter((id) => !parts.some((p) => p.block === id)).map((block) => ({ block, ...MIDDLE }))]
 }
 

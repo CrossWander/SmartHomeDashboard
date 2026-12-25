@@ -48,7 +48,7 @@
 :root[data-skin='halcyon'] .wall:not(.free) .page > .bar { grid-area: bar; align-self: end; margin-top: calc(14 * var(--u)); }
 :root[data-skin='halcyon'] .wall main > [data-block='wallHeadline'] { grid-area: head; margin-top: calc(22 * var(--u)); }
 :root[data-skin='halcyon'] .wall main > [data-block='wallFlow'] { grid-area: flow; margin-block: calc(10 * var(--u)) calc(22 * var(--u)); }
-:root[data-skin='halcyon'] .wall main > [data-block='wallCharge'] { grid-area: charge; align-self: center; margin-block: calc(22 * var(--u)); }
+:root[data-skin='halcyon'] .wall main > [data-block='wallCharge'] { grid-area: charge; align-self: center; margin-block: calc(16 * var(--u)); }
 :root[data-skin='halcyon'] .wall main > [data-block='wallSchedule'] { --bars: max(40px, calc(56 * var(--s))); grid-area: day; }
 :root[data-skin='halcyon'] .wall:not(.free) footer { grid-area: note; margin-top: calc(22 * var(--u)); }
 
@@ -83,4 +83,36 @@
   :root[data-skin='halcyon'] .wall main > [data-block='wallSchedule'] { --bars: initial; order: 2; }
   :root[data-skin='halcyon'] .wall:not(.free) footer { order: 3; margin-top: 0; }
   :root[data-skin='halcyon'] .wall:not(.free) .tools { order: 4; justify-content: flex-start; align-self: auto; }
+}
+/* A phone on its side: the gaps go first, the date stands beside the clock, the headline and its time in one line, and the
+   stations get half of the width, to be in fewer lines. */
+@container (orientation: landscape) and (max-height: 480px) {
+  :root[data-skin='halcyon'] .wall:not(.free) .page {
+    padding-block: 10px 4px;
+    grid-template:
+      'clock tools tools' auto
+      'bar bar bar' auto
+      'top top charge' minmax(min-content, 1fr)
+      'head head charge' auto
+      'flow flow charge' auto
+      'end end charge' minmax(min-content, 1fr)
+      'day day day' minmax(min-content, var(--day))
+      'note note note' auto / auto minmax(0, 1fr) 46%;
+  }
+  :root[data-skin='halcyon'] .wall:not(.free) .time { display: flex; align-items: center; gap: 12px; }
+  :root[data-skin='halcyon'] body .wall:not(.free) .time span { max-width: 7em; margin: 0; }
+  :root[data-skin='halcyon'] .wall:not(.free) .page > .bar { margin-top: 6px; padding-block: 8px; }
+  :root[data-skin='halcyon'] .wall:not(.free) .whead:not(.none) h1 { font-size: calc(60 * var(--u)); }
+  :root[data-skin='halcyon'] .wall:not(.free) .whead h1 span { display: inline; }
+  :root[data-skin='halcyon'] .wall:not(.free) .whead .next { font-size: max(12px, calc(24 * var(--s))); }
+  :root[data-skin='halcyon'] .wall:not(.free) :is(.whead, .whead .badge, .whead h1) { margin-bottom: 4px; }
+  :root[data-skin='halcyon'] .wall main > [data-block='wallHeadline'] { margin-top: 6px; }
+  :root[data-skin='halcyon'] .wall main > [data-block='wallFlow'] { margin-block: 0 6px; }
+  :root[data-skin='halcyon'] .wall main > [data-block='wallCharge'] { margin-block: 2px 5px; }
+  :root[data-skin='halcyon'] .wall:not(.free) .wcharge:not(.one) .st { padding-block: 0.35em; }
+  :root[data-skin='halcyon'] .wall main > [data-block='wallSchedule'] { padding-block: 0.6em 0.3em; }
+  :root[data-skin='halcyon'] .wall:not(.free) .wsched .head { flex-flow: row wrap; }
+  :root[data-skin='halcyon'] .wall:not(.free) .wsched .head h2 { font-size: 1.2em; }
+  :root[data-skin='halcyon'] .wall:not(.free) .wsched .head p { font-size: 1.1em; }
+  :root[data-skin='halcyon'] .wall:not(.free) footer { margin-top: 3px; }
 }
