@@ -1,0 +1,15 @@
+// The ways the schedule can be shown and how large: what edit mode offers. A new show is a picture taking ShowProps and a
+// line here; the frame around it is ScheduleView's.
+import type { Component } from 'vue'
+import ShowBars from './ShowBars.vue'
+import type { Size } from './types'
+
+export type Show = { id: string; title: string; about: string; picture: Component }
+
+export const SHOWS: Show[] = [{ id: 'bars', title: 'Стовпчики', about: 'година — стовпчик, висота — заряд', picture: ShowBars }]
+
+export const SIZES: { id: Size; title: string; about: string }[] = [
+  { id: 'compact', title: 'Компактно', about: 'стан, малюнок без підписів, найближча проблема' },
+  { id: 'normal', title: 'Звичайно', about: 'малюнок з відсотками, картки відключень' },
+  { id: 'full', title: 'Повністю', about: 'ще факт за день, легенда, завтра' },
+]

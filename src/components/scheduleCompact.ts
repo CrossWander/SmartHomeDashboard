@@ -1,6 +1,7 @@
-// What a card of the schedule says in a line: for Halcyon's compact one, and what the site's own card shares with it.
-import type { Battery, Forecast, Need } from '../devices/core/hourly'
-import { dayClock } from '../devices/core/runway'
+// What a card of the schedule says in a line and what its pictures draw: pure, for the card with a choice of shows and what
+// the site's own card shares with it.
+import type { Battery, DayView, Forecast, Need } from '../devices/core/hourly'
+import { clock, dayClock } from '../devices/core/runway'
 import { when } from '../devices/core/scenarios'
 
 export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
@@ -17,6 +18,25 @@ export function dayPos(t: number, start: number): number {
   if (t >= dayEndOf(start)) return 100
   const d = new Date(t)
   return ((d.getHours() * 60 + d.getMinutes()) / 1440) * 100
+}
+
+const HALF_HOUR = 30 * 60_000
+/** light: by the halves of the hour, as the schedule goes; label: the charge as a number, title: the hour in words. */
+export type HourCell = { t: number; hour: string; light: [boolean, boolean]; soc: number | null; fore: boolean; empty: boolean; label: string; title: string }
+export function hourCells(day: DayView, now: number): HourCell[] {
+  return day.hours.map((h, i) => {
+    const lit = (t: number) => !day.outages.some((o) => o.from <= t && t < o.to)
+    const light: [boolean, boolean] = [lit(h.t), lit(h.t + HALF_HOUR)]
+    const hour = String(i).padStart(2, '0')
+    const fore = h.t > now
+    const till = light[0] === light[1] ? '' : ` до ${clock(new Date(h.t + HALF_HOUR))}`
+    const charge = h.soc === null ? (fore ? 'заряд не рахую' : 'немає даних про заряд') : `${fore ? '≈ ' : ''}${h.soc} %${h.empty ? ', станція розряджена' : ''}`
+    return {
+      t: h.t, hour, light, soc: h.soc, fore, empty: h.empty,
+      label: h.soc === null ? '—' : `${fore ? '≈' : ''}${h.soc}`,
+      title: `${hour}:00 — ${light[0] ? 'світло є' : 'без світла'}${till}, ${charge}`,
+    }
+  })
 }
 
 /** With no hours to show: loading, failed, emergency outages, or no such queue; '' when there are some. */

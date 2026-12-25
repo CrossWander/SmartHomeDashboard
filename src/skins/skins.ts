@@ -2,17 +2,19 @@
 // skin's colours. The user's layout is one for every skin: a skin draws, the user places. (Its top bar is in App.vue: the
 // bars start edit mode, which needs this file.)
 import { computed, type Component } from 'vue'
-import { DEFAULTS, layoutOf, layouts, type Placed, type Screen, type Width } from '../blocks/layout'
+import { DEFAULTS, layoutOf, layouts, type Choice, type Placed, type Screen, type Width } from '../blocks/layout'
 import { BLOCKS, known } from '../blocks/registry'
 import HalcyonAttention from './halcyon/HalcyonAttention.vue'
 import HalcyonDevices from './halcyon/HalcyonDevices.vue'
 import HalcyonEnergyWeek from './halcyon/HalcyonEnergyWeek.vue'
 import HalcyonNow from './halcyon/HalcyonNow.vue'
-import HalcyonScheduleCompact from './halcyon/HalcyonScheduleCompact.vue'
 import { look, type SkinId } from './look'
 
-/** widths: how narrow the skin's card holds; none — as the site's own. */
-export type BlockSkin = { component: Component; widths?: Width[] }
+/**
+ * component: the skin's own card; widths: how narrow it holds; none — as the site's own. choice: how the skin shows a
+ * block that can be shown in several ways, until the user picks.
+ */
+export type BlockSkin = { component?: Component; widths?: Width[]; choice?: Choice }
 export type Skin = { id: SkinId; title: string; blocks: Partial<Record<string, BlockSkin>>; defaults: Partial<Record<Screen, Placed[]>> }
 
 export const SKINS: Record<SkinId, Skin> = {
@@ -21,7 +23,7 @@ export const SKINS: Record<SkinId, Skin> = {
     title: 'Halcyon',
     blocks: {
       now: { component: HalcyonNow, widths: [8, 9, 12] },
-      schedule: { component: HalcyonScheduleCompact, widths: [4, 6, 8, 9, 12] },
+      schedule: { choice: { show: 'bars', size: 'compact' } },
       devices: { component: HalcyonDevices, widths: [6, 8, 9, 12] },
       energyWeek: { component: HalcyonEnergyWeek, widths: [4, 6, 8, 9, 12] },
       attention: { component: HalcyonAttention, widths: [4, 6, 8, 9, 12] },
@@ -42,12 +44,18 @@ export const SKINS: Record<SkinId, Skin> = {
 }
 export const activeSkin = computed(() => SKINS[look.value.skin])
 
-/** How a skin draws a block of the grid; undefined — no such block. */
-export function blockView(skin: Skin, id: string): { component: Component; widths: Width[] } | undefined {
+/**
+ * How a skin draws a block of the grid; undefined — no such block. picked: what the layout keeps of the user's choice; a
+ * value this version does not know (of a later one) is as none.
+ */
+export function blockView(skin: Skin, id: string, picked: Choice = {}): { component: Component; widths: Width[]; choice: Choice } | undefined {
   const widths = known(id)
   if (!widths) return undefined
+  const def = BLOCKS[id]
   const own = skin.blocks[id]
-  return { component: own?.component ?? BLOCKS[id].component, widths: own?.widths ?? widths }
+  const choice: Choice = { ...def.choice, ...own?.choice }
+  for (const o of def.options ?? []) if (o.values.some((v) => v.id === picked[o.key])) choice[o.key] = picked[o.key]
+  return { component: own?.component ?? def.component, widths: def.widthsAt?.(choice) ?? own?.widths ?? widths, choice }
 }
 export const defaultsOf = (skin: Skin, screen: Screen): Placed[] => skin.defaults[screen] ?? DEFAULTS[screen]
 

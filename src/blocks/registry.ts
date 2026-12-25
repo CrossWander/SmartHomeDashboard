@@ -18,7 +18,8 @@ import MetricsTable from '../components/MetricsTable.vue'
 import NowCard from '../components/NowCard.vue'
 import OutagesCard from '../components/OutagesCard.vue'
 import ScenarioTiles from '../components/ScenarioTiles.vue'
-import ScheduleCard from '../components/ScheduleCard.vue'
+import ScheduleBlock from '../components/schedule/ScheduleBlock.vue'
+import { SHOWS, SIZES } from '../components/schedule/shows'
 import StationChart from '../components/StationChart.vue'
 import StationFlowBlock from '../components/StationFlowBlock.vue'
 import StationSettingsCard from '../components/StationSettingsCard.vue'
@@ -27,8 +28,10 @@ import WallCharge from '../components/wall/WallCharge.vue'
 import WallClock from '../components/wall/WallClock.vue'
 import WallFlow from '../components/wall/WallFlow.vue'
 import WallHeadline from '../components/wall/WallHeadline.vue'
-import type { Width } from './layout'
+import type { Choice, OptionKey, Width } from './layout'
 
+/** A choice edit mode offers over a block: its values, each with a line on what it is. */
+export type BlockOption = { key: OptionKey; title: string; values: { id: string; title: string; about: string }[] }
 export type BlockDef = {
   id: string
   /** For the catalog and the bars of edit mode. */
@@ -41,6 +44,11 @@ export type BlockDef = {
   /** Shows a reading: with none yet, a station's block says so instead. */
   needsReading?: boolean
   widths: Width[]
+  /** What the user can pick of it; choice: what is drawn until they or the skin say otherwise. */
+  options?: BlockOption[]
+  choice?: Choice
+  /** Its widths where they hang on the choice. */
+  widthsAt?: (c: Choice) => Width[]
   /** Where it can be placed; none — everywhere. */
   screens?: ('grid' | 'wall')[]
   /** The props of the card: the page's mode, every station. */
@@ -51,6 +59,7 @@ export type BlockDef = {
 // wide grid they keep the wide layout and their numbers overlap. Those are offered no narrower than they hold (measured
 // in Chrome at 1070–1920 px); a narrower width kept from before snaps to the nearest one allowed.
 const ANY: Width[] = [3, 4, 6, 8, 9, 12]
+const THIRD: Width[] = [4, 6, 8, 9, 12]
 const HALF: Width[] = [6, 8, 9, 12]
 const WIDE: Width[] = [9, 12]
 const withMode = ({ mode }: { mode: 'simple' | 'detail' }) => ({ mode })
@@ -60,9 +69,15 @@ export const BLOCKS: Record<string, BlockDef> = Object.fromEntries(
     [
       { id: 'now', title: 'Зараз', about: 'Чи є світло, сонце, споживання й заряд усіх станцій', component: NowCard, station: false, widths: HALF, props: withMode },
       { id: 'attention', title: 'Потребує уваги', about: 'Що зі станціями потребує уваги; коли нічого — не видно', component: AttentionCard, station: false, widths: ANY },
-      { id: 'schedule', title: 'Графік відключень', about: 'Графік ДТЕК і заряд станцій по годинах', component: ScheduleCard, station: false, widths: HALF, props: ({ stations }) => ({ stations, askQueue: true }) },
+      {
+        id: 'schedule', title: 'Графік відключень', about: 'Графік ДТЕК і заряд станцій по годинах', component: ScheduleBlock, station: false, widths: HALF, props: ({ stations }) => ({ stations, askQueue: true }),
+        options: [{ key: 'show', title: 'Показ', values: SHOWS }, { key: 'size', title: 'Вигляд', values: SIZES }],
+        choice: { show: 'rows', size: 'full' },
+        // Only the site's own card needs the room: the others are laid out by their box.
+        widthsAt: (c) => (c.show === 'rows' && c.size === 'full' ? HALF : THIRD),
+      },
       { id: 'devices', title: 'Пристрої', about: 'Картки всіх станцій', component: DevicesSection, station: false, widths: ANY, props: withMode },
-      { id: 'scenarios', title: 'Сценарії', about: 'Головні сповіщення плитками: увімкнути чи вимкнути дотиком', component: ScenarioTiles, station: false, widths: [4, 6, 8, 9, 12] },
+      { id: 'scenarios', title: 'Сценарії', about: 'Головні сповіщення плитками: увімкнути чи вимкнути дотиком', component: ScenarioTiles, station: false, widths: THIRD },
       { id: 'battery', title: 'Заряд батареї', about: 'Заряд шкалою, на скільки вистачить, вхід, вихід і межа', component: BatteryDial, station: true, needsReading: true, widths: ANY },
       { id: 'flow', title: 'Потоки енергії', about: 'Схема потоків енергії станції', component: StationFlowBlock, station: true, needsReading: true, widths: ANY },
       { id: 'outages', title: 'Відключення', about: 'Останні відключення, які бачила станція', component: OutagesCard, station: true, widths: ANY },

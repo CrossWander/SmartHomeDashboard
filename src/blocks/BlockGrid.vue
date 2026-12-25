@@ -31,7 +31,7 @@ const items = computed(() => {
   const many = inputs.value.length > 1
   return (on.value ? draft.value : placedOn(props.screen)).map((p, i) => {
     const def = BLOCKS[p.block]
-    const view = blockView(activeSkin.value, p.block)!
+    const view = blockView(activeSkin.value, p.block, p)!
     // Only on Огляд a block may name a station; the station page shows its own.
     const own = props.screen === 'home' && def.station
     const st = !def.station ? null : own && p.station ? (list.value.find((s) => s.id.value === p.station) ?? null) : current.value
@@ -47,7 +47,7 @@ const items = computed(() => {
       own,
       gone: def.station && !st,
       label: own && many ? name : undefined,
-      cardProps: def.props?.({ mode: props.mode, stations: inputs.value.map((x) => x.st) }) ?? {},
+      cardProps: { ...def.props?.({ mode: props.mode, stations: inputs.value.map((x) => x.st) }), ...view.choice },
     }
   })
 })

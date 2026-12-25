@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import type { DayView, Forecast, Need } from '../devices/core/hourly'
-import { chargeWhy, compactStatus, dayPos, nextNeed, scheduleProblem, seenNote } from './scheduleCompact'
+import { houseForecast, type DayView, type Forecast, type Need } from '../devices/core/hourly'
+import { chargeWhy, compactStatus, dayPos, hourCells, nextNeed, scheduleProblem, seenNote } from './scheduleCompact'
 
 const at = (h: number, m = 0, plus = 0) => new Date(2026, 11, 24 + plus, h, m).getTime()
 const day = (outages: [number, number][], plus = 0): DayView => ({
@@ -12,6 +12,22 @@ const day = (outages: [number, number][], plus = 0): DayView => ({
 const need = (when: string, needs: number, will: number, ok: boolean, tip: string): Need => ({ when, need: needs, will, ok, tip })
 const f = (o: Partial<Forecast>): Forecast => ({ days: [], lead: '', verdict: null, socNext: null, charge: 'ok', socNow: null, seenAt: null, chain: [], chargeBy: null, needs: [], ...o })
 const lasts = (ok: boolean) => ({ ok, head: '', text: '' })
+/** A day of the schedule: its half hours, without light in the hours named. */
+const off = (...hours: [number, number][]) => Array.from({ length: 48 }, (_, i) => !hours.some(([a, b]) => i / 2 >= a && i / 2 < b))
+
+test('an hour cut by an outage is half light', () => {
+  const [d] = houseForecast({ '2026-12-24': off([13.5, 17.5]) }, at(15, 19), false, []).days
+  const c = hourCells(d, at(15, 19))
+  expect([c[12].light, c[13].light, c[16].light, c[17].light]).toEqual([[true, true], [true, false], [false, false], [false, true]])
+  expect(c[13].title).toBe('13:00 — світло є до 13:30, немає даних про заряд')
+  expect(c[17].title).toBe('17:00 — без світла до 17:30, заряд не рахую')
+  expect(c[17].label).toBe('—')
+})
+test('an hour says its charge: as recorded, or ≈ ahead', () => {
+  const c = hourCells({ ...day([]), hours: day([]).hours.map((h) => ({ ...h, soc: 48, empty: h.t > at(20) })) }, at(15, 19))
+  expect([c[15].label, c[15].fore, c[16].label, c[16].fore]).toEqual(['48', false, '≈48', true])
+  expect(c[21].title).toBe('21:00 — світло є, ≈ 48 %, станція розряджена')
+})
 
 describe('compactStatus', () => {
   test('in an outage: without light until it ends, the charge now to the charge then', () => {

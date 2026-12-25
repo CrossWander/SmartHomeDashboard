@@ -4,8 +4,11 @@ import { ref, watch } from 'vue'
 
 /** Twelfths of the page: a quarter, a third, a half, two thirds, three quarters, all of it. */
 export type Width = 3 | 4 | 6 | 8 | 9 | 12
+/** What the user picks of a block that can be shown in several ways: how, and how large. The block names the values. */
+export type OptionKey = 'show' | 'size'
+export type Choice = Partial<Record<OptionKey, string>>
 /** station: the id (Bluetooth name) of the station the block shows; none — the current one. */
-export type Placed = { block: string; width: Width; station?: string }
+export type Placed = { block: string; width: Width; station?: string } & Choice
 export type Screen = 'home' | 'station' | 'stationDetail'
 export type Layouts = { v: 2; home?: Placed[]; station?: Placed[]; stationDetail?: Placed[] }
 
@@ -50,6 +53,8 @@ export function readLayouts(raw: string | null): Layouts {
   return ls
 }
 
+/** Whatever is set, also a value of a later version: what this one can draw is judged when the block is drawn. */
+const choiceOf = (p: Placed): Choice => ({ ...(typeof p.show === 'string' && { show: p.show }), ...(typeof p.size === 'string' && { size: p.size }) })
 /**
  * The blocks of a screen that can be drawn; defaults: what the screen shows until the user changes it. The widths stay as
  * the user set them: how narrow a card holds is each skin's own, and `nearest` fits it when the block is drawn.
@@ -57,7 +62,7 @@ export function readLayouts(raw: string | null): Layouts {
 export function layoutOf(ls: Layouts, screen: Screen, known: (block: string) => boolean, defaults: Placed[] = DEFAULTS[screen]): Placed[] {
   return (ls[screen] ?? defaults).flatMap((p) =>
     typeof p?.block === 'string' && known(p.block)
-      ? [{ block: p.block, width: typeof p.width === 'number' ? p.width : 12, ...(typeof p.station === 'string' ? { station: p.station } : {}) }]
+      ? [{ block: p.block, width: typeof p.width === 'number' ? p.width : 12, ...(typeof p.station === 'string' ? { station: p.station } : {}), ...choiceOf(p) }]
       : [],
   )
 }
@@ -70,6 +75,7 @@ export function move(list: Placed[], from: number, to: number): Placed[] {
   return next
 }
 export const setWidth = (list: Placed[], i: number, width: Width): Placed[] => list.map((p, j) => (j === i ? { ...p, width } : p))
+export const setOption = (list: Placed[], i: number, key: OptionKey, value: string): Placed[] => list.map((p, j) => (j === i ? { ...p, [key]: value } : p))
 export function setStation(list: Placed[], i: number, station?: string): Placed[] {
   return list.map((p, j) => {
     if (j !== i) return p

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { add, columnsFor, layoutOf, move, nearest, readLayouts, remove, setStation, setWidth, span, type Placed, type Width } from './layout'
+import { add, columnsFor, layoutOf, move, nearest, readLayouts, remove, setOption, setStation, setWidth, span, type Placed, type Width } from './layout'
 
 const TWELFTHS: Width[] = [3, 4, 6, 8, 9, 12]
 
@@ -28,6 +28,16 @@ test('a layout from before twelfths keeps every block in place at its width', ()
 test('layoutOf drops unknown blocks and keeps the widths as the user set them', () => {
   const ls = readLayouts(JSON.stringify({ v: 2, home: [{ block: 'x', width: 12 }, { block: 'now', width: 4 }, { width: 6 }, null, { block: 'now' }] }))
   expect(layoutOf(ls, 'home', (b) => b === 'now').map((p) => p.width)).toEqual([4, 12]) // no width at all — the whole row
+})
+
+test('a block’s show and size travel with it, those of a later version too', () => {
+  const home = [{ block: 'schedule', width: 4, show: 'heatmap', size: 'compact' }, { block: 'now', width: 12, show: 7 }] as unknown as Placed[]
+  expect(layoutOf({ v: 2, home }, 'home', () => true)).toEqual([{ block: 'schedule', width: 4, show: 'heatmap', size: 'compact' }, { block: 'now', width: 12 }])
+})
+test('setOption changes one choice of one block and not the input', () => {
+  const was: Placed[] = [{ block: 'schedule', width: 4, show: 'heatmap' }, { block: 'schedule', width: 6 }]
+  expect(setOption(was, 0, 'size', 'full')).toEqual([{ block: 'schedule', width: 4, show: 'heatmap', size: 'full' }, { block: 'schedule', width: 6 }])
+  expect(was[0]).toEqual({ block: 'schedule', width: 4, show: 'heatmap' })
 })
 
 test('nearest: the width a card allows that is closest to the one set', () => {
