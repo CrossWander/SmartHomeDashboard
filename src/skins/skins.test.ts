@@ -28,6 +28,7 @@ test('the schedule is drawn the skin’s way until the user picks; a choice of a
 })
 test('only today’s card needs half a page', () => {
   expect(schedule('classic').widths).toEqual([6, 8, 9, 12])
+  expect(schedule('halcyon', { show: 'rows', size: 'full' }).widths).toEqual([6, 8, 9, 12])
   expect(schedule('classic', { size: 'compact', show: 'bars' }).widths).toEqual([4, 6, 8, 9, 12])
 })
 test('a screen the skin has no layout for gets the site’s', () => {

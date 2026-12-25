@@ -1124,6 +1124,26 @@ describe('Halcyon’s «Огляд»', () => {
       expect(t).toMatch(/Заряд до зараз — як його записав сайт/)
       expect(text(await view('bars', 'full', station(), { '2026-12-24': off([13, 17]) }))).toMatch(/Графік на завтра ДТЕК ще не опублікував/)
     })
+    /** The classes of each cell of a row, in the order of the alphabet. */
+    const cellsOf = (html: string, kind: string) => [...html.matchAll(new RegExp(`<i class="([^"]*\\b${kind}\\b[^"]*)"`, 'g'))].map((m) => m[1].split(' ').sort().join(' '))
+    test('rows, compact: light, fact and charge an hour, with no numbers but the hours', async () => {
+      const html = await view('rows', 'compact', station(), { '2026-12-24': off([13.5, 17]) })
+      expect(text(html)).toMatch(/Без світла до 17:00 41 % → ≈ \d+ % ✓ Світло Факт Заряд 00 /)
+      expect(cellsOf(html, 'light')).toHaveLength(24)
+      expect(cellsOf(html, 'light').slice(12, 15)).toEqual(['light past', 'b light past', 'a b light past']) // from 13:30: half the hour
+      expect(cellsOf(html, 'soc').slice(12, 17)).toEqual(['none soc', 'soc', 'soc', 'soc', 'fore soc'])
+    })
+    test('rows, normal: the charge in numbers, the outages named', async () => {
+      const t = text(await view('rows', 'normal', station()))
+      expect(t).toMatch(/Без світла 13:00–17:00/)
+      expect(t).toMatch(/— 68 \d+ \d+ ≈\d+ ≈\d+ /)
+      expect(t).toMatch(/зараз 41 %/)
+      expect(t).toMatch(/зараз — до 17:00 потрібно ≥ \d+ %/)
+    })
+    test('rows in full are the site’s own card', async () => {
+      const st = station()
+      expect(text(await view('rows', 'full', st))).toBe(text(await show(ScheduleCard, { stations: [st], askQueue: true }, st)))
+    })
     test('folded: the title and the state, whatever the size; compact does not fold', async () => {
       scheduleFolded.value = true
       expect(text(await view('bars', 'full', station()))).toMatch(/черга 14\.1 Без світла до 17:00 41 % → ≈ \d+ % ✓\s*$/)

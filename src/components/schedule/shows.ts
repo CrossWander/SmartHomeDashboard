@@ -2,12 +2,14 @@
 // line here; the frame around it is ScheduleView's.
 import type { Component } from 'vue'
 import ShowBars from './ShowBars.vue'
+import ShowRows from './ShowRows.vue'
 import type { LegendKey, Size } from './types'
 
 export type Show = { id: string; title: string; about: string; picture: Component; legend: LegendKey[] }
 
 export const SHOWS: Show[] = [
   { id: 'bars', title: 'Стовпчики', about: 'година — стовпчик, висота — заряд', picture: ShowBars, legend: ['on', 'off', 'fore', 'none', 'limit'] },
+  { id: 'rows', title: 'Як зараз', about: 'рядки «Світло», «Факт», «Заряд» по годинах', picture: ShowRows, legend: [] },
 ]
 
 export const SIZES: { id: Size; title: string; about: string }[] = [
