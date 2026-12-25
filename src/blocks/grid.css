@@ -1,0 +1,44 @@
+/* The styles of BlockGrid.vue: the page's grid first, then the edit mode. */
+.root { display: flex; flex-direction: column; gap: var(--blocks-gap, 24px); }
+/* The page sets the gap between its sections: --blocks-gap (Огляд's 24 px by default). */
+.blocks { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: var(--blocks-gap, 24px) 12px; }
+.blocks.packed { grid-auto-rows: 4px; grid-auto-flow: dense; row-gap: 0; }
+/* Every block in a box of its own: with places, and in edit mode at any width. */
+.blocks.boxed { display: block; position: relative; }
+.boxed > .cell { position: absolute; }
+/* --hero-h: a height a card asks for of itself is none here, the user sets it. */
+.blocks.free { --hero-h: 0px; }
+/* A card in a box of whole rows fills it to the edge: the rest of the height goes under its content. */
+.filled > .inner:has(> .card) { margin-bottom: calc(var(--extra, 0px) * -1); }
+.filled > .inner:has([data-grows]) { margin-bottom: calc(var(--grow, 0px) * -1); } /* only what this card takes: it may have just come in place of one of the other kind */
+.filled { --beside: max(330px, 45cqi); } /* what stands beside a picture that grows keeps this width: the same height however tall the picture */
+.filled > .inner > :deep(.card:not([data-grows], :has([data-grows]))) { padding-bottom: calc(18px + var(--extra, 0px)) !important; }
+.cell { min-width: 0; }
+/* A block with nothing to say takes no place and no gap; in edit mode it stays, to be moved or taken away. */
+.blocks:not(.editing) > .cell:has(> .box > .inner:empty),
+.blocks:not(.editing) > .cell:has(> .box > .inner > .who:only-child) { display: none; }
+.box, .inner { display: flow-root; }
+
+/* Edit mode: a block a little smaller, pressed and carried as a whole. */
+.editing { --spring: cubic-bezier(0.22, 1.12, 0.36, 1); }
+.editing > .cell { scale: 0.972; border-radius: var(--radius-card); cursor: grab; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: left 0.32s var(--spring), top 0.32s var(--spring), width 0.32s var(--spring), height 0.32s var(--spring), translate 0.32s var(--spring), scale 0.28s var(--spring), opacity 0.2s; }
+.editing > .cell:focus-visible { outline: 2px solid var(--info); outline-offset: 3px; }
+.ph { margin: 0; padding: 16px 18px; color: var(--muted); }
+.empty-ph { display: none; }
+.box:has(> .inner:empty) > .empty-ph, .box:has(> .inner > .who:only-child) > .empty-ph { display: block; }
+.editing > .cell:has(> .box > .inner:empty), .editing > .cell:has(> .box > .inner > .who:only-child) { background: var(--surface); }
+.minus { position: absolute; z-index: 2; left: -8px; top: -8px; width: 28px; height: 28px; min-height: 0; padding: 0; border-radius: 50%; background: #d8dce6; box-shadow: 0 2px 8px rgb(0 0 0 / 40%); transition: opacity 0.22s; }
+.minus::before { content: ''; position: absolute; left: 8px; right: 8px; top: 13px; height: 2.4px; border-radius: 2px; background: #14171f; }
+.minus::after { content: ''; position: absolute; inset: -8px; border-radius: 50%; }
+/* A block that begins with bare words, not a card: over them, not on their first letter. */
+.cell:not(:has(> .box > .inner > .card:first-child, > .box > .inner:empty)) > .minus { top: -24px; }
+.dim { opacity: 0.38; }
+
+/* Carried: it goes with the pointer, over the dots of the grid; where it will land is lit. */
+.editing > .cell.lifted { z-index: 5; scale: 1.025; box-shadow: 0 26px 44px rgb(0 0 0 / 45%); cursor: grabbing; transition: scale 0.28s var(--spring); }
+.lifted .minus { opacity: 0; }
+.free.carrying::before { content: ''; position: absolute; inset: calc(var(--gap) / -2) calc(var(--between) / -2); pointer-events: none; background: radial-gradient(circle, color-mix(in srgb, var(--text) 24%, transparent) 1.1px, transparent 1.7px) calc(var(--cw) / -2) -20px / var(--cw) 40px; }
+.land { position: absolute; border-radius: var(--radius-card); background: color-mix(in srgb, var(--accent) 13%, transparent); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent); }
+.under { display: none; }
+@media (max-width: 600px) { .under { display: block; border-radius: 22px; } }
+@media (prefers-reduced-motion: reduce) { .editing > .cell, .editing > .cell.lifted, .minus { transition: none; } }

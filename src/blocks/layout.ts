@@ -1,6 +1,7 @@
 // What blocks a screen shows, in what order and how wide. Kept as smd-layout: the account and the settings link carry it,
 // like the other settings of the house. Pure apart from `layouts`, which reads and writes the key.
 import { ref, watch } from 'vue'
+import { MOST } from './place'
 
 /** Twelfths of the page. */
 export type Width = 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12
@@ -59,7 +60,7 @@ export function readLayouts(raw: string | null): Layouts {
 
 /** Whatever is set, also a value of a later version: what this one can draw is judged when the block is drawn. */
 const choiceOf = (p: Placed): Choice => ({ ...(typeof p.show === 'string' && { show: p.show }), ...(typeof p.size === 'string' && { size: p.size }) })
-const MOST = 60 // rows: a taller block, or more empty ones above it, is a broken number
+
 const whole = (v: unknown, from: number, to: number): v is number => Number.isInteger(v) && (v as number) >= from && (v as number) <= to
 const placeOf = (p: Placed) => ({ ...(whole(p.x, 0, 11) && { x: p.x }), ...(whole(p.top, 1, MOST) && { top: p.top }), ...(whole(p.h, 1, MOST) && { h: p.h }) })
 /** Whether the user has put the blocks of a list in their places. */
@@ -79,22 +80,22 @@ export function layoutOf(ls: Layouts, screen: Screen, known: (block: string) => 
 /** Of the widths a card allows, the one closest to the one set. */
 export const nearest = (widths: Width[], want: Width): Width => widths.reduce((best, w) => (Math.abs(w - want) < Math.abs(best - want) ? w : best))
 
-export function move(list: Placed[], from: number, to: number): Placed[] {
+export function move<T>(list: T[], from: number, to: number): T[] {
   const next = list.slice()
   next.splice(to, 0, ...next.splice(from, 1))
   return next
 }
-export const setWidth = (list: Placed[], i: number, width: Width): Placed[] => list.map((p, j) => (j === i ? { ...p, width } : p))
-export const setOption = (list: Placed[], i: number, key: OptionKey, value: string): Placed[] => list.map((p, j) => (j === i ? { ...p, [key]: value } : p))
-export function setStation(list: Placed[], i: number, station?: string): Placed[] {
+export const setWidth = <T extends Placed>(list: T[], i: number, width: Width): T[] => list.map((p, j) => (j === i ? { ...p, width } : p))
+export const setOption = <T extends Placed>(list: T[], i: number, key: OptionKey, value: string): T[] => list.map((p, j) => (j === i ? { ...p, [key]: value } : p))
+export function setStation<T extends Placed>(list: T[], i: number, station?: string): T[] {
   return list.map((p, j) => {
     if (j !== i) return p
     const { station: _, ...rest } = p
-    return station ? { ...rest, station } : rest
+    return (station ? { ...rest, station } : rest) as T
   })
 }
-export const add = (list: Placed[], p: Placed): Placed[] => [...list, p]
-export const remove = (list: Placed[], i: number): Placed[] => list.filter((_, j) => j !== i)
+export const add = <T extends Placed>(list: T[], p: T): T[] => [...list, p]
+export const remove = <T>(list: T[], i: number): T[] => list.filter((_, j) => j !== i)
 
 export type Columns = 1 | 2 | 12
 /** Columns a block takes: its twelfths on the widest grid; of two, a third or a quarter takes one, a wider block both. */

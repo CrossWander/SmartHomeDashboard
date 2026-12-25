@@ -48,10 +48,11 @@ import StationView from './StationView.vue'
 import WallView from './WallView.vue'
 import ConnectionInfo from './ConnectionInfo.vue'
 import StationScope from '../blocks/StationScope.vue'
-import { layouts, remove, setOption, type Placed } from '../blocks/layout'
+import { layouts, remove, type Placed } from '../blocks/layout'
 import { wallLayout } from '../blocks/wall'
 import { BLOCKS } from '../blocks/registry'
-import { draft, editing, resetEditing, startEditing, stopEditing } from '../blocks/editing'
+import BlockMenu from '../blocks/BlockMenu.vue'
+import { change, draft, editing, resetEditing, startEditing, stopEditing } from '../blocks/editing'
 import HalcyonBar from '../skins/halcyon/HalcyonBar.vue'
 import HalcyonAttention from '../skins/halcyon/HalcyonAttention.vue'
 import HalcyonDevices from '../skins/halcyon/HalcyonDevices.vue'
@@ -2183,17 +2184,16 @@ describe('Огляд from blocks', () => {
       const drawn = text(await render(HomeView, { mode: 'simple' }))
       expect(drawn).toMatch(/намальовано скіном/)
       expect(drawn).not.toMatch(/Пристрої · /)
-      startEditing('home')
-      // The skin's card holds only the whole row: the bar offers no other width. The one set stays, for the other skin.
-      expect(await render(HomeView, { mode: 'simple' })).not.toMatch(/aria-label="Ширина «Пристрої»"/)
-      stopEditing(true)
+      // The skin's card holds only the whole row; the width set stays, for the other skin.
       look.value = CLASSIC
       expect(text(await render(HomeView, { mode: 'simple' }))).toMatch(/Пристрої · /)
       expect(layouts.value.home).toEqual([{ block: 'devices', width: 6 }])
-      // Nothing saved: the skin's own layout, and «Повернути як було» comes back to it.
+      // «Повернути як було» comes back to the skin's own layout.
       look.value = { ...DEFAULT_LOOK, skin: 'halcyon' }
       startEditing('home')
       resetEditing()
+      stopEditing(true)
+      expect(layouts.value).toEqual({ v: 2 })
       const t = text(await render(HomeView, { mode: 'simple' }))
       expect(t).toMatch(/Сонце/)
       expect(t).not.toMatch(/намальовано скіном/)
@@ -2234,7 +2234,7 @@ describe('Огляд from blocks', () => {
     layouts.value = { v: 2, home: [{ ...plain[0], x: 0, h: 12 }, { ...plain[1], x: 8, top: 3 }] }
     const html = await render(HomeView, { mode: 'simple' })
     expect(text(html)).toBe(said)
-    expect(html).toMatch(/class="free blocks"/)
+    expect(html).toMatch(/class="[^"]*\bfree\b[^"]*blocks"/)
   })
 
   test('with places, a block of a station this device has not got is not drawn', async () => {
@@ -2317,29 +2317,76 @@ describe('editing a layout', () => {
     expect(await render(HomeBar, { mode: 'simple', page: 'energy', editable: null })).not.toContain('Змінити розкладку')
   })
 
-  test('edit mode gives every block its bar', async () => {
+  test('in edit mode every block is one thing to press, with a button to take it away', async () => {
     startEditing('home')
-    expect(editing.value).toBe('home')
     const html = await render(HomeView, { mode: 'simple' })
     for (const t of ['Зараз', 'Потребує уваги', 'Графік відключень', 'Пристрої']) {
-      expect(html).toContain(`aria-label="Посунути «${t}» раніше"`)
+      const cell = html.match(new RegExp(`<div[^>]*role="group"[^>]*aria-label="${t}"[^>]*>|<div[^>]*aria-label="${t}"[^>]*role="group"[^>]*>`))
+      expect(cell?.[0], t).toContain('tabindex="0"')
       expect(html).toContain(`aria-label="Прибрати «${t}»"`)
     }
-    expect(text(html)).toMatch(/Готово .*Скасувати .*Повернути як було/)
-    expect(text(html)).toMatch(/Додати блок/)
+    expect(html).not.toContain('Ширина')
+    expect(html).not.toContain('Посунути')
+    expect(html.match(/ inert/g)).toHaveLength(4) // what is in the blocks is not pressed
+    stopEditing(false)
+    expect(await render(HomeView, { mode: 'simple' })).not.toMatch(/role="group"[^>]*tabindex|Прибрати «| inert/)
   })
 
-  test('edit mode offers how the schedule is shown and how large, with a line on each', async () => {
+  test('the bar of edit mode stands in place of the page’s own, in both skins', async () => {
+    const WORDS = /Додати блок .*Крок назад .*Повернути як було .*Скасувати .*Готово/
+    for (const [bar, own] of [[HomeBar, /Енергія/], [HalcyonBar, /Стіна/]] as const) {
+      const before = text(await render(bar, { mode: 'simple', page: 'home', editable: 'home' }))
+      expect(before).toMatch(own)
+      expect(before).not.toMatch(/Готово/)
+      startEditing('home')
+      const html = await render(bar, { mode: 'simple', page: 'home', editable: 'home' })
+      expect(text(html)).toMatch(WORDS)
+      expect(html).not.toContain('Змінити розкладку')
+      expect(html).not.toContain('aria-label="Деталі"')
+      // «Огляд» edited, another page on screen: the page's own bar.
+      expect(text(await render(bar, { mode: 'simple', page: 'energy', editable: null }))).not.toMatch(/Готово/)
+      stopEditing(false)
+    }
     startEditing('home')
-    const html = await render(HomeView, { mode: 'simple' })
-    const t = text(html)
-    expect(t).toMatch(/Показ: як зараз .*Стовпчики година — стовпчик, висота — заряд .*Як зараз рядки «Світло», «Факт», «Заряд» по годинах/)
-    expect(t).toMatch(/Вигляд: повністю .*Компактно стан, малюнок без підписів, найближча проблема .*Звичайно .*Повністю ще факт за день, легенда, завтра/)
-    expect(t.match(/Показ:/g)).toHaveLength(1) // the schedule alone has a choice
-    expect([...html.matchAll(/aria-pressed="true"[^>]*><b[^>]*>([^<]*)/g)].map((m) => m[1])).toEqual(['Як зараз', 'Повністю'])
-    draft.value = setOption(draft.value, 2, 'show', 'bars')
-    expect(text(await render(HomeView, { mode: 'simple' }))).toMatch(/Показ: стовпчики .*Вигляд: повністю/)
+    expect(text(await render(HomeBar, { mode: 'simple', page: 'home', editable: 'home' }))).not.toMatch(/Енергія|Деталі/)
+    const hal = await render(HalcyonBar, { mode: 'simple', page: 'home', editable: 'home' })
+    expect(hal).toContain('class="rail"')
+    expect(hal).not.toContain('Швидкий перехід')
   })
+
+  test('nothing to take back, nothing to put back: the buttons say so', async () => {
+    const off = async () => [...(await render(HomeBar, { mode: 'simple', page: 'home', editable: 'home' })).matchAll(/<button([^>]*)>/g)].map((m) => / disabled/.test(m[1]))
+    startEditing('home')
+    expect(await off()).toEqual([false, true, true, false, false])
+    change(remove(draft.value, 0))
+    expect(await off()).toEqual([false, false, false, false, false])
+  })
+
+  test('the menu of a block: sizes, choices with a line on each, its station, its place', async () => {
+    const menu = (o: Record<string, unknown> = {}) =>
+      render(BlockMenu, {
+        title: 'Графік відключень',
+        sizes: [{ title: 'Малий', w: 4, h: undefined, on: true }, { title: 'Середній', w: 8, h: 18, on: false }],
+        options: BLOCKS.schedule.options!.map((x) => ({ ...x, value: x.key === 'show' ? 'rows' : 'full' })),
+        across: true,
+        at: { left: 0, top: 0, right: 400, bottom: 300, width: 400, height: 300 },
+        ...o,
+      })
+    const html = await menu()
+    const t = text(html)
+    expect(t).toMatch(/^ ?Графік відключень Малий Середній Показ .*Вигляд .*Місце .*Прибрати ?$/)
+    expect(t).toMatch(/Стовпчики година — стовпчик, висота — заряд .*Як зараз рядки «Світло», «Факт», «Заряд» по годинах/)
+    expect(t).toMatch(/Компактно стан, малюнок без підписів, найближча проблема .*Звичайно .*Повністю ще факт за день, легенда, завтра/)
+    expect([...html.matchAll(/<button[^>]*aria-pressed="true"[^>]*>(.*?)<\/button>/g)].map((m) => text(m[1]).trim().split(' ')[0])).toEqual(['Малий', 'Як', 'Повністю'])
+    for (const a of ['ліворуч', 'вище', 'нижче', 'праворуч']) expect(html).toContain(`aria-label="${a[0].toUpperCase()}${a.slice(1)}"`)
+    expect(html).not.toContain('Станція')
+    // Fewer columns: only its turn; a phone: no sizes. With stations to pick from — the present one or a named one.
+    const phone = await menu({ sizes: [], across: false, stations: [{ id: 'POWER-0084', name: 'Вітальня' }], station: 'POWER-0084' })
+    expect(phone).not.toMatch(/Малий|Ліворуч|Праворуч/)
+    expect(phone).toContain('aria-label="Вище"')
+    expect(text(phone)).toMatch(/Станція Поточна Вітальня/)
+  })
+
   test('a picked show unfolds the card: folded, it would look the same', () => {
     scheduleFolded.value = true
     BLOCKS.schedule.picked!()
@@ -2361,11 +2408,11 @@ describe('editing a layout', () => {
 
   test('Скасувати leaves the saved layout as it was, Готово keeps the draft', () => {
     startEditing('home')
-    draft.value = remove(draft.value, 0)
+    change(remove(draft.value, 0))
     stopEditing(false)
     expect(layouts.value).toEqual({ v: 2 })
     startEditing('home')
-    draft.value = remove(draft.value, 0)
+    change(remove(draft.value, 0))
     stopEditing(true)
     expect(layouts.value.home?.map((p) => p.block)).toEqual(['attention', 'schedule', 'devices'])
     expect(editing.value).toBe(null)

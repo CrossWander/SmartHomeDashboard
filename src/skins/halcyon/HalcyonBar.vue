@@ -1,8 +1,10 @@
 <script setup lang="ts">
 // Halcyon's way round the site: a rail of the sections at the window's left with the account at its foot, pills to where
 // one goes most over the page, and the page's own buttons at the right. On a phone the rail is a bar at the bottom, and
-// the name with the buttons is the top row. The clock is in «Зараз». Same props as HomeBar: App.vue swaps the two.
+// the name with the buttons is the top row. The clock is in «Зараз». Same props as HomeBar: App.vue swaps the two. While
+// the blocks are edited the bar of edit mode takes the row, on a phone the whole of the skin's own; the rail stays.
 import { computed } from 'vue'
+import EditBar from '../../blocks/EditBar.vue'
 import { editing, startEditing } from '../../blocks/editing'
 import type { Screen } from '../../blocks/layout'
 import AccountButton from '../../components/AccountButton.vue'
@@ -19,6 +21,8 @@ const ICONS = { home: 'home', energy: 'bolt', devices: 'list', rooms: 'rooms', s
 const SHORT: Partial<Record<string, string>> = { site: 'Налашт.' } // five under one another's elbows on a phone
 const section = computed(() => (props.page === 'device' ? 'devices' : props.page))
 
+const edits = computed(() => !!props.editable && editing.value === props.editable)
+
 const { current, select } = useStations()
 const inputs = useStationInputs()
 const stations = computed(() => {
@@ -28,20 +32,21 @@ const stations = computed(() => {
 </script>
 
 <template>
-  <header class="hbar">
+  <EditBar v-if="edits" />
+  <header class="hbar" :class="{ edits }">
     <a class="logo" href="#" aria-label="Розумний дім — на Огляд"><span class="mark"><HalcyonIcon name="house" /></span><b>Розумний дім</b></a>
     <nav class="rail" aria-label="Розділи">
       <a v-for="n in NAV" :key="n.id" :href="n.href" :aria-label="n.label" :title="n.label" :aria-current="section === n.id ? 'page' : undefined">
         <HalcyonIcon :name="ICONS[n.id]" /><span>{{ SHORT[n.id] ?? n.label }}</span>
       </a>
     </nav>
-    <nav class="pills" aria-label="Швидкий перехід">
+    <nav v-if="!edits" class="pills" aria-label="Швидкий перехід">
       <a class="twice" href="#" :aria-current="page === 'home' ? 'page' : undefined">Огляд</a>
       <a v-for="s in stations" :key="s.st.id.value!" href="#station" :aria-current="page === 'device' && s.st === current ? 'page' : undefined" @click="select(s.st)">{{ s.name }}</a>
       <a class="twice" href="#energy" :aria-current="page === 'energy' ? 'page' : undefined">Енергія</a>
       <a href="#wall">Стіна</a>
     </nav>
-    <div class="tools">
+    <div v-if="!edits" class="tools">
       <button type="button" class="rb" aria-label="Деталі" title="Деталі — усі цифри" :aria-pressed="mode === 'detail'" @click="mode = mode === 'detail' ? 'simple' : 'detail'">
         <HalcyonIcon name="sliders" />
       </button>
@@ -49,11 +54,9 @@ const stations = computed(() => {
       <button
         v-if="editable"
         type="button"
-        class="rb"
+        class="rb pencil"
         aria-label="Змінити розкладку"
         title="Змінити розкладку"
-        :aria-pressed="editing === editable"
-        :disabled="editing === editable"
         @click="startEditing(editable)"
       >
         <HalcyonIcon name="pen" />
@@ -65,6 +68,7 @@ const stations = computed(() => {
 
 <style scoped>
 .hbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.hbar.edits { display: contents; } /* what is left of it stands at the window's side */
 a { text-decoration: none; }
 a:focus-visible { outline-offset: -2px; }
 
@@ -96,6 +100,7 @@ a:focus-visible { outline-offset: -2px; }
 
 @media (max-width: 600px) {
   .hbar { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px 6px; }
+  .hbar.edits { display: none; }
   /* One line high, wrapping: a name that has no room beside the buttons drops out of sight whole. */
   .logo { position: static; display: flex; flex-wrap: wrap; gap: 8px; justify-self: start; height: 36px; overflow: hidden; }
   .logo b { display: block; font: 700 16px/36px var(--display); white-space: nowrap; }

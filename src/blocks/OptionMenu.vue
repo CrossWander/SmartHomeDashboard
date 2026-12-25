@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// One choice in the bar over a block («Показ: стовпчики»): a menu of its values, each with a line on what it is. A native
+// One choice in a block's menu («Показ — Стовпчики»): a list of its values, each with a line on what it is. A native
 // popover: Esc and a click outside close it, and the focus goes back to the button. Placed by hand under the button: not
 // every browser can anchor it, and at a phone's edge it has to step aside.
 import { ref, useId } from 'vue'
@@ -11,7 +11,7 @@ const emit = defineEmits<{ pick: [id: string] }>()
 const id = useId()
 const button = ref<HTMLElement>()
 const menu = ref<HTMLElement>()
-const chosen = () => props.values.find((v) => v.id === props.value)?.title.toLowerCase() ?? ''
+const chosen = () => props.values.find((v) => v.id === props.value)?.title ?? ''
 // A browser without popovers (iOS 16, old Firefox): a plain select, without the lines.
 const noPopover = typeof HTMLElement !== 'undefined' && !('showPopover' in HTMLElement.prototype)
 
@@ -35,7 +35,7 @@ function place(e: Event) {
     <option v-for="v in values" :key="v.id" :value="v.id">{{ title }}: {{ v.title.toLowerCase() }}</option>
   </select>
   <template v-else>
-    <button ref="button" type="button" class="ghost pick" :popovertarget="id" :aria-label="`${title}: ${chosen()}, «${of}»`">{{ title }}: {{ chosen() }}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7" /></svg></button>
+    <button ref="button" type="button" class="pick" :popovertarget="id" :aria-label="`${title}: ${chosen().toLowerCase()}`">{{ title }}<span>{{ chosen() }}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg></span></button>
     <div :id="id" ref="menu" popover class="menu" role="group" :aria-label="`${title} «${of}»`" :style="at" @toggle="place">
       <button v-for="v in values" :key="v.id" type="button" :popovertarget="id" popovertargetaction="hide" :aria-pressed="v.id === value" @click="emit('pick', v.id)">
         <b>{{ v.title }}</b><small>{{ v.about }}</small>
@@ -45,10 +45,11 @@ function place(e: Event) {
 </template>
 
 <style scoped>
-.pick { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--bg); color: var(--text); font-size: 14px; font-weight: 400; text-align: left; }
+.pick { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: 10px; padding: 0; border-radius: 8px; background: transparent; color: var(--text); font-size: 14.5px; font-weight: 400; text-align: left; }
+.pick span { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); }
 .pick svg { flex: none; }
-.pick:has(+ .menu:popover-open) { border-color: var(--accent); }
-select { min-height: 44px; max-width: 100%; padding: 0 8px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--bg); color: var(--text); font-size: 14px; }
+.pick:has(+ .menu:popover-open) span { color: var(--accent-text); }
+select { flex: 1; min-height: 40px; min-width: 0; padding: 0 8px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--bg); color: var(--text); font-size: 14px; }
 .menu { position: absolute; inset: auto; margin: 0; width: min(330px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow-y: auto; padding: 6px; border-radius: 14px; background: var(--surface-solid); border: 1px solid var(--line-2); color: var(--text); box-shadow: 0 12px 32px rgb(0 0 0 / 45%); }
 .menu:popover-open { display: flex; flex-direction: column; }
 .menu button { display: block; min-height: 44px; padding: 9px 12px; border-radius: 9px; background: transparent; color: var(--text); font-weight: 400; text-align: left; }

@@ -5,6 +5,8 @@ import type { Placed, Width } from './layout'
 
 /** px: a row together with the gap under it. */
 export const ROW = 40
+/** Rows: a taller block, or more empty ones above it, is a broken number. */
+export const MOST = 60
 const COLS = 12
 /** In columns and rows. */
 export type Rect = { x: number; y: number; w: number; h: number }
@@ -78,17 +80,23 @@ function settle(m: Rect, i: number, was: Rect[], y = (j: number, lowest: number)
   return at
 }
 
-/** Block i put down at column x, row y. The same list — it stands where it stood. */
-export function moveTo<T extends Placed>(list: T[], needs: Need[], i: number, x: number, y: number): T[] {
+/** Where block i, put down at column x, row y, comes to stand, and the others as they stand without it: those under it close up. */
+function landing(list: Placed[], needs: Need[], i: number, x: number, y: number): { own: Rect; m: Rect; others: Rect[] } {
   const own = stack(list, needs)[i]
   const m = { ...own, x: Math.min(Math.max(0, x), COLS - own.w), y: Math.max(0, y) }
-  if (m.x === own.x && m.y === own.y) return list
-  // The others as they stand without it: those under it close up.
   const others = stack(list.filter((_, j) => j !== i), needs.filter((_, j) => j !== i))
+  if (m.x === own.x && m.y === own.y) return { own, m, others }
   // Over the lower half of a block it stands under it, over the upper half in its place, over nothing right there.
   const met = others.filter((o) => o.h && crosses(o, m) && o.y <= m.y)
   const upper = met.filter((o) => o.y + o.h / 2 > m.y)
   m.y = Math.max(...met.filter((o) => !upper.includes(o)).map((o) => o.y + o.h), Math.min(m.y, ...upper.map((o) => o.y)))
+  m.y = Math.min(m.y, under(m, others.filter((o) => o.y + o.h <= m.y)) + MOST)
+  return { own, m, others }
+}
+
+/** Block i put down at column x, row y. The same list — it stands where it stood. */
+export function moveTo<T extends Placed>(list: T[], needs: Need[], i: number, x: number, y: number): T[] {
+  const { own, m, others } = landing(list, needs, i, x, y)
   if (m.x === own.x && m.y === own.y) return list
   const at = settle(m, i, [...others.slice(0, i), m, ...others.slice(i)])
   // In the list it goes where it is read: from the top down, from left to right.
@@ -96,6 +104,18 @@ export function moveTo<T extends Placed>(list: T[], needs: Need[], i: number, x:
   const k = order.findIndex((j) => at[j].y > m.y || (at[j].y === m.y && at[j].x > m.x))
   order.splice(k < 0 ? order.length : k, 0, i)
   return relist(order.map((j) => (j === i ? { ...list[j], x: m.x } : list[j])), order.map((j) => at[j]))
+}
+
+/** Block i one cell over; where that does not bring it on, further past the neighbour. The same list — there is nowhere to go. */
+export function stepTo<T extends Placed>(list: T[], needs: Need[], i: number, dx: number, dy: number): T[] {
+  const at = stack(list, needs)
+  const own = at[i]
+  const low = Math.max(...at.map((r) => r.y + r.h))
+  for (let [x, y] = [own.x + dx, own.y + dy]; x >= 0 && x + own.w <= COLS && y >= 0 && y <= low; x += dx, y += dy) {
+    const { m } = landing(list, needs, i, x, y)
+    if (dx || (m.y - own.y) * dy > 0) return moveTo(list, needs, i, x, y)
+  }
+  return list
 }
 
 /** Block i made w columns by h rows, its left edge at x; h within its content — by its content. */

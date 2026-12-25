@@ -11,6 +11,7 @@ export const NAV = [
 <script setup lang="ts">
 // The top bar of every page but the wall (mockup 1): the name, the sections, the level of detail, the theme, the account, the clock.
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import EditBar from '../blocks/EditBar.vue'
 import { editing, startEditing } from '../blocks/editing'
 import type { Screen } from '../blocks/layout'
 import LookButton from '../skins/LookButton.vue'
@@ -33,7 +34,8 @@ const date = computed(() => DATE.format(now.value))
 </script>
 
 <template>
-  <header class="bar">
+  <EditBar v-if="editable && editing === editable" />
+  <header v-else class="bar">
     <div class="left">
       <div class="brand">
         <svg width="30" height="28" viewBox="40 56 432 400" aria-hidden="true"><path d="M256 92 L436 254 H392 V416 H120 V254 H76 Z" fill="#6AA8FF" stroke="#6AA8FF" stroke-width="36" stroke-linejoin="round" /><path d="M284 176 L196 300 H252 L230 388 L320 252 H264 Z" fill="#F2B84B" stroke="#F2B84B" stroke-width="14" stroke-linejoin="round" /></svg>Розумний дім
@@ -53,11 +55,9 @@ const date = computed(() => DATE.format(now.value))
       <button
         v-if="editable"
         type="button"
-        class="theme"
+        class="theme pencil"
         aria-label="Змінити розкладку"
         title="Змінити розкладку"
-        :aria-pressed="editing === editable"
-        :disabled="editing === editable"
         @click="startEditing(editable)"
       >
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="M13.5 6.5l4 4" /></svg>
@@ -79,7 +79,7 @@ nav a[aria-current='page'] { background: var(--raised); color: var(--text); font
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 0 16px 0 12px; border-radius: 22px; background: transparent; color: var(--text); border: 1px solid var(--line-2); }
 .chip[aria-pressed='true'] { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); }
 .right :deep(.theme) { display: inline-flex; align-items: center; justify-content: center; width: 44px; padding: 0; background: transparent; color: var(--text-2); border: 1px solid var(--line); border-radius: 12px; }
-.right :deep(.theme[aria-pressed='true']) { background: var(--raised); color: var(--text); }
+
 /* A phone with the pencil too: the buttons closer, so the date stays on one line. */
 @media (max-width: 400px) { .right.tight { gap: 8px; } }
 .clock { text-align: right; font-size: 13px; color: var(--muted); line-height: 1.3; }

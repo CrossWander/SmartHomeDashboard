@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { Placed, Width } from './layout'
-import { freeze, moveTo, pack, rowsFor, sizeTo, stack, trim, type Need, type Rect } from './place'
+import { freeze, moveTo, pack, rowsFor, sizeTo, stack, stepTo, trim, type Need, type Rect } from './place'
 
 type Row = [block: string, x: number, width: number, top?: number, h?: number]
 const L = (...rows: Row[]): Placed[] => rows.map(([block, x, width, top, h]) => ({ block, width: width as Width, x, ...(top && { top }), ...(h && { h }) }))
@@ -87,6 +87,33 @@ describe('moving', () => {
   })
 })
 
+describe('a step by the arrows', () => {
+  test('a cell; one that would change nothing goes on past the neighbour', () => {
+    expect(out(stepTo(A, nA, 2, 0, -1))).toBe('dev 0 8 0 0 | now 0 8 0 0 | sch 8 4 0 0 | bat 8 4 0 0')
+    expect(stepTo(A, nA, 3, -1, 0).find((p) => p.block === 'bat')!.x).toBe(7)
+    expect(out(stepTo(A, nA, 0, 0, 1))).toBe('sch 8 4 0 0 | dev 0 8 0 0 | bat 8 4 0 0 | now 0 8 0 0')
+    expect(out(stepTo(A, nA, 3, 0, 1))).toBe('now 0 8 0 0 | sch 8 4 0 0 | bat 8 4 1 0 | dev 0 8 0 0')
+  })
+  test('up is never down: across two columns of blocks too', () => {
+    const list = L(['now', 0, 8], ['sch', 8, 4], ['bat', 8, 4], ['scn', 7, 4], ['dev', 0, 8])
+    const need = needs(12, 6, 11, 7, 7)
+    expect(stack(list, need)[3].y).toBe(17)
+    const up = stepTo(list, need, 3, 0, -1)
+    expect(out(up)).toBe('now 0 8 0 0 | sch 8 4 0 0 | scn 7 4 0 0 | bat 8 4 0 0 | dev 0 8 0 0')
+    expect(stack(up, needs(12, 6, 7, 11, 7))[2].y).toBe(12)
+  })
+  test('at the edge the list stays the same', () => {
+    expect(stepTo(A, nA, 0, -1, 0)).toBe(A)
+    expect(stepTo(A, nA, 0, 0, -1)).toBe(A)
+    expect(stepTo(A, nA, 1, 1, 0)).toBe(A)
+    const low = L(['a', 0, 4, 60])
+    expect(stepTo(low, needs(4), 0, 0, 1)).toBe(low)
+  })
+  test('carried far below everything, it leaves no more empty rows than are kept', () => {
+    expect(out(moveTo(A, nA, 3, 8, 200))).toBe('now 0 8 0 0 | sch 8 4 0 0 | dev 0 8 0 0 | bat 8 4 60 0')
+  })
+})
+
 describe('sizing', () => {
   test('it stays where it is; a neighbour it runs into goes under it, those under it follow', () => {
     expect(out(sizeTo(A, nA, 0, { x: 0, w: 12, h: 8 }))).toBe('now 0 12 0 0 | sch 8 4 0 0 | dev 0 8 0 0 | bat 8 4 0 0')
@@ -121,7 +148,11 @@ test('random moves and sizes: no overlap, the sized one stays and nobody above i
       const [k, was] = [list[i].k, by(list)]
       const own = was.get(k)!
       let next: D[]
-      if (R(2)) next = moveTo(list, N(list), i, R(12), R(40))
+      if (R(3) === 0) {
+        const by = R(2) ? 1 : -1
+        next = stepTo(list, N(list), i, 0, by)
+        if (next !== list) expect((by * (stack(next, N(next))[next.findIndex((p) => p.k === k)].y - own.y)) > 0, `step ${t}.${u}`).toBe(true)
+      } else if (R(2)) next = moveTo(list, N(list), i, R(12), R(40))
       else {
         const w = 3 + R(10)
         if (own.x + Math.max(w, need[k].min) > 12) continue
