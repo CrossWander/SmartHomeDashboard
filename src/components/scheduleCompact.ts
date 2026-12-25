@@ -39,6 +39,28 @@ export function hourCells(day: DayView, now: number): HourCell[] {
   })
 }
 
+/** A stretch of light or of an outage; open: what is published ends here, not the light or the outage. */
+export type Run = { from: number; to: number; light: boolean; open: boolean }
+/** The days published as one row of runs, joined over midnight. */
+export function lightRuns(days: DayView[]): Run[] {
+  const runs: Run[] = []
+  const add = (from: number, to: number, light: boolean) => {
+    const last = runs.at(-1)
+    if (from >= to) return
+    if (last?.light === light) last.to = to
+    else runs.push({ from, to, light, open: false })
+  }
+  let t = days[0]?.start ?? 0
+  for (const o of days.flatMap((d) => d.outages)) {
+    add(t, o.from, true)
+    add(o.from, o.to, false)
+    t = o.to
+  }
+  if (days.length) add(t, dayEndOf(days.at(-1)!.start), true)
+  if (runs.length) runs.at(-1)!.open = true
+  return runs
+}
+
 /** With no hours to show: loading, failed, emergency outages, or no such queue; '' when there are some. */
 export function scheduleProblem(state: string, queue: string, fetched: boolean, hasDays: boolean): string {
   if (state === 'no-queue') return `У графіку ДнЕМ немає черги ${queue}.`

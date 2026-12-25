@@ -56,7 +56,10 @@ import HalcyonDevices from '../skins/halcyon/HalcyonDevices.vue'
 import HalcyonEnergyWeek from '../skins/halcyon/HalcyonEnergyWeek.vue'
 import HalcyonNow from '../skins/halcyon/HalcyonNow.vue'
 import ScheduleBlock from './schedule/ScheduleBlock.vue'
+import ShowList from './schedule/ShowList.vue'
 import { SHOWS, SIZES } from './schedule/shows'
+import { compactStatus } from './scheduleCompact'
+import { houseForecast } from '../devices/core/hourly'
 import LookPanel from '../skins/LookPanel.vue'
 import { DEFAULT_LOOK, look } from '../skins/look'
 import { SKINS, blockView } from '../skins/skins'
@@ -1157,6 +1160,53 @@ describe('Halcyon’s «Огляд»', () => {
       expect(t).toMatch(/Без світла 13:00–17:00 .*зараз 41 % 00 01 02 .*факт/)
       expect(t).not.toMatch(/≈\d+ ≈\d+/)
       expect(t).toMatch(/зараз — до 17:00 потрібно ≥ \d+ %/)
+    })
+    /** Each row of the list: its classes and what it says. */
+    const rowsOf = (html: string) => [...html.matchAll(/<li class="([^"]*\brun)"[^>]*>(.*?)<\/li>/gs)].map((m) => [m[1].split(' ').slice(0, -1).sort().join(' '), text(m[2]).trim()])
+    test('the list, compact: now with its charge, then the next two', async () => {
+      const html = await view('list', 'compact', station())
+      expect(text(html)).toMatch(/13:\d\d–17:00 Без світла зараз · 41 % → ≈ \d+ % ✓ 17:00–00:00 Світло 7 год завтра 00:00–02:00 Без світла потрібно ≥ \d+ %/)
+      expect(rowsOf(html).map((r) => r[0])).toEqual(['now off', 'on', 'off short'])
+      expect(html).toMatch(/style="width:5[78]\./) // 139 of 240 minutes gone
+      expect(html).not.toMatch(/class="state"/) // the first row says it
+      expect(text(html)).toMatch(/Завтра 00:00–02:00 — зарядіть до/) // what to do about the nearest trouble, as in every show
+    })
+    test('the list, normal: all that is published, with what to do in its own rows', async () => {
+      const html = await view('list', 'normal', station())
+      const rows = rowsOf(html)
+      expect(rows.map((r) => r[0])).toEqual(['now off', 'on', 'off short', 'on'])
+      expect(rows[0][1]).toMatch(/^13:00–17:00 Без світла зараз · 41 % → ≈ \d+ % · ще 1 год 41 хв ✓$/)
+      expect(rows[2][1]).toMatch(/^завтра 00:00–02:00 Без світла потрібно ≥ (\d+) %, буде ≈ \d+ % · зарядіть до \1 % до 00:00 .*✗$/)
+      expect(rows[3][1]).toBe('завтра з 02:00 Світло далі графіка ще немає')
+      expect(html).not.toMatch(/class="needs"/)
+    })
+    test('the list with only today published says the schedule goes no further', async () => {
+      expect(text(await view('list', 'compact', station(), { '2026-12-24': off([13, 17]) }))).toMatch(/з 17:00 Світло далі графіка ще немає/)
+    })
+    test('the list, full: the chosen day whole, the past dimmed; the outage begins when the stations saw it', async () => {
+      const html = await view('list', 'full', station(), { '2026-12-24': off([4, 6], [14, 17], [22, 24]), '2026-12-25': off([0, 2]) })
+      expect(rowsOf(html).map((r) => [r[0], r[1].replace(/(год|хв) .*/, '$1')])).toEqual([
+        ['on past', '00:00–04:00 Світло за графіком · 4 год'], ['off past', '04:00–06:00 Без світла за графіком · 2 год'], ['on past', '06:00–14:00 Світло за графіком · 8 год'],
+        ['now off', expect.stringMatching(/^13:00–17:00 Без світла зараз · /)], ['on', '17:00–22:00 Світло 5 год'], [expect.stringMatching(/^off/), expect.stringMatching(/^22:00–02:00 Без світла потрібно/)],
+      ])
+      expect(text(html)).not.toMatch(/станції бачили/) // nothing of the fact is drawn, so nothing to name
+    })
+    test('the list, tomorrow: a run begun today says so, one over midnight is in both days', async () => {
+      const day = houseForecast({ '2026-12-24': off([13, 17], [22, 24]), '2026-12-25': off([0, 2]) }, new Date(2026, 11, 24, 15, 19).getTime(), false, [])
+      const props = { day: day.days[1], now: new Date(2026, 11, 24, 15, 19).getTime(), f: day, limit: null, status: compactStatus(day, 0), size: 'full', fact: null, nowTag: 'зараз' }
+      expect(rowsOf(await render(ShowList, props)).map((r) => r[1])).toEqual(['сьогодні 22:00–02:00 Без світла 4 год', 'завтра з 02:00 Світло далі графіка ще немає'])
+    })
+    test('a number and its sign stay on one line', async () => {
+      expect(await view('list', 'normal', station())).toMatch(/≥\u00a0\d+\u00a0%, буде ≈\u00a0\d+\u00a0%/)
+    })
+    test('the list with light now: until when, the charge by then, and the mark on the outage it is about', async () => {
+      const st = Object.assign(station(), { status: ref(status({ soc: 62, gridHz: 50, acIn: 300, inTotal: 300, outTotal: 200, minutesToFull: 300 })) })
+      const rows = rowsOf(await view('list', 'compact', st, { '2026-12-24': off([18, 20]), '2026-12-25': off([0, 2]) }))
+      expect(rows[0]).toEqual(['now on', expect.stringMatching(/^00:00–18:00 Світло зараз · 62 % → ≈ \d+ % · ще 2 год 41 хв$/)])
+      expect(rows[1][1]).toMatch(/^18:00–20:00 Без світла потрібно ≥ \d+ %, буде ≈ \d+ % ✓$/)
+    })
+    test('the list with no station on line: by the schedule, how long each lasts', async () => {
+      expect(rowsOf(await view('list', 'compact')).map((r) => r[1])).toEqual(['13:00–17:00 Без світла зараз за графіком · ще 1 год 41 хв', '17:00–00:00 Світло 7 год', 'завтра 00:00–02:00 Без світла 2 год'])
     })
     test('folded: the title and the state, whatever the size; compact does not fold', async () => {
       scheduleFolded.value = true

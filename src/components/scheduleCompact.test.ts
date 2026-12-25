@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { houseForecast, type DayView, type Forecast, type Need } from '../devices/core/hourly'
-import { chargeWhy, compactStatus, dayPos, hourCells, nextNeed, scheduleProblem, seenNote } from './scheduleCompact'
+import { clock } from '../devices/core/runway'
+import { chargeWhy, compactStatus, dayPos, hourCells, lightRuns, nextNeed, scheduleProblem, seenNote } from './scheduleCompact'
 
 const at = (h: number, m = 0, plus = 0) => new Date(2026, 11, 24 + plus, h, m).getTime()
 const day = (outages: [number, number][], plus = 0): DayView => ({
@@ -9,7 +10,7 @@ const day = (outages: [number, number][], plus = 0): DayView => ({
   hours: Array.from({ length: 24 }, (_, h) => ({ t: at(h, 0, plus), light: !outages.some(([a, b]) => h >= a && h < b), soc: 50, empty: false })),
   outages: outages.map(([a, b]) => ({ from: at(a, 0, plus), to: at(b, 0, plus), title: '' })),
 })
-const need = (when: string, needs: number, will: number, ok: boolean, tip: string): Need => ({ when, need: needs, will, ok, tip })
+const need = (when: string, needs: number, will: number, ok: boolean, tip: string): Need => ({ from: 0, to: 0, when, need: needs, will, ok, tip })
 const f = (o: Partial<Forecast>): Forecast => ({ days: [], lead: '', verdict: null, socNext: null, charge: 'ok', socNow: null, seenAt: null, chain: [], chargeBy: null, needs: [], ...o })
 const lasts = (ok: boolean) => ({ ok, head: '', text: '' })
 /** A day of the schedule: its half hours, without light in the hours named. */
@@ -27,6 +28,15 @@ test('an hour says its charge: as recorded, or ≈ ahead', () => {
   const c = hourCells({ ...day([]), hours: day([]).hours.map((h) => ({ ...h, soc: 48, empty: h.t > at(20) })) }, at(15, 19))
   expect([c[15].label, c[15].fore, c[16].label, c[16].fore]).toEqual(['48', false, '≈48', true])
   expect(c[21].title).toBe('21:00 — світло є, ≈ 48 %, станція розряджена')
+})
+
+const runsOf = (days: Record<string, boolean[]>) => lightRuns(houseForecast(days, at(15, 19), false, []).days).map((r) => [clock(new Date(r.from)), clock(new Date(r.to)), r.light, r.open])
+test('runs of light and outages, one over midnight; the end of what is published is open', () => {
+  expect(runsOf({ '2026-12-24': off([13.5, 17], [22, 24]), '2026-12-25': off([0, 2]) })).toEqual([
+    ['00:00', '13:30', true, false], ['13:30', '17:00', false, false], ['17:00', '22:00', true, false], ['22:00', '02:00', false, false], ['02:00', '00:00', true, true],
+  ])
+  expect(runsOf({ '2026-12-24': off([0, 24]) })).toEqual([['00:00', '00:00', false, true]])
+  expect(runsOf({})).toEqual([])
 })
 
 describe('compactStatus', () => {

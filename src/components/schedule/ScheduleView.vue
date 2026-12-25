@@ -55,6 +55,7 @@ const legend = computed(() => {
     none: hours.some((h) => h.soc === null),
     limit: limit.value !== null,
   }
+  if (!drawn.value.legend.length) return []
   const seenKinds = new Set(factToday.value?.segments.map((g) => FACT[g.kind]))
   return [...drawn.value.legend.filter((k) => there[k] !== false), ...Object.values(FACT).filter((k) => seenKinds.has(k))]
 })
@@ -83,7 +84,7 @@ const legend = computed(() => {
     <QueueForm v-else-if="!compact && asking" @close="editing = false" />
     <p v-if="queue && problem" class="say">{{ problem }}</p>
     <template v-else-if="queue">
-      <div v-if="compact || folded" class="state">
+      <div v-if="folded || (compact && !drawn.ownState)" class="state">
         <b>{{ status.title }}</b>
         <span v-if="status.pill" class="pill" :class="{ bad: !status.pill.ok }">{{ status.pill.text }}</span>
       </div>
@@ -96,9 +97,9 @@ const legend = computed(() => {
           <button v-for="(d, i) in f.days" :key="d.start" type="button" :aria-pressed="view === d" @click="dayIdx = i">{{ d.label }}</button>
         </div>
         <component :is="drawn.picture" v-bind="picture" />
-        <ScheduleLegend v-if="full" :keys="legend" :limit="limit" />
+        <ScheduleLegend v-if="full && legend.length" :keys="legend" :limit="limit" />
         <p v-if="full && factToday" class="fact">{{ factToday.text }}</p>
-        <ul v-if="!compact && f.needs.length" class="needs">
+        <ul v-if="!compact && !drawn.ownNeeds && f.needs.length" class="needs">
           <li v-for="n in f.needs" :key="n.when" :class="{ short: !n.ok }">
             <small>{{ n.when }}</small>
             <b>потрібно {{ n.need > 100 ? 'понад 100 %' : `≥ ${n.need} %` }}</b>

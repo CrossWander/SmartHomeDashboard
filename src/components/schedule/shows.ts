@@ -2,15 +2,18 @@
 // line here; the frame around it is ScheduleView's.
 import type { Component } from 'vue'
 import ShowBars from './ShowBars.vue'
+import ShowList from './ShowList.vue'
 import ShowRows from './ShowRows.vue'
 import ShowStrip from './ShowStrip.vue'
 import type { LegendKey, Size } from './types'
 
-export type Show = { id: string; title: string; about: string; picture: Component; legend: LegendKey[] }
+/** legend: what the picture draws, for full's legend; none: nothing to name. ownState, ownNeeds: it says the state (compact), what each outage needs, itself. */
+export type Show = { id: string; title: string; about: string; picture: Component; legend: LegendKey[]; ownState?: boolean; ownNeeds?: boolean }
 
 export const SHOWS: Show[] = [
   { id: 'bars', title: 'Стовпчики', about: 'година — стовпчик, висота — заряд', picture: ShowBars, legend: ['on', 'off', 'fore', 'none', 'limit'] },
   { id: 'rows', title: 'Як зараз', about: 'рядки «Світло», «Факт», «Заряд» по годинах', picture: ShowRows, legend: [] },
+  { id: 'list', title: 'Список', about: 'відрізки світла й відключень підряд', picture: ShowList, legend: [], ownState: true, ownNeeds: true },
   { id: 'strip', title: 'Смуга', about: 'лише світло по годинах, найменше місця', picture: ShowStrip, legend: ['on', 'off'] },
 ]
 

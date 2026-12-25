@@ -82,8 +82,8 @@ export type Forecast = {
   /** «На кожне відключення»: the one now and those ahead in the published days; empty when the charge is not counted. */
   needs: Need[]
 }
-/** An outage: the house's charge it needs at its start (down to the discharge limits), what there will be, %; tip: when short. */
-export type Need = { when: string; need: number; will: number; ok: boolean; tip: string }
+/** An outage (the one now from now on): the house's charge it needs at its start (down to the discharge limits), what there will be, %; tip: when short. */
+export type Need = { from: number; to: number; when: string; need: number; will: number; ok: boolean; tip: string }
 
 /**
  * Whether the station was in the socket the last time the schedule had power and the site recorded it: the grid seen
@@ -377,6 +377,8 @@ export function houseForecast(
       const charge = !now && need <= 100 ? `зарядіть${many && bad ? ` станцію «${bad.b.name}»` : ''} до ${need} % до ${clock(new Date(start))}` : ''
       const keep = load >= 10 ? `тримайте${charge && !on ? '' : ' навантаження'}${on} до ${load} W` : ''
       return {
+        from: start,
+        to: end,
         when: now ? `зараз — до ${dayClock(new Date(end), nowMs)}` : `${dayWord(start)} ${clock(new Date(start))}–${clock(new Date(end))}`,
         need,
         will: many && bad ? Math.round(bad.soc[idx(start)]) : house(start),
