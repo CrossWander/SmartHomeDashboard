@@ -9,6 +9,8 @@ import HalcyonDevices from './halcyon/HalcyonDevices.vue'
 import HalcyonEnergyWeek from './halcyon/HalcyonEnergyWeek.vue'
 import HalcyonNow from './halcyon/HalcyonNow.vue'
 import HalcyonOutages from './halcyon/HalcyonOutages.vue'
+import HalcyonWallCharge from './halcyon/HalcyonWallCharge.vue'
+import HalcyonWallFlow from './halcyon/HalcyonWallFlow.vue'
 import HalcyonWallHead from './halcyon/HalcyonWallHead.vue'
 import { look, type SkinId } from './look'
 
@@ -42,6 +44,8 @@ export const SKINS: Record<SkinId, Skin> = {
       stationChart: { choice: { show: 'marked' } },
       events: { choice: { show: 'dots' } },
       wallHeadline: { component: HalcyonWallHead },
+      wallCharge: { component: HalcyonWallCharge },
+      wallFlow: { component: HalcyonWallFlow },
     },
     wall: WALL,
     defaults: {

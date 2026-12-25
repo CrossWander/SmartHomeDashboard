@@ -42,7 +42,7 @@ function seenAt(t: number, nowMs: number): string {
 }
 const TWO_DAYS = 48 * 60
 const pct = (v: number) => String(v).replace('.', ',')
-const ago = (i: Input) => {
+export const ago = (i: Input) => {
   const min = i.lastUpdate === null ? null : Math.floor((i.now - i.lastUpdate) / MIN)
   return min === null ? null : min < 1 ? 'щойно' : `${formatDuration(min)} тому`
 }

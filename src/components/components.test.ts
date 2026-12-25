@@ -2312,7 +2312,9 @@ describe('the wall from blocks', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 11, 15, 15, 19))
-    vi.stubGlobal('document', { documentElement: {} }) // no full screen in Node
+    // No full screen in Node; a change of the look is put on <html> once there is a document.
+    vi.stubGlobal('document', { documentElement: { dataset: {}, style: Object.assign([], { setProperty: () => {}, removeProperty: () => {} }) } })
+    vi.stubGlobal('requestAnimationFrame', () => 0)
   })
   afterEach(() => vi.useRealTimers())
 
@@ -2345,7 +2347,7 @@ describe('the wall from blocks', () => {
     try {
       const html = await render(WallView, {})
       expect([...html.matchAll(/data-block="(\w+)"/g)].map((m) => m[1])).toEqual(SKINS.halcyon.wall)
-      expect(text(html)).toMatch(/^ 15:19 вівторок, 15 грудня Змінити Вийти Від станції Світла немає Коли повернеться — невідомо /)
+      expect(text(html)).toMatch(/^ 15:19 вівторок, 15 грудня Змінити Вийти Від станції Світла немає Коли повернеться — невідомо 62 % FOSSiBOT F2400 вистачить до 16:50 віддає 420 W Станція віддає 420 W · отримує 35 W Торкніться/)
       expect(html).toMatch(/class="wall mood-off/)
       wallLayout.value = [{ block: 'wallHeadline', x: 0, y: 0, w: 100, h: 20 }]
       expect(text(await render(WallView, {}))).toMatch(/Від станції Світла немає Коли повернеться — невідомо/)
@@ -2353,6 +2355,44 @@ describe('the wall from blocks', () => {
       wallLayout.value = null
       st.status.value = was
       st.state.value = wasState
+    }
+  })
+
+  test('Halcyon’s wall: a card with a dial per station; one lost says when its charge is from, one from the cloud is current', async () => {
+    look.value = { ...DEFAULT_LOOK, skin: 'halcyon' }
+    const { list } = useStations()
+    const st = useStation()
+    const one = (id: string, more: object = {}) =>
+      ({ ...st, id: ref<string | null>(id), deviceName: ref<string | null>(id), status: ref(status({ soc: 62, outTotal: 420, inTotal: 35, minutesLeft: 91 })), live: ref(true), state: ref('connected'), ...more }) as unknown as Station
+    const wall = async (...stations: Station[]) => {
+      list.value = stations
+      return render(WallView, {})
+    }
+    try {
+      const two = await wall(one('POWER-0084'), one('POWER-0099'))
+      expect(text(two)).toMatch(/62 % POWER-0084 вистачить до 16:50 віддає 420 W 62 % POWER-0099 вистачить до 16:50 віддає 420 W Станції віддають 840 W · отримують 70 W/)
+      expect(two.match(/<line/g)).toHaveLength(2 * 61)
+
+      const lost = text(await wall(one('POWER-0084', { live: ref(false), state: ref('reconnecting'), lastUpdate: ref(new Date(2026, 11, 15, 15, 7).getTime()) })))
+      expect(lost).toMatch(/62 % FOSSiBOT F2400 немає зв’язку дані 12 хв тому Торкніться/)
+      expect(lost).not.toMatch(/вистачить|віддає/)
+
+      expect(text(await wall(one('POWER-0084', { state: ref('idle'), source: ref('cloud') })))).toMatch(/62 % FOSSiBOT F2400 вистачить до 16:50/)
+    } finally {
+      list.value = []
+    }
+  })
+  test('Halcyon’s wall with no station yet has no card of one', async () => {
+    look.value = { ...DEFAULT_LOOK, skin: 'halcyon' }
+    const { state } = useStation()
+    const was = state.value
+    state.value = 'idle'
+    try {
+      const html = await render(WallView, {})
+      expect(text(html)).toMatch(/Станцій ще немає/)
+      expect(html).not.toMatch(/data-block="wall(Charge|Flow)"/)
+    } finally {
+      state.value = was
     }
   })
 

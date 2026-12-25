@@ -38,9 +38,10 @@
 /* Upright: one under another; on a phone the page scrolls and its buttons are last. */
 @container (orientation: portrait) {
   :root[data-skin='halcyon'] .wall .tools { flex-wrap: wrap; justify-content: flex-end; }
-  :root[data-skin='halcyon'] .wall main { display: flex; justify-content: space-evenly; gap: calc(18 * var(--u)); }
+  :root[data-skin='halcyon'] .wall main { display: flex; justify-content: flex-start; gap: calc(18 * var(--u)); }
+  :root[data-skin='halcyon'] .wall main > [data-block='wallHeadline'] { margin-top: auto; }
   :root[data-skin='halcyon'] .wall main > [data-block='wallFlow'] { margin-top: calc(-8 * var(--u)); }
-  :root[data-skin='halcyon'] .wall main > [data-block='wallCharge'] { align-self: stretch; }
+  :root[data-skin='halcyon'] .wall main > [data-block='wallCharge'] { order: 1; align-self: stretch; margin-block: auto; }
 }
 @container (orientation: portrait) and (max-width: 599px) {
   :root[data-skin='halcyon'] .wall .page { gap: 18px; padding: 22px 18px 18px; }
