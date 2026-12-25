@@ -84,5 +84,6 @@ export default defineConfig({
       },
     }),
   ],
-  test: { environment: 'node' },
+  // Styles are empty in tests; station.css is read by its own.
+  test: { environment: 'node', css: { include: [/station\.css/] } },
 })

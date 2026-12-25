@@ -348,6 +348,16 @@ describe('LineChart', () => {
     test('a station on line has no hatch at the end: its last minute is written only when the next one begins', async () => {
       expect(hatched(await chart(minutes([0, 58]), { to: to + 5000 }))).toEqual([])
     })
+    test('with a reading a minute the last one is up to 4 minutes old: no hatch either', async () => {
+      expect(hatched(await chart(minutes([0, 59]), { to: to + 2.9 * M }))).toEqual([])
+      expect(hatched(await chart(minutes([0, 59]), { to: to + 3.5 * M }))).toHaveLength(1)
+    })
+    test('what the picture shows by the hatch at the end is said too: the last value is not of now', async () => {
+      const said = (html: string) => html.match(/<svg[^>]*aria-label="([^"]*)"/)![1]
+      expect(said(await chart(minutes([0, 10])))).toMatch(/останнє значення 50 [^;]*; останні 50 хв даних немає$/)
+      expect(said(await chart(minutes([0, 59])))).not.toMatch(/немає/)
+      expect(said(await chart(minutes([0, 10]), { marks: false }))).not.toMatch(/немає/)
+    })
     test('now is at the right edge, and no time label under it', async () => {
       const at = { from: from + 3 * M, to: to + 3 * M } // 12:00 is at 562 px, under the word
       const html = await chart(minutes([3, 62]), at)
@@ -495,6 +505,7 @@ describe('PortsCard', () => {
     const html = await ports({ outTotal: 420, acOutW: 405, usbA: [7.5, 0], usbC: [7.5, 0, 0, 0], outputs: { ...off, ac: true, usb: true } })
     expect(text(html)).toMatch(/Виходи лише читання Розетки 230 V увімкнено 405 W USB увімкнено 15 W 12V Вихід 12 V вимкнено — Лампа вимкнено — Сайт лише дивиться/)
     expect(html).not.toMatch(/<button|<input|role="switch"/)
+    expect(html).toMatch(/aria-hidden="true"[^>]*>(?:<!--[^>]*-->)*12V/) // its name says it
   })
   test('12 V is what is left over, so about; a lamp calling for help says so', async () => {
     const all = { outTotal: 432, acOutW: 405, usbA: [15, 0] as [number, number], outputs: { ac: true, usb: true, dc: true, light: true } }
@@ -822,6 +833,9 @@ describe('OutagesCard', () => {
   test('in parts: when and how long, the charge, what the battery gave and where it went', () => {
     expect(outageParts(o, now)).toEqual({ when: 'Сьогодні 08:00–12:00', long: '4 год', soc: '90 → 71 %', kwh: '0,39 kWh', split: '0,20 приладам, ~0,19 — на саму станцію', going: false })
     expect(outageParts({ ...o, ownKWh: null }, now)).toMatchObject({ kwh: '0,20 kWh', split: 'лише приладам' })
+    // The site was closed for a part of it: the charge lost then went to both.
+    expect(outageParts({ ...o, mixed: true, ownKWh: null }, now)).toMatchObject({ kwh: '0,20 kWh', split: 'приладам і самій станції' })
+    expect(outageParts({ ...o, mixed: true }, now)).toMatchObject({ kwh: '0,39 kWh', split: 'приладам і самій станції' })
     expect(outageParts({ ...o, end: null, minutes: 300 }, now)).toMatchObject({ when: 'Сьогодні з 08:00', long: 'триває 5 год', going: true })
     const night = { ...o, start: new Date(2026, 11, 7, 22, 10).getTime(), end: new Date(2026, 11, 8, 1, 30).getTime(), minutes: 200 }
     expect(outageParts(night, now).when).toBe('Вчора 22:10–сьогодні 01:30')
@@ -1637,7 +1651,8 @@ describe('Halcyon’s «Огляд»', () => {
 
     test('its header: what it runs on, what it is, when updated; the tabs as pills, the locked one last', async () => {
       const html = await page()
-      expect(text(html)).toMatch(/FOSSiBOT F2400 Працює від батареї 2,05 kWh · Bluetooth · лише читання оновлено щойно/)
+      expect(text(html)).toMatch(/FOSSiBOT F2400 Працює від батареї 2,05 kWh · Bluetooth POWER-0084 · лише читання оновлено щойно/)
+      expect(text(await page({ mode: 'simple' }))).toMatch(/2,05 kWh · Bluetooth · лише читання/)
       expect(html).not.toMatch(/class="back"/) // the pills over the page lead everywhere
       const tabs = (h: string) => text(h.match(/<nav[^>]*aria-label="Розділи пристрою".*?<\/nav>/s)![0]).trim()
       expect(tabs(html)).toMatch(/^Огляд Історія Налаштування Показники · \d+ Діагностика Керування$/)
@@ -1648,7 +1663,7 @@ describe('Halcyon’s «Огляд»', () => {
       const low = text(await page({}, heard({ status: ref(status({ soc: 15, outTotal: 200, minutesLeft: 50 })) })))
       expect(low).toMatch(/Потребує уваги .*Сяде менш ніж за годину/)
       const cloud = text(await page({}, heard({ source: ref('cloud') })))
-      expect(cloud).toMatch(/2,05 kWh · лише читання з хмари · оновлено о 15:19/)
+      expect(cloud).toMatch(/2,05 kWh · POWER-0084 · лише читання з хмари · оновлено о 15:19/)
       const lost = text(await page({}, heard({ state: ref('reconnecting'), live: ref(false) })))
       expect(lost).toMatch(/Немає зв’язку .*Дані менш ніж хвилину тому/)
       expect(lost).not.toMatch(/оновлено/)

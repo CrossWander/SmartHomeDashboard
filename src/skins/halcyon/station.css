@@ -4,57 +4,57 @@
 :root[data-skin='halcyon'] body .on-device .blocks { --blocks-gap: 16px; column-gap: 16px; }
 
 /* «Потоки енергії»: the answer large, what the battery does as a pill, when the light is back as another. */
-:root[data-skin='halcyon'] .flows { container-type: inline-size; padding: 20px; }
-:root[data-skin='halcyon'] body .flows .when { font-size: clamp(30px, 12cqi, 46px); font-weight: 660; line-height: 1.05; letter-spacing: -0.03em; }
-:root[data-skin='halcyon'] body .flows .state { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: 999px; background: var(--surface-3); }
-:root[data-skin='halcyon'] body .flows .state.warn { background: var(--warn-bg); }
-:root[data-skin='halcyon'] body .flows .state.info { background: var(--info-bg); }
-:root[data-skin='halcyon'] body .flows .state.ok { background: var(--ok-bg); }
-:root[data-skin='halcyon'] body .flows .state::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
-:root[data-skin='halcyon'] body .flows .foot p:not(.draw) { font-weight: 620; color: var(--text); }
-:root[data-skin='halcyon'] body .flows .field { gap: 0 10px; padding: 4px 14px; border-radius: 24px; background: var(--surface-3); color: var(--text-2); }
-:root[data-skin='halcyon'] body .flows .field input { padding: 0; border: 0; background: none; font-weight: 620; }
-:root[data-skin='halcyon'] body .flows .src { margin: 6px 0; } /* under the time on a phone: clear of the pill's edge */
+:root[data-skin='halcyon'] .card.flows { container-type: inline-size; padding: 20px; }
+:root[data-skin='halcyon'] body .card.flows .when { font-size: clamp(30px, 12cqi, 46px); font-weight: 660; line-height: 1.05; letter-spacing: -0.03em; }
+:root[data-skin='halcyon'] body .card.flows .state { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: 999px; background: var(--surface-3); }
+:root[data-skin='halcyon'] body .card.flows .state.warn { background: var(--warn-bg); }
+:root[data-skin='halcyon'] body .card.flows .state.info { background: var(--info-bg); }
+:root[data-skin='halcyon'] body .card.flows .state.ok { background: var(--ok-bg); }
+:root[data-skin='halcyon'] body .card.flows .state::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+:root[data-skin='halcyon'] body .card.flows .foot p:not(.draw) { font-weight: 620; color: var(--text); }
+:root[data-skin='halcyon'] body .card.flows .field { gap: 0 10px; padding: 4px 14px; border-radius: 24px; background: var(--surface-3); color: var(--text-2); }
+:root[data-skin='halcyon'] body .card.flows .field input { padding: 0; border: 0; background: none; font-weight: 620; }
+:root[data-skin='halcyon'] body .card.flows .src { margin: 6px 0; } /* under the time on a phone: clear of the pill's edge */
 /* Old numbers: the dial and the field are grey by themselves, and a filter would turn the skin's bluish greys brown. */
-:root[data-skin='halcyon'] body .flows.faded > :is(.flowdial, .foot) { filter: none; }
+:root[data-skin='halcyon'] body .card.flows.faded > :is(.flowdial, .foot) { filter: none; }
 
 /* «Заряд і потужність»: the periods as pills beside the title, on the next row when there is no room. */
-:root[data-skin='halcyon'] body .chart-card { container-type: inline-size; padding: 20px; }
-:root[data-skin='halcyon'] body .chart-card h2 { font-size: 17px; font-weight: 620; }
-:root[data-skin='halcyon'] body .chart-card .seg.small { padding: 4px; border: 0; border-radius: 22px; background: var(--surface-3); }
-:root[data-skin='halcyon'] body .chart-card .seg.small button { padding: 0 13px; border-radius: 18px; }
+:root[data-skin='halcyon'] body .card.chart-card { container-type: inline-size; padding: 20px; }
+:root[data-skin='halcyon'] body .card.chart-card h2 { font-size: 17px; font-weight: 620; }
+:root[data-skin='halcyon'] body .card.chart-card .seg.small { padding: 4px; border: 0; border-radius: 22px; background: var(--surface-3); }
+:root[data-skin='halcyon'] body .card.chart-card .seg.small button { padding: 0 13px; border-radius: 18px; }
 /* On a phone the five periods stay in one row. */
-@container (max-width: 360px) { :root[data-skin='halcyon'] body .chart-card .seg.small button { padding: 0 9px; } }
+@container (max-width: 360px) { :root[data-skin='halcyon'] body .card.chart-card .seg.small button { padding: 0 9px; } }
 @container (max-width: 300px) {
-  :root[data-skin='halcyon'] body .chart-card .seg.small { gap: 2px; }
-  :root[data-skin='halcyon'] body .chart-card .seg.small button { padding: 0 4px; font-size: 12px; }
+  :root[data-skin='halcyon'] body .card.chart-card .seg.small { gap: 2px; }
+  :root[data-skin='halcyon'] body .card.chart-card .seg.small button { padding: 0 4px; font-size: 12px; }
 }
 
 /* «Події», «Зв’язок», «Налаштування станції»: rows between hairlines, the name muted, what it is set to at the right. */
-:root[data-skin='halcyon'] body :is(.events, .link, .side-card) { padding: 20px; }
-:root[data-skin='halcyon'] body :is(.events, .link, .side-card) h2 { font-size: 17px; font-weight: 620; }
-:root[data-skin='halcyon'] body :is(.link dt, .side-card .rows span) { color: var(--muted); }
-:root[data-skin='halcyon'] body .link dd { margin-left: auto; font-weight: 600; }
-:root[data-skin='halcyon'] body .events h2 { margin-bottom: 12px; }
-:root[data-skin='halcyon'] body .side-card .chip { font-size: 13px; }
+:root[data-skin='halcyon'] body .card:is(.events, .link, .side-card) { padding: 20px; }
+:root[data-skin='halcyon'] body .card:is(.events, .link, .side-card) h2 { font-size: 17px; font-weight: 620; }
+:root[data-skin='halcyon'] body :is(.card.link dt, .card.side-card .rows span) { color: var(--muted); }
+:root[data-skin='halcyon'] body .card.link dd { margin-left: auto; font-weight: 600; }
+:root[data-skin='halcyon'] body .card.events h2 { margin-bottom: 12px; }
+:root[data-skin='halcyon'] body .card.side-card .chip { font-size: 13px; }
 /* The state of the link stands beside the title, or under it when it is long. */
-:root[data-skin='halcyon'] body .link { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; }
-:root[data-skin='halcyon'] body .link dl { display: contents; }
-:root[data-skin='halcyon'] body .link dl div { order: 1; flex: 1 0 100%; flex-wrap: wrap; gap: 0 12px; font-size: 14px; }
-:root[data-skin='halcyon'] body .link dl .now { order: 0; flex: none; max-width: 100%; margin-bottom: 6px; padding: 0; border: 0; }
-:root[data-skin='halcyon'] body .link .now dt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-:root[data-skin='halcyon'] body .link .now dd { font-size: 13px; text-align: left; }
-:root[data-skin='halcyon'] body .link .now dd:not(.ok, .warn, .err) { color: var(--muted); }
-:root[data-skin='halcyon'] body .link .now dd::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: currentColor; }
-:root[data-skin='halcyon'] body .link .off { order: 2; flex: 1 0 100%; min-height: 44px; border-radius: 14px; background: var(--surface-3); }
+:root[data-skin='halcyon'] body .card.link { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; }
+:root[data-skin='halcyon'] body .card.link dl { display: contents; }
+:root[data-skin='halcyon'] body .card.link dl div { order: 1; flex: 1 0 100%; flex-wrap: wrap; gap: 0 12px; font-size: 14px; }
+:root[data-skin='halcyon'] body .card.link dl .now { order: 0; flex: none; max-width: 100%; margin-bottom: 6px; padding: 0; border: 0; }
+:root[data-skin='halcyon'] body .card.link .now dt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+:root[data-skin='halcyon'] body .card.link .now dd { font-size: 13px; text-align: left; }
+:root[data-skin='halcyon'] body .card.link .now dd:not(.ok, .warn, .err) { color: var(--muted); }
+:root[data-skin='halcyon'] body .card.link .now dd::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: currentColor; }
+:root[data-skin='halcyon'] body .card.link .off { order: 2; flex: 1 0 100%; min-height: 44px; border-radius: 14px; background: var(--surface-3); }
 /* A name keeps half of the row; a value that does not fit beside it goes under. */
-:root[data-skin='halcyon'] body .side-card .rows div { flex-wrap: wrap; gap: 0 8px; }
-:root[data-skin='halcyon'] body .side-card .rows span { flex: 1 1 50%; }
-:root[data-skin='halcyon'] body .side-card .rows b { margin-left: auto; font-weight: 600; white-space: normal; text-align: right; }
+:root[data-skin='halcyon'] body .card.side-card .rows div { flex-wrap: wrap; gap: 0 8px; }
+:root[data-skin='halcyon'] body .card.side-card .rows span { flex: 1 1 50%; }
+:root[data-skin='halcyon'] body .card.side-card .rows b { margin-left: auto; font-weight: 600; white-space: normal; text-align: right; }
 
 /* On the narrowest phones the pill goes under the answer instead of squeezing it into a column. */
 @container (max-width: 300px) {
-  :root[data-skin='halcyon'] body .flows .answer { flex-basis: 100%; }
-  :root[data-skin='halcyon'] body .flows .state { margin-left: 0; }
-  :root[data-skin='halcyon'] body .flows .field { padding-top: 10px; }
+  :root[data-skin='halcyon'] body .card.flows .answer { flex-basis: 100%; }
+  :root[data-skin='halcyon'] body .card.flows .state { margin-left: 0; }
+  :root[data-skin='halcyon'] body .card.flows .field { padding-top: 10px; }
 }

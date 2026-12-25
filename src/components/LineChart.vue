@@ -95,13 +95,19 @@ const gaps = computed(() => {
   if (props.before && first && first.t - props.before.t > pause.value) out.unshift({ a: props.before, b: first })
   return out
 })
+// How long nothing has been recorded up to now, 0 while the station is on line: a minute is written when the next one
+// begins, the window moves once a minute, and with a reading a minute the next may be late (as in `outages`).
+const silent = computed(() => {
+  const end = props.points.at(-1)
+  const ms = props.marks && end ? props.to - end.t : 0
+  return ms > Math.max(pause.value + MINUTE, 4 * MINUTE) ? ms : 0
+})
 const hatches = computed(() => {
-  const [first, end] = [props.points[0], props.points.at(-1)]
-  if (!props.marks || !first || !end) return []
+  const first = props.points[0]
+  if (!props.marks || !first) return []
   const spans = gaps.value.map(({ a, b }) => [Math.max(a.t, props.from), b.t])
   if (!props.before && first.t - props.from > pause.value) spans.unshift([props.from, first.t]) // before the first minute ever
-  // A minute is written when the next one begins, and the window moves once a minute: a station on line is that late.
-  if (props.to - end.t > pause.value + MINUTE) spans.push([end.t, props.to])
+  if (silent.value) spans.push([props.to - silent.value, props.to])
   return spans.map(([a, b]) => ({ x: x(a), w: x(b) - x(a) }))
 })
 const hatch = useId()
@@ -170,7 +176,8 @@ const summary = computed(() => {
     const v = props.points.map(s.value)
     return `${s.name} від ${num(Math.min(...v))} до ${num(Math.max(...v))} ${props.unit}, останнє значення ${num(v.at(-1)!)} ${props.unit}`
   }
-  return `${span}: ${props.series.map(line).join('; ')}`
+  const late = silent.value ? `; останні ${formatDuration(Math.round(silent.value / MINUTE))} даних немає` : ''
+  return `${span}: ${props.series.map(line).join('; ')}${late}`
 })
 // Beside the point when there is room. On a narrow chart neither side has room for its 150 px:
 // then it moves down from the top to the first height where it covers none of the hovered dots.

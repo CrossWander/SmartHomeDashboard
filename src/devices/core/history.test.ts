@@ -85,7 +85,10 @@ describe('outages', () => {
 
   test('energy used across a gap counts the charge the battery lost during it', () => {
     const p = [...run(at(9, 0), 3, false, 80), ...run(at(10, 0), 2, false, 70), ...run(at(10, 2), 1, true)]
-    expect(outages(p, at(12, 0), 2048)[0].usedKWh).toBe(0.21) // 50 Wh recorded + 8 % of 2048 Wh
+    const [o] = outages(p, at(12, 0), 2048)
+    expect(o.usedKWh).toBe(0.21) // 50 Wh recorded + 8 % of 2048 Wh
+    expect(o.mixed).toBe(true) // the charge went to the appliances and to the station itself, and nothing tells them apart
+    expect(outages(p.slice(0, 3), at(12, 0), 2048)[0].mixed).toBeUndefined()
   })
 
   test('what the station spent itself: the charge the battery lost past what went out', () => {

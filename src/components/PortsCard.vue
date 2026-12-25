@@ -30,7 +30,7 @@ const rows = computed(() => {
     <div class="head"><h2 id="ports-h">Виходи</h2><span class="side"><HalcyonIcon name="lock" :size="13" />лише читання</span></div>
     <ul>
       <li v-for="r in rows" :key="r.label" :class="{ on: r.on && live }">
-        <span class="ic"><HalcyonIcon v-if="r.icon" :name="r.icon" :size="18" /><template v-else>12V</template></span>
+        <span class="ic" aria-hidden="true"><HalcyonIcon v-if="r.icon" :name="r.icon" :size="18" /><template v-else>12V</template></span>
         <span class="what"><b>{{ r.label }}</b><span class="state">{{ r.on ? `увімкнено${r.how}` : 'вимкнено' }}</span></span>
         <b class="watts">{{ r.on ? r.watts : '—' }}</b>
       </li>

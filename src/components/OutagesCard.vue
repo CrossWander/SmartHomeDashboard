@@ -18,7 +18,8 @@ const DATE = new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'long' })
 
 /**
  * An outage in parts. kwh: all the battery gave; split: as the draw line of «Потоки енергії», to the appliances and to
- * the station itself — while its own share is not counted, kwh is the appliances' and says so.
+ * the station itself — while its own share is not counted, kwh is the appliances' and says so; with the site closed for
+ * a part of the outage the two are not told apart.
  */
 export function outageParts(o: Outage, nowMs: number) {
   const from = day(o.start, nowMs)
@@ -31,7 +32,7 @@ export function outageParts(o: Outage, nowMs: number) {
     long: o.end === null ? `триває ${long}` : long,
     soc: `${Math.round(o.socFrom)} → ${Math.round(o.socTo)} %`,
     kwh: `${kwh(o.usedKWh + (o.ownKWh ?? 0))} kWh`,
-    split: o.ownKWh === null ? 'лише приладам' : `${kwh(o.usedKWh)} приладам, ~${kwh(o.ownKWh)} — на саму станцію`,
+    split: o.mixed ? 'приладам і самій станції' : o.ownKWh === null ? 'лише приладам' : `${kwh(o.usedKWh)} приладам, ~${kwh(o.ownKWh)} — на саму станцію`,
     going: o.end === null,
   }
 }

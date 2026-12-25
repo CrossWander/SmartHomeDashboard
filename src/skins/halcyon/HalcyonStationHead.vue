@@ -11,7 +11,7 @@ import HalcyonIcon from './HalcyonIcon.vue'
 const props = defineProps<{ mode: 'simple' | 'detail'; metrics: number }>()
 const tab = defineModel<Tab>('tab', { required: true })
 
-const { driver, status, live, source } = useStation()
+const { driver, status, live, source, deviceName } = useStation()
 const { name, health, ago, updated } = useStationHead()
 
 // As the station's tile on «Огляд»: warm while it runs from its battery, green while it charges.
@@ -21,7 +21,7 @@ const what = computed(() =>
   [
     name.value !== driver.model && driver.model,
     `${(driver.capacityWh / 1000).toFixed(2).replace('.', ',')} kWh`,
-    source.value !== 'cloud' && 'Bluetooth',
+    [source.value !== 'cloud' && 'Bluetooth', props.mode === 'detail' && deviceName.value].filter(Boolean).join(' '),
     'лише читання',
   ]
     .filter(Boolean)
