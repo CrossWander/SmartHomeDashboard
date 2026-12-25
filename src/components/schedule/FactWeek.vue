@@ -38,4 +38,6 @@ const shown = computed(() => week.value.rows.some((r) => r.day !== 'сьогод
 .week tbody th span { display: block; font-size: 12px; font-weight: 400; color: var(--muted); }
 .week tbody th span.outside { color: var(--warn); }
 @media (max-width: 600px) { .week th, .week td { padding: 8px 4px; font-size: 13px; white-space: normal; } }
+/* A narrow card on a wide page (ScheduleView is a container, the site's own card is not). */
+@container (max-width: 480px) { .week th, .week td { padding: 8px 4px; font-size: 13px; white-space: normal; } }
 </style>

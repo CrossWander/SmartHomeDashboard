@@ -1,0 +1,101 @@
+<script setup lang="ts">
+// The 24 hours a picture of the schedule is drawn on: the outages behind, the hours below, now, and today as the stations
+// saw it. The picture itself comes in the slot, on a grid of 24 columns. Compact it says nothing in words but the hours;
+// otherwise the outages are named: over their bands in a wide card, in a line above in a narrow one, where they would not fit.
+import { computed } from 'vue'
+import { dayEndOf, dayPos } from '../scheduleCompact'
+import FactStrip from './FactStrip.vue'
+import type { ShowProps } from './types'
+
+/** charged: the picture's height is the charge, so it gets the scale and the limit; say: its numbers, for a screen reader. */
+const props = defineProps<ShowProps & { charged?: boolean; say?: string }>()
+const pos = (t: number) => dayPos(t, props.day.start)
+const named = computed(() => props.size !== 'compact')
+const isToday = computed(() => props.now >= props.day.start && props.now < dayEndOf(props.day.start))
+const hour = computed(() => new Date(props.now).getHours())
+const drawn = computed(() => {
+  const outages = props.day.outages.map((o) => o.title).join(', ') || 'Відключень немає'
+  return [`${props.day.label} по годинах. ${outages}.`, named.value && props.say].filter(Boolean).join(' ')
+})
+const line = computed(() => props.day.outages.map((o) => o.title.replace('Без світла ', '')).join(', '))
+const hours = computed(() => (named.value ? Array.from({ length: 24 }, (_, h) => h) : Array.from({ length: 8 }, (_, h) => h * 3)))
+</script>
+
+<template>
+  <div class="day" :class="{ named, charged, none: !day.outages.length, long: nowTag.length > 24 }" :style="{ '--x': pos(now) / 100 }">
+    <p v-if="named && line" class="line" aria-hidden="true">Без світла {{ line }}</p>
+    <div class="plot" role="img" :aria-label="drawn">
+      <template v-if="named && charged">
+        <i v-for="v in [0, 50, 100]" :key="v" class="rule" :style="{ bottom: `${v}%` }"><span>{{ v }}</span></i>
+      </template>
+      <i v-for="o in day.outages" :key="o.from" class="band" :style="{ left: `${pos(o.from)}%`, width: `${pos(o.to) - pos(o.from)}%` }">
+        <!-- By the day's end a title is wider than what is left of the day: it ends with the day. -->
+        <span v-if="named" class="title" :class="{ last: pos(o.from) > 86 }">{{ o.title.replace('світла ', 'світла\n') }}</span>
+      </i>
+      <slot />
+      <i v-if="charged && limit !== null" class="limit" :style="{ bottom: `${limit}%` }" />
+      <template v-if="isToday">
+        <i v-if="named" class="hour" :style="{ left: `${(hour / 24) * 100}%` }" />
+        <i class="now" :style="{ left: `${pos(now)}%` }" />
+        <span v-if="named" class="tag">{{ nowTag }}</span>
+      </template>
+    </div>
+    <div class="axis" aria-hidden="true"><span v-for="h in hours" :key="h" :style="{ gridColumn: h + 1 }">{{ String(h).padStart(2, '0') }}</span></div>
+    <FactStrip v-if="named && fact" class="strip" :segments="fact.segments" :start="day.start" />
+  </div>
+</template>
+
+<style scoped>
+.day { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.plot, .axis { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); }
+.plot { position: relative; isolation: isolate; align-items: end; height: 52px; }
+.band, .limit, .now, .rule, .hour, .tag { position: absolute; pointer-events: none; }
+.band { top: -4px; bottom: 0; border-radius: 6px; background: var(--band); }
+.limit { left: 0; right: 0; border-top: 1px dashed var(--err-fill); opacity: 0.7; }
+.now { top: -8px; bottom: -2px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--text); }
+.axis span { justify-self: center; font-size: 11px; line-height: 14px; color: var(--muted); white-space: nowrap; }
+.day:not(.named) .axis span:nth-child(even) { display: none; }
+
+/* With words. --g: the room for the scale's numbers; --up: over the plot, the numbers on it and now's tag. */
+.named { --g: 0px; --up: 40px; margin-top: 0; }
+.named.long { --up: 56px; } /* «востаннє 28 листопада о 22:32 · 62 %» takes two lines on a phone */
+.named .plot { height: 132px; margin: var(--up) 0 0 var(--g); }
+.named .axis, .strip { margin-left: var(--g); }
+.named .band { top: -14px; border-radius: 8px; }
+.named .limit { border-top-width: 1.5px; opacity: 0.9; }
+.line { margin: 0; font-size: 13px; font-weight: 600; color: var(--warn); }
+.rule { left: 0; right: 0; border-top: 1px solid var(--line); }
+.rule span, .title, .hour { display: none; }
+.named .now { top: -16px; }
+/* In the middle over now, but never past the day's ends. cqi is the card (ScheduleView is the container). */
+.tag {
+  --w: calc(100cqi - var(--g));
+  left: calc(var(--x) * 100%); bottom: calc(100% + 16px); width: max-content; max-width: var(--w); padding: 3px 9px; border-radius: 9px;
+  background: var(--text); color: var(--bg); font-size: 12px; font-weight: 700; line-height: 1.2;
+  transform: translateX(clamp(var(--x) * -1 * var(--w), -50%, (1 - var(--x)) * var(--w) - 100%));
+}
+.named .axis span { display: none; }
+.named .axis span:nth-child(3n + 1) { display: inline; }
+
+@container (min-width: 420px) {
+  .named.charged { --g: 34px; }
+  .rule span { display: block; position: absolute; right: calc(100% + 6px); top: -7px; font-size: 11px; line-height: 14px; font-style: normal; color: var(--muted); }
+}
+@container (min-width: 560px) {
+  .day:not(.named) .axis span:nth-child(even) { display: inline; }
+  .plot { height: 60px; }
+}
+/* Wide enough for a number over every hour: the outages are named over their bands, now is a frame round its hour. */
+@container (min-width: 680px) {
+  .named { --up: 74px; }
+  .named.none { --up: 40px; }
+  .line { display: none; }
+  .named .band { top: -74px; border-radius: 10px; }
+  .title { display: block; position: absolute; top: 5px; left: 7px; font-size: 12px; font-style: normal; font-weight: 600; line-height: 1.25; color: var(--warn); white-space: pre; }
+  .title.last { left: auto; right: 7px; text-align: right; }
+  .named .axis span { display: inline; }
+  .named .now { display: none; }
+  .hour { display: block; top: -17px; bottom: -20px; width: calc(100% / 24); border: 1.5px solid var(--text); border-radius: 8px; }
+  .tag { bottom: calc(100% + 18px); }
+}
+</style>

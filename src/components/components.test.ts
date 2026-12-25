@@ -56,6 +56,7 @@ import HalcyonDevices from '../skins/halcyon/HalcyonDevices.vue'
 import HalcyonEnergyWeek from '../skins/halcyon/HalcyonEnergyWeek.vue'
 import HalcyonNow from '../skins/halcyon/HalcyonNow.vue'
 import ScheduleBlock from './schedule/ScheduleBlock.vue'
+import { SHOWS, SIZES } from './schedule/shows'
 import LookPanel from '../skins/LookPanel.vue'
 import { DEFAULT_LOOK, look } from '../skins/look'
 import { SKINS, blockView } from '../skins/skins'
@@ -1097,6 +1098,53 @@ describe('Halcyon’s «Огляд»', () => {
     expect(text(none)).toMatch(/Вкажіть свою чергу в Налаштуваннях/)
     expect(none).toMatch(/<a href="#site"[^>]*>Налаштуваннях<\/a>/)
     expect(text(await show(ScheduleBlock, { show: 'bars', size: 'compact', stations: [] }, undefined, {}))).toMatch(/черга 14\.1 Завантажую графік…/)
+  })
+  describe('the schedule at every size', () => {
+    beforeEach(() => (scheduleFolded.value = false))
+    const view = (how: string, size: string, st?: Station, days?: Record<string, boolean[]>) =>
+      show(ScheduleBlock, { stations: st ? [st] : [], askQueue: true, show: how, size }, st, days)
+
+    test('normal: the lead, a number over each bar, now, a card an outage; the day’s facts are for full', async () => {
+      const t = text(await view('bars', 'normal', station()))
+      expect(t).toMatch(/Світло і заряд по годинах · черга 14\.1 .*Змінити чергу/)
+      expect(t).toMatch(/Зараз світла немає — за графіком повернеться о 17:00\. Заряду вистачить/)
+      expect(t).toMatch(/Без світла 13:00–17:00/)
+      expect(t).toMatch(/ 68 \d+ \d+ ≈\d+ ≈\d+ /) // 13:00–15:00 as recorded, 16:00 on ahead
+      expect(t).toMatch(/зараз 41 %/)
+      expect(t).toMatch(/зараз — до 17:00 потрібно ≥ \d+ % ≈ 41 % ✓/)
+      expect(t).toMatch(/завтра 00:00–02:00 потрібно ≥ \d+ %/)
+      expect(t).not.toMatch(/Фактично світла не було|немає даних від станції|Сьогодні Завтра/)
+    })
+    test('full: the facts, the legend and tomorrow too', async () => {
+      const t = text(await view('bars', 'full', station()))
+      expect(t).toMatch(/Сьогодні Завтра/)
+      expect(t).toMatch(/Фактично світла не було: .* даних немає/)
+      expect(t).toMatch(/світло за графіком .*без світла за графіком .*прогноз .*межа 10 %/)
+      expect(t).toMatch(/станції бачили: світла немає .*немає даних від станції/)
+      expect(t).toMatch(/Заряд до зараз — як його записав сайт/)
+      expect(text(await view('bars', 'full', station(), { '2026-12-24': off([13, 17]) }))).toMatch(/Графік на завтра ДТЕК ще не опублікував/)
+    })
+    test('folded: the title and the state, whatever the size; compact does not fold', async () => {
+      scheduleFolded.value = true
+      expect(text(await view('bars', 'full', station()))).toMatch(/черга 14\.1 Без світла до 17:00 41 % → ≈ \d+ % ✓\s*$/)
+      const compact = await view('bars', 'compact', station())
+      expect(text(compact)).toMatch(/00 .*06/)
+      expect(compact).not.toMatch(/Розгорнути|Згорнути/)
+    })
+    test('no queue yet: the field for it, in the card itself', async () => {
+      const html = await render(ScheduleBlock, { stations: [], askQueue: true, show: 'bars', size: 'normal' })
+      expect(text(html)).toMatch(/Графік відключень ДТЕК Вкажіть свою чергу .*Показати графік/)
+      expect(await render(ScheduleBlock, { stations: [], show: 'bars', size: 'normal' })).not.toMatch(/Графік/)
+    })
+    test('emergency outages called for tomorrow are said at every size', async () => {
+      for (const z of ['compact', 'normal', 'full'])
+        expect(text(await show(ScheduleBlock, { stations: [], askQueue: true, show: 'bars', size: z }, undefined, { '2026-12-24': off([13, 17]) }, 'emergency')), z).toMatch(/На завтра оголошено екстрені відключення/)
+    })
+    test.each(SHOWS.flatMap((s) => SIZES.map((z) => [s.id, z.id])))('%s · %s without a station: the light, and why there is no charge', async (s, z) => {
+      const html = await view(s, z)
+      expect(html).not.toMatch(/NaN|null|undefined/)
+      expect(text(html)).toMatch(/Підключіть станцію — і тут буде її заряд по годинах\./)
+    })
   })
   // The second one, not named by the user either: charging through the cloud, another device holds its Bluetooth.
   const second = () =>

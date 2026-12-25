@@ -1,68 +1,164 @@
 <script setup lang="ts">
-// «Світло по годинах» with a choice of shows (mockups schedule-sizes.png, schedule-shows.png): the frame — the light now and
-// until when, the charge now and then, the nearest trouble — around the picture of the show.
-import { computed, useId } from 'vue'
+// «Світло по годинах» with a choice of shows (mockups schedule-sizes.png, schedule-shows.png): the frame around the picture
+// of the show. Compact: the light now and until when, the charge now and then, the nearest trouble. Normal: the forecast in
+// words, numbers on the picture, a card an outage. Full: today as the stations saw it, tomorrow, and all the site's own card
+// says. Folded (not compact), the state alone; one setting with the site's own card.
+import { computed, ref, useId } from 'vue'
 import { clock } from '../../devices/core/runway'
 import type { Station } from '../../devices/core/station'
 import HalcyonIcon from '../../skins/halcyon/HalcyonIcon.vue'
 import { compactStatus, seenNote } from '../scheduleCompact'
+import { scheduleFolded } from '../scheduleFolded'
+import ChargePlans from './ChargePlans.vue'
+import FactWeek from './FactWeek.vue'
+import QueueForm from './QueueForm.vue'
+import ScheduleLegend from './ScheduleLegend.vue'
 import { SHOWS } from './shows'
-import type { Size } from './types'
+import type { LegendKey, Size } from './types'
 import { useScheduleDay } from './useScheduleDay'
 
 const props = defineProps<{ stations: Station[]; askQueue?: boolean; show: string; size: Size }>()
-const { queue, fetched, state, now, batteries, f, limit, seen, fact, problem, why, noTomorrow } = useScheduleDay(() => props.stations)
+const { queue, fetched, state, now, batteries, f, limit, seen, plans, dayIdx, view, fact, factToday, problem, why, footnote, noTomorrow } = useScheduleDay(() => props.stations)
 const id = useId()
 
-const picture = computed(() => (SHOWS.find((s) => s.id === props.show) ?? SHOWS[0]).picture)
+const compact = computed(() => props.size === 'compact')
+const full = computed(() => props.size === 'full')
+const folded = computed(() => !compact.value && scheduleFolded.value)
+const editing = ref(false)
+const asking = computed(() => !queue.value || (editing.value && !folded.value))
+
+const drawn = computed(() => SHOWS.find((s) => s.id === props.show) ?? SHOWS[0])
+// Only full has the switch to tomorrow.
+const day = computed(() => (full.value ? view.value : f.value.days[0]))
 const status = computed(() => compactStatus(f.value, now.value))
 const nowTag = computed(() => {
   const soc = f.value.socNow === null ? '' : `${f.value.socNow} %`
-  return seen.value ? `${seen.value} · ${soc}` : `зараз ${soc}`.trim()
+  return seen.value ? `${seen.value} · ${soc.replace(' ', '\u00a0')}` : `зараз ${soc}`.trim()
 })
-const note = computed(() => why.value || seenNote(batteries.value, now.value))
+const picture = computed(() => ({
+  day: day.value, now: now.value, f: f.value, limit: limit.value, status: status.value, size: props.size, nowTag: nowTag.value,
+  fact: full.value ? factToday.value : fact.value,
+}))
+// The footnote of full says when an old charge was seen; elsewhere it stands on its own.
+const note = computed(() => why.value || (full.value ? '' : seenNote(batteries.value, now.value)))
 // Emergency outages switch the schedule off: with today's hours shown, those the file declares are tomorrow's.
-const warns = computed(() =>
-  [status.value.warn, noTomorrow.value && state.value === 'emergency' ? 'На завтра оголошено екстрені відключення — світло можуть вимкнути будь-коли.' : null].filter((w) => w !== null),
-)
+const emergency = computed(() => (noTomorrow.value && state.value === 'emergency' ? 'На завтра оголошено екстрені відключення — світло можуть вимкнути будь-коли.' : null))
+const warns = computed(() => [compact.value ? status.value.warn : null, emergency.value].filter((w) => w !== null))
+
+const FACT: Record<string, LegendKey> = { off: 'factOff', on: 'factOn', unseen: 'factUnseen' }
+const legend = computed(() => {
+  const hours = day.value.hours
+  const there: Partial<Record<LegendKey, boolean>> = {
+    off: day.value.outages.length > 0,
+    charge: hours.some((h) => h.soc !== null && h.t <= now.value),
+    fore: hours.some((h) => h.soc !== null && h.t > now.value),
+    none: hours.some((h) => h.soc === null),
+    limit: limit.value !== null,
+  }
+  const seenKinds = new Set(factToday.value?.segments.map((g) => FACT[g.kind]))
+  return [...drawn.value.legend.filter((k) => there[k] !== false), ...Object.values(FACT).filter((k) => seenKinds.has(k))]
+})
 </script>
 
 <template>
-  <section v-if="queue || askQueue" class="card" :aria-labelledby="id">
-    <div class="head">
+  <section v-if="queue || askQueue" class="card" :class="size" :aria-labelledby="id">
+    <div v-if="compact" class="head">
       <h2 :id="id">Світло по годинах</h2>
       <a v-if="queue" class="side" href="#site" title="Змінити чергу">черга {{ queue }}<span v-if="fetched" class="when"> · оновлено {{ clock(new Date(fetched)) }}</span></a>
     </div>
-    <p v-if="!queue" class="say">Вкажіть свою чергу в <a href="#site">Налаштуваннях</a> — тут з’явиться світло по годинах і заряд станції.</p>
-    <p v-else-if="problem" class="say">{{ problem }}</p>
-    <template v-else>
-      <div class="state">
+    <div v-else class="head">
+      <h2 :id="id">{{ queue ? `Світло і заряд по годинах · черга ${queue}` : 'Графік відключень ДТЕК' }}</h2>
+      <div v-if="queue && !folded" class="tools">
+        <span v-if="fetched" class="read">графік оновлено {{ clock(new Date(fetched)) }}</span>
+        <button v-if="!editing" type="button" class="ghost" @click="editing = true">Змінити чергу</button>
+      </div>
+      <button v-if="queue" type="button" class="ghost fold" :aria-expanded="!folded" :aria-label="folded ? 'Розгорнути' : 'Згорнути'" @click="scheduleFolded = !scheduleFolded">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path :d="folded ? 'M6 9l6 6 6-6' : 'M6 15l6-6 6 6'" />
+        </svg>
+      </button>
+    </div>
+
+    <p v-if="compact && !queue" class="say">Вкажіть свою чергу в <a href="#site">Налаштуваннях</a> — тут з’явиться світло по годинах і заряд станції.</p>
+    <QueueForm v-else-if="!compact && asking" @close="editing = false" />
+    <p v-if="queue && problem" class="say">{{ problem }}</p>
+    <template v-else-if="queue">
+      <div v-if="compact || folded" class="state">
         <b>{{ status.title }}</b>
         <span v-if="status.pill" class="pill" :class="{ bad: !status.pill.ok }">{{ status.pill.text }}</span>
       </div>
-      <component :is="picture" :day="f.days[0]" :now="now" :f="f" :limit="limit" :status="status" :size="size" :fact="fact" :now-tag="nowTag" />
-      <p v-for="w in warns" :key="w" class="warn"><HalcyonIcon name="alert" :size="15" />{{ w }}</p>
-      <p v-if="note" class="why">{{ note }}</p>
+      <template v-if="!folded">
+        <p v-if="!compact" class="lead">
+          {{ f.lead }}
+          <template v-if="f.verdict"><b :class="f.verdict.ok ? 'ok' : 'bad'">{{ f.verdict.head }}</b> {{ f.verdict.text }}</template>
+        </p>
+        <div v-if="full && f.days.length > 1" class="seg">
+          <button v-for="(d, i) in f.days" :key="d.start" type="button" :aria-pressed="view === d" @click="dayIdx = i">{{ d.label }}</button>
+        </div>
+        <component :is="drawn.picture" v-bind="picture" />
+        <ScheduleLegend v-if="full" :keys="legend" :limit="limit" />
+        <p v-if="full && factToday" class="fact">{{ factToday.text }}</p>
+        <ul v-if="!compact && f.needs.length" class="needs">
+          <li v-for="n in f.needs" :key="n.when" :class="{ short: !n.ok }">
+            <small>{{ n.when }}</small>
+            <b>потрібно {{ n.need > 100 ? 'понад 100 %' : `≥ ${n.need} %` }}</b>
+            <span>≈ {{ n.will }} % {{ n.ok ? '✓' : '✗' }}{{ n.tip && ` · ${n.tip}` }}</span>
+          </li>
+        </ul>
+        <template v-if="full">
+          <ChargePlans :plans="plans" />
+          <FactWeek :now="now" />
+        </template>
+        <p v-for="w in warns" :key="w" class="warn"><HalcyonIcon name="alert" :size="15" />{{ w }}</p>
+        <p v-if="note" class="why">{{ note }}</p>
+        <template v-if="full">
+          <p v-if="noTomorrow && !emergency" class="foot">Графік на завтра ДТЕК ще не опублікував — він з’явиться тут, щойно вийде.</p>
+          <p class="foot">{{ footnote }}</p>
+        </template>
+      </template>
     </template>
   </section>
 </template>
 
 <style scoped>
-.card { container-type: inline-size; display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; }
-.head, .state { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
-h2 { font-size: 15px; font-weight: 620; }
+.card { container-type: inline-size; display: flex; flex-direction: column; gap: 14px; }
+.card.compact { gap: 10px; padding: 16px 18px; }
+p { margin: 0; }
+.head, .state { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
+h2 { font-size: 18px; font-weight: 700; }
+.compact h2 { font-size: 15px; font-weight: 620; }
 /* The queue is changed in «Налаштування»: a finger has the height of a button to hit. */
 .side { padding: 14px 0; margin: -14px 0; font-size: 12px; color: var(--muted); text-decoration: none; }
 .side:hover { color: var(--text); }
 .when { display: none; }
+/* As tall folded as unfolded: folding moves nothing but what is below. */
+.head:has(.fold) { min-height: 44px; padding-right: 56px; }
+.fold { position: absolute; top: 0; right: 0; display: inline-flex; align-items: center; justify-content: center; width: 44px; min-height: 44px; padding: 0; }
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.read { font-size: 13px; color: var(--muted); }
 .state b { font-size: clamp(17px, 5.9cqi, 20px); font-weight: 660; letter-spacing: -0.01em; } /* smaller in a narrow card: in one row with the charge */
 .pill { padding: 4px 10px; border-radius: 999px; background: var(--ok-bg); color: var(--ok); font-size: 13px; font-weight: 620; white-space: nowrap; }
 .pill.bad { background: var(--warn-bg); color: var(--warn); }
-.say, .warn, .why { margin: 0; }
 .say { font-size: 14px; color: var(--text-2); }
+.lead { font-size: 16px; line-height: 1.5; }
+.lead b { font-weight: 620; }
+.lead .ok { color: var(--ok); }
+.lead .bad { color: var(--warn); }
+.seg { align-self: flex-start; }
+.fact { font-size: 15px; line-height: 1.5; color: var(--text-2); }
 .warn { display: flex; gap: 6px; font-size: 13px; font-weight: 560; color: var(--warn); }
 .warn svg { margin-top: 2px; }
 .why { font-size: 12px; color: var(--muted); }
+.normal .why, .full .why { font-size: 14px; color: var(--text-2); }
+.foot { font-size: 13px; line-height: 1.5; color: var(--muted); }
+/* «На кожне відключення»: a card an outage; the ones the charge will not last are outlined. */
+.needs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.needs li { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border-radius: 14px; background: var(--surface-3); }
+.needs li.short { box-shadow: inset 0 0 0 1px var(--warn-line); }
+.needs small { font-size: 12px; color: var(--muted); }
+.needs b { font-size: 14px; font-weight: 600; }
+.needs span { font-size: 13px; font-weight: 620; color: var(--ok); }
+.needs .short span { color: var(--warn); }
 
 @container (max-width: 335px) { .pill { padding: 4px 8px; font-size: 12px; } }
 @container (min-width: 560px) { .when { display: inline; } }

@@ -6,6 +6,8 @@ import type { compactStatus } from '../scheduleCompact'
 /** compact: the state and a picture with no numbers on it; normal: with them; full: the day's facts and tomorrow too. */
 export type Size = 'compact' | 'normal' | 'full'
 export type Status = ReturnType<typeof compactStatus>
+/** What a picture uses, for the legend of full; fact…: the strip under it. */
+export type LegendKey = 'on' | 'off' | 'charge' | 'fore' | 'none' | 'limit' | 'factOff' | 'factOn' | 'factUnseen'
 export type ShowProps = {
   /** The day drawn: today, and tomorrow when the user picks it in full. */
   day: DayView
