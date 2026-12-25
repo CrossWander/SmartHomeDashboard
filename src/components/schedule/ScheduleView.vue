@@ -48,10 +48,11 @@ const warns = computed(() => [compact.value ? status.value.warn : null, emergenc
 const FACT: Record<string, LegendKey> = { off: 'factOff', on: 'factOn', unseen: 'factUnseen' }
 const legend = computed(() => {
   const hours = day.value.hours
+  const [off, fore] = [day.value.outages.length > 0, hours.some((h) => h.soc !== null && h.t > now.value)]
   const there: Partial<Record<LegendKey, boolean>> = {
-    off: day.value.outages.length > 0,
+    off, band: off,
     charge: hours.some((h) => h.soc !== null && h.t <= now.value),
-    fore: hours.some((h) => h.soc !== null && h.t > now.value),
+    fore, foreLine: fore,
     none: hours.some((h) => h.soc === null),
     limit: limit.value !== null,
   }

@@ -2,7 +2,7 @@
 // The day a bar an hour (mockups schedule-shows.png, schedule-sizes.png): as high as the charge, in the colour of the light
 // by the schedule. Its number over it: every hour in a wide card, each third in a narrow one.
 import { computed } from 'vue'
-import { hourCells } from '../scheduleCompact'
+import { hourCells, sayCharge } from '../scheduleCompact'
 import DayFrame from './DayFrame.vue'
 import type { ShowProps } from './types'
 
@@ -11,11 +11,10 @@ const cells = computed(() => hourCells(props.day, props.now))
 const named = computed(() => props.size !== 'compact')
 // In a narrow card the line at now would cross the number of an hour this near; its tag says the charge there.
 const atNow = (t: number) => props.now >= props.day.start && Math.abs(t + 1_800_000 - props.now) < 5_400_000
-const say = computed(() => `Заряд: ${cells.value.map((c) => `${c.hour}:00 — ${c.soc === null ? 'немає' : `${c.label} %`}`).join(', ')}.`)
 </script>
 
 <template>
-  <DayFrame v-bind="props" charged :say="say">
+  <DayFrame v-bind="props" charged :say="sayCharge(cells)">
     <i v-for="c in cells" :key="c.t" class="bar" :class="{ off: !c.light[0], fore: c.fore, none: c.soc === null, named }" :style="c.soc === null ? undefined : { height: `${c.soc}%` }" :title="c.title">
       <span v-if="named" :class="{ 'at-now': atNow(c.t) }">{{ c.label }}</span>
     </i>

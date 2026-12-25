@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { houseForecast, type DayView, type Forecast, type Need } from '../devices/core/hourly'
 import { clock } from '../devices/core/runway'
-import { chargeWhy, compactStatus, dayPos, hourCells, lightRuns, nextNeed, scheduleProblem, seenNote } from './scheduleCompact'
+import { chargeLine, chargeWhy, compactStatus, dayPos, hourCells, lightRuns, nextNeed, scheduleProblem, seenNote } from './scheduleCompact'
 
 const at = (h: number, m = 0, plus = 0) => new Date(2026, 11, 24 + plus, h, m).getTime()
 const day = (outages: [number, number][], plus = 0): DayView => ({
@@ -37,6 +37,49 @@ test('runs of light and outages, one over midnight; the end of what is published
   ])
   expect(runsOf({ '2026-12-24': off([0, 24]) })).toEqual([['00:00', '00:00', false, true]])
   expect(runsOf({})).toEqual([])
+})
+
+describe('chargeLine', () => {
+  // An outage 13–17; recorded at 9, 10, 12, 13, 14, 15, a forecast from 16.
+  const seen: Record<number, number> = { 9: 100, 10: 100, 12: 89, 13: 68, 14: 55, 15: 48, 16: 31 }
+  const charged = (d: DayView, soc: (h: number) => number | null) => ({ ...d, hours: d.hours.map((h, i) => ({ ...h, soc: soc(i) })) })
+  const today = charged(day([[13, 17]]), (h) => seen[h] ?? (h > 16 ? 21 : null))
+  const fc = f({ days: [today], socNow: 41, socNext: 21 })
+  const x = (h: number) => (h / 24) * 100
+
+  test('the charge as a line: broken where nobody recorded, dashed from now, a dot when the light is back', () => {
+    const l = chargeLine(today, at(15, 19), fc)
+    expect(l.past.map((p) => p.length)).toEqual([2, 5]) // 9, 10 | 12, 13, 14, 15, now
+    expect(l.past[1].at(-1)).toEqual(l.at)
+    expect(l.ahead[0]).toEqual(l.at)
+    expect(l.at).toEqual([x(15 + 19 / 60), 41])
+    expect(l.back).toEqual([x(17), 21])
+    expect(l.ahead.at(-1)).toEqual([x(23), 21]) // tomorrow is not published: its first hour is not known
+  })
+  test('with tomorrow published the line reaches midnight, and tomorrow is a forecast whole', () => {
+    const next = charged(day([[0, 2]], 1), (h) => 20 - h / 2)
+    const both = { ...fc, days: [today, next] }
+    expect(chargeLine(today, at(15, 19), both).ahead.at(-1)).toEqual([100, 20])
+    const l = chargeLine(next, at(15, 19), both)
+    expect(l).toMatchObject({ past: [], at: null, back: null })
+    expect([l.ahead.length, l.ahead[0], l.ahead.at(-1)]).toEqual([24, [0, 20], [x(23), 8.5]])
+  })
+  test('the light back at the half hour: the line turns there, not at the hour', () => {
+    const half = { ...today, outages: [{ from: at(13), to: at(17, 30), title: '' }] }
+    expect(chargeLine(half, at(15, 19), { ...fc, days: [half] }).ahead.map((p) => p[0]).slice(1, 5)).toEqual([x(16), x(17), x(17.5), x(18)])
+  })
+  test('the present hour not recorded: now stands apart from the line', () => {
+    const gap = charged(today, (h) => (h === 15 ? null : today.hours[h].soc))
+    const l = chargeLine(gap, at(15, 19), { ...fc, days: [gap] })
+    expect(l.past.at(-1)).toHaveLength(3) // 12, 13, 14
+    expect(l.at?.[1]).toBe(41)
+  })
+  test('no charge counted: no line ahead and no dot; with light no «back»', () => {
+    const none = charged(today, (h) => (h > 15 ? null : today.hours[h].soc))
+    expect(chargeLine(none, at(15, 19), { ...fc, days: [none], charge: 'offline', socNow: null, socNext: null })).toMatchObject({ ahead: [], at: null, back: null })
+    expect(chargeLine(none, at(15, 19), { ...fc, days: [none], charge: 'unknown', socNext: null })).toMatchObject({ ahead: [], at: [x(15 + 19 / 60), 41], back: null })
+    expect(chargeLine(today, at(18), { ...fc, socNext: 76 }).back).toBeNull()
+  })
 })
 
 describe('compactStatus', () => {

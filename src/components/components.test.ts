@@ -1213,6 +1213,31 @@ describe('Halcyon’s «Огляд»', () => {
     test('the list with no station on line: by the schedule, how long each lasts', async () => {
       expect(rowsOf(await view('list', 'compact')).map((r) => r[1])).toEqual(['13:00–17:00 Без світла зараз за графіком · ще 1 год 41 хв', '17:00–00:00 Світло 7 год', 'завтра 00:00–02:00 Без світла 2 год'])
     })
+    test('the line, normal: the charge then, the outages named, now', async () => {
+      const html = await view('line', 'normal', station())
+      const t = text(html)
+      expect(t).toMatch(/≈ \d+ % о 17:00/)
+      expect(t).toMatch(/Без світла 13:00–17:00/)
+      expect(t).toMatch(/зараз 41 %/)
+      expect(t).toMatch(/завтра 00:00–02:00 потрібно ≥/) // the frame's cards
+      expect(html).toMatch(/<path class="[^"]*\bpast\b/)
+      expect(html).toMatch(/<path class="[^"]*\bahead\b/)
+      const compact = await view('line', 'compact', station())
+      expect(compact).toMatch(/<path class="[^"]*\bahead\b/)
+      expect(text(compact)).not.toMatch(/ о 17:00/)
+    })
+    test('the line that climbs once the light is back: its number beside the dot, not over it', async () => {
+      const before = Array.from({ length: 30 }, (_, i) => ({ t: from - (30 - i) * 60_000, soc: 68, inW: 300, outW: 200, grid: true })) // in the socket until the outage
+      const st = station()
+      const charged = Object.assign(station(), { history: ref([...before, ...st.history.value]), settings: ref({ ...settings, acChargeW: 900 }) })
+      expect(await view('line', 'normal', charged)).toMatch(/class="[^"]*\bclimbs\b/)
+      expect(await view('line', 'normal', st)).not.toMatch(/\bclimbs\b/)
+    })
+    test('the line, full: a legend of what it draws', async () => {
+      const t = text(await view('line', 'full', station()))
+      expect(t).toMatch(/заряд прогноз без світла за графіком межа 10 % /)
+      expect(t).not.toMatch(/немає даних про заряд/) // a broken line needs no name
+    })
     /** The half hours of the dial's outer ring, by their classes. */
     const halvesOf = (html: string) => [...html.matchAll(/<path class="([^"]*\bhalf)"/g)].map((m) => m[1].split(' ').slice(0, -1).sort().join(' '))
     test('the dial: sectors by the half hour, the hand at now', async () => {

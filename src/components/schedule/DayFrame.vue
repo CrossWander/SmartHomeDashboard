@@ -9,9 +9,10 @@ import type { ShowProps } from './types'
 
 /**
  * charged: the picture's height is the charge, so it gets the scale and the limit; otherwise it is rows, as tall as they are.
+ * thread: the picture has no columns: an hour is written at its moment, and now is a line in a wide card too, not a frame;
  * gutter: px left of the hours for the names of the rows; say: the picture's numbers, for a screen reader.
  */
-const props = defineProps<ShowProps & { charged?: boolean; gutter?: number; say?: string }>()
+const props = defineProps<ShowProps & { charged?: boolean; thread?: boolean; gutter?: number; say?: string }>()
 const pos = (t: number) => dayPos(t, props.day.start)
 const named = computed(() => props.size !== 'compact')
 const isToday = computed(() => props.now >= props.day.start && props.now < dayEndOf(props.day.start))
@@ -25,7 +26,7 @@ const hours = computed(() => (named.value ? Array.from({ length: 24 }, (_, h) =>
 </script>
 
 <template>
-  <div class="day" :class="{ named, charged, none: !day.outages.length, long: nowTag.length > 24 }" :style="{ '--x': pos(now) / 100, '--g': gutter && `${gutter}px` }">
+  <div class="day" :class="{ named, charged, thread, none: !day.outages.length, long: nowTag.length > 24 }" :style="{ '--x': pos(now) / 100, '--g': gutter && `${gutter}px` }">
     <p v-if="named && line" class="line" aria-hidden="true">Без світла {{ line }}</p>
     <div class="plot" role="img" :aria-label="drawn">
       <template v-if="named && charged">
@@ -64,6 +65,7 @@ const hours = computed(() => (named.value ? Array.from({ length: 24 }, (_, h) =>
 .now { top: -8px; bottom: var(--now-end, -2px); width: 2px; margin-left: -1px; border-radius: 1px; background: var(--text); }
 .axis span { justify-self: center; font-size: 11px; line-height: 14px; color: var(--muted); white-space: nowrap; }
 .day:not(.named) .axis span:nth-child(even) { display: none; }
+.thread .axis span { justify-self: start; transform: translateX(-50%); }
 
 /* With words. --up: over the plot, the numbers on it and now's tag. */
 .named { --up: calc(24px + var(--lift)); margin-top: 0; }
@@ -106,5 +108,7 @@ const hours = computed(() => (named.value ? Array.from({ length: 24 }, (_, h) =>
   .named .now { display: none; }
   .hour { display: block; top: calc(-1px - var(--lift)); bottom: -20px; width: calc(100% / 24); border: 1.5px solid var(--text); border-radius: 8px; }
   .tag { bottom: calc(100% + 2px + var(--lift)); }
+  .thread .now { display: block; }
+  .thread .hour { display: none; }
 }
 </style>

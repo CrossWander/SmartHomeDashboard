@@ -2,7 +2,7 @@
 // «Як зараз»: the rows of the site's own card without its width — the light, what the stations saw and the charge under one
 // another (mockup schedule-shows.png). In full it is that card itself (ScheduleBlock).
 import { computed } from 'vue'
-import { hourCells } from '../scheduleCompact'
+import { hourCells, sayCharge } from '../scheduleCompact'
 import DayFrame from './DayFrame.vue'
 import FactStrip from './FactStrip.vue'
 import LightRow from './LightRow.vue'
@@ -11,11 +11,10 @@ import type { ShowProps } from './types'
 const props = defineProps<ShowProps>()
 const cells = computed(() => hourCells(props.day, props.now))
 const named = computed(() => props.size !== 'compact')
-const say = computed(() => `Заряд: ${cells.value.map((c) => `${c.hour}:00 — ${c.soc === null ? 'немає' : `${c.label} %`}`).join(', ')}.`)
 </script>
 
 <template>
-  <DayFrame v-bind="{ ...props, fact: null }" class="rows" :class="{ named }" :gutter="50" :say="say">
+  <DayFrame v-bind="{ ...props, fact: null }" class="rows" :class="{ named }" :gutter="50" :say="sayCharge(cells)">
     <div class="row"><span class="name">Світло</span><LightRow :cells="cells" :now="now" /></div>
     <div v-if="fact" class="row"><span class="name">Факт</span><FactStrip class="fact" :segments="fact.segments" :start="day.start" bare /></div>
     <div class="row">

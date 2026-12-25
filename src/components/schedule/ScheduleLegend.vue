@@ -7,8 +7,10 @@ const props = defineProps<{ keys: LegendKey[]; limit: number | null }>()
 const TEXT: Record<Exclude<LegendKey, 'limit'>, string> = {
   on: 'світло за графіком',
   off: 'без світла за графіком',
+  band: 'без світла за графіком',
   charge: 'заряд',
   fore: 'прогноз',
+  foreLine: 'прогноз',
   none: 'немає даних про заряд',
   factOff: 'станції бачили: світла немає',
   factOn: 'світло було',
@@ -29,7 +31,9 @@ li { display: inline-flex; align-items: center; gap: 6px; }
 i { flex: none; width: 18px; height: 8px; border-radius: 4px; }
 .on { background: color-mix(in srgb, var(--ok-fill) 85%, transparent); }
 .off { background: color-mix(in srgb, var(--warn-fill) 85%, transparent); }
+.band { height: 12px; border: 1px solid var(--line-2); background: var(--band); }
 .charge { height: 3px; background: var(--text); }
+.foreLine { height: 0; border-top: 2px dashed var(--accent); border-radius: 0; }
 .fore { border: 1px dashed var(--ok-fill); background: color-mix(in srgb, var(--ok-fill) 28%, transparent); }
 .none { opacity: 0.6; background: repeating-linear-gradient(135deg, var(--muted) 0 2px, transparent 2px 6px); }
 .limit { height: 0; border-top: 2px dashed var(--err-fill); border-radius: 0; }

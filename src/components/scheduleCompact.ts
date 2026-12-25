@@ -39,6 +39,9 @@ export function hourCells(day: DayView, now: number): HourCell[] {
   })
 }
 
+/** The charge hour by hour, for who hears the picture and does not see it. */
+export const sayCharge = (cells: HourCell[]) => `Заряд: ${cells.map((c) => `${c.hour}:00 — ${c.soc === null ? 'немає' : `${c.label} %`}`).join(', ')}.`
+
 /** A stretch of light or of an outage; open: what is published ends here, not the light or the outage. */
 export type Run = { from: number; to: number; light: boolean; open: boolean }
 /** The days published as one row of runs, joined over midnight. */
@@ -59,6 +62,40 @@ export function lightRuns(days: DayView[]): Run[] {
   if (days.length) add(t, dayEndOf(days.at(-1)!.start), true)
   if (runs.length) runs.at(-1)!.open = true
   return runs
+}
+
+/** A point of the charge over the day: across, % of the day; up, % of the charge. */
+export type Point = [number, number]
+/**
+ * The charge as a line. past: broken where nobody recorded; ahead: the forecast, from now to the day's end (to 23:00 with
+ * the next day not published); at: now; back: when the light returns, null while there is light.
+ */
+export function chargeLine(day: DayView, now: number, f: Forecast): { past: Point[][]; ahead: Point[]; at: Point | null; back: Point | null } {
+  const end = dayEndOf(day.start)
+  const x = (t: number) => dayPos(t, day.start)
+  const at: Point | null = day.start <= now && now < end && f.socNow !== null ? [x(now), f.socNow] : null
+
+  const past: Point[][] = []
+  let going = false
+  for (const h of day.hours.filter((h) => h.t <= now)) {
+    if (h.soc !== null) {
+      if (!going) past.push([])
+      past.at(-1)!.push([x(h.t), h.soc])
+    }
+    going = h.soc !== null
+  }
+  if (at && going) past.at(-1)!.push(at)
+
+  const run = lightRuns(f.days).find((r) => r.from <= now && now < r.to)
+  const back: Point | null = run && !run.light && !run.open && f.socNext !== null && run.to > day.start && run.to <= end ? [x(run.to), f.socNext] : null
+  const ahead = day.hours.flatMap((h): Point[] => (h.t > now && h.soc !== null ? [[x(h.t), h.soc]] : []))
+  const midnight = f.days.find((d) => d.start === end)?.hours[0].soc ?? null
+  if (ahead.length && midnight !== null) ahead.push([100, midnight])
+  // Back at the half hour, the line turns between two hours.
+  if (back && !ahead.some((p) => p[0] === back[0])) ahead.push(back)
+  ahead.sort((a, b) => a[0] - b[0])
+  if (at && ahead.length) ahead.unshift(at)
+  return { past, ahead, at, back }
 }
 
 /** With no hours to show: loading, failed, emergency outages, or no such queue; '' when there are some. */
