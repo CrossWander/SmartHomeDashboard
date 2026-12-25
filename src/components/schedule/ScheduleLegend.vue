@@ -9,6 +9,7 @@ const PLAN: LegendKey[] = ['on', 'off', 'band']
 const TEXT: Record<Exclude<LegendKey, 'limit'>, string> = {
   on: 'світло',
   off: 'без світла',
+  unknown: 'невідомо, чи буде світло',
   band: 'без світла',
   charge: 'заряд',
   fore: 'прогноз',
@@ -37,7 +38,7 @@ i { flex: none; width: 18px; height: 8px; border-radius: 4px; }
 .charge { height: 3px; background: var(--text); }
 .foreLine { height: 0; border-top: 2px dashed var(--accent); border-radius: 0; }
 .fore { border: 1px dashed var(--ok-fill); background: color-mix(in srgb, var(--ok-fill) 28%, transparent); }
-.none { opacity: 0.6; background: repeating-linear-gradient(135deg, var(--muted) 0 2px, transparent 2px 6px); }
+.none, .unknown { opacity: 0.6; background: repeating-linear-gradient(135deg, var(--muted) 0 2px, transparent 2px 6px); }
 .limit { height: 0; border-top: 2px dashed var(--err-fill); border-radius: 0; }
 .factOff { background: var(--fact-off, #E8743B); }
 .factOn { background: var(--ok-dim); }

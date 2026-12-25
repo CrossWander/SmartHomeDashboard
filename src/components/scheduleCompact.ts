@@ -21,12 +21,12 @@ export function dayPos(t: number, start: number): number {
 }
 
 const HALF_HOUR = 30 * 60_000
-/** light: by the halves of the hour, as the schedule goes; label: the charge as a number, title: the hour in words. */
-export type HourCell = { t: number; hour: string; light: [boolean, boolean]; soc: number | null; fore: boolean; empty: boolean; label: string; title: string }
+/** light: by the halves of the hour, as the schedule goes (null: nobody knows); label: the charge as a number, title: the hour in words. */
+export type HourCell = { t: number; hour: string; light: [boolean | null, boolean | null]; soc: number | null; fore: boolean; empty: boolean; label: string; title: string }
 export function hourCells(day: DayView, now: number): HourCell[] {
   return day.hours.map((h, i) => {
-    const lit = (t: number) => !day.outages.some((o) => o.from <= t && t < o.to)
-    const light: [boolean, boolean] = [lit(h.t), lit(h.t + HALF_HOUR)]
+    const lit = (t: number) => (day.unknown && t >= day.unknown.from && t < day.unknown.to ? null : !day.outages.some((o) => o.from <= t && t < o.to))
+    const light: HourCell['light'] = [lit(h.t), lit(h.t + HALF_HOUR)]
     const hour = String(i).padStart(2, '0')
     const fore = h.t > now
     const till = light[0] === light[1] ? '' : ` до ${clock(new Date(h.t + HALF_HOUR))}`
@@ -34,7 +34,7 @@ export function hourCells(day: DayView, now: number): HourCell[] {
     return {
       t: h.t, hour, light, soc: h.soc, fore, empty: h.empty,
       label: h.soc === null ? '—' : `${fore ? '≈' : ''}${h.soc}`,
-      title: `${hour}:00 — ${light[0] ? 'світло є' : 'без світла'}${till}, ${charge}`,
+      title: `${hour}:00 — ${light[0] === null ? 'невідомо, чи буде світло' : light[0] ? 'світло є' : 'без світла'}${till}, ${charge}`,
     }
   })
 }
@@ -42,25 +42,26 @@ export function hourCells(day: DayView, now: number): HourCell[] {
 /** The charge hour by hour, for who hears the picture and does not see it. */
 export const sayCharge = (cells: HourCell[]) => `Заряд: ${cells.map((c) => `${c.hour}:00 — ${c.soc === null ? 'немає' : `${c.label} %`}`).join(', ')}.`
 
-/** A stretch of light or of an outage; open: what is published ends here, not the light or the outage. */
-export type Run = { from: number; to: number; light: boolean; open: boolean }
+/** A stretch of light, of an outage or (null) of hours nobody knows; open: what is known ends here, not the light or the outage. */
+export type Run = { from: number; to: number; light: boolean | null; open: boolean }
 /** The days published as one row of runs, joined over midnight. */
 export function lightRuns(days: DayView[]): Run[] {
   const runs: Run[] = []
-  const add = (from: number, to: number, light: boolean) => {
+  const add = (from: number, to: number, light: Run['light']) => {
     const last = runs.at(-1)
     if (from >= to) return
     if (last?.light === light) last.to = to
     else runs.push({ from, to, light, open: false })
   }
   let t = days[0]?.start ?? 0
-  for (const o of days.flatMap((d) => d.outages)) {
-    add(t, o.from, true)
-    add(o.from, o.to, false)
-    t = o.to
-  }
+  for (const d of days)
+    for (const o of [...(d.unknown ? [{ ...d.unknown, light: null }] : []), ...d.outages.map((o) => ({ ...o, light: false }))]) {
+      add(t, o.from, true)
+      add(o.from, o.to, o.light)
+      t = o.to
+    }
   if (days.length) add(t, dayEndOf(days.at(-1)!.start), true)
-  if (runs.length) runs.at(-1)!.open = true
+  runs.forEach((r, i) => (r.open = i === runs.length - 1 || runs[i + 1].light === null))
   return runs
 }
 
@@ -87,7 +88,7 @@ export function chargeLine(day: DayView, now: number, f: Forecast): { past: Poin
   if (at && going) past.at(-1)!.push(at)
 
   const run = lightRuns(f.days).find((r) => r.from <= now && now < r.to)
-  const back: Point | null = run && !run.light && !run.open && f.socNext !== null && run.to > day.start && run.to <= end ? [x(run.to), f.socNext] : null
+  const back: Point | null = run?.light === false && !run.open && f.socNext !== null && run.to > day.start && run.to <= end ? [x(run.to), f.socNext] : null
   const ahead = day.hours.flatMap((h): Point[] => (h.t > now && h.soc !== null ? [[x(h.t), h.soc]] : []))
   const midnight = f.days.find((d) => d.start === end)?.hours[0].soc ?? null
   if (ahead.length && midnight !== null) ahead.push([100, midnight])
@@ -107,9 +108,12 @@ export function scheduleProblem(state: string, queue: string, fetched: boolean, 
   return fetched ? 'Графіка на сьогодні ще немає.' : 'Завантажую графік…'
 }
 
-/** Why there is no charge ahead. known: a station was connected here once; a new visitor has none to be off line. */
-export function chargeWhy(charge: Forecast['charge'], known: boolean, many: boolean): string {
-  if (charge === 'ok') return ''
+/**
+ * Why there is no charge ahead. known: a station was connected here once; a new visitor has none to be off line. lost: the
+ * day shown is one nobody knows the light of.
+ */
+export function chargeWhy(charge: Forecast['charge'], known: boolean, many: boolean, lost = false): string {
+  if (charge === 'ok') return lost ? 'Заряд на завтра не рахую, поки невідомо, коли повернеться світло.' : ''
   if (!known) return 'Підключіть станцію — і тут буде її заряд по годинах.'
   return charge === 'offline'
     ? `${many ? 'Жодна станція не на зв’язку' : 'Станція не на зв’язку'} з сайтом — тому заряд далі не рахую. Підключіть її, і він з’явиться тут.`
@@ -138,7 +142,7 @@ export function compactStatus(f: Forecast, now: number): { title: string; pill: 
   if (i >= 0) {
     // Cut at midnight, it goes on in the next day; at the end of the last day published nobody knows until when.
     till = outages[i + 1]?.from === outages[i].to ? outages[i + 1].to : outages[i].to
-    if (till === dayEndOf(f.days.at(-1)!.start)) till = undefined
+    if (till === dayEndOf(f.days.at(-1)!.start) || f.days.some((d) => d.unknown?.from === till)) till = undefined
   }
   // No station on line sees the grid: the light is only what the schedule says.
   const planned = f.charge === 'offline' || f.seenAt !== null ? 'за графіком ' : ''

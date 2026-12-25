@@ -11,12 +11,13 @@ import type { Station } from '../devices/core/station'
 import ChargePlans from './schedule/ChargePlans.vue'
 import FactWeek from './schedule/FactWeek.vue'
 import QueueForm from './schedule/QueueForm.vue'
+import ReturnAsk from './schedule/ReturnAsk.vue'
 import { useScheduleDay } from './schedule/useScheduleDay'
 import { dayEndOf, dayPos } from './scheduleCompact'
 import { scheduleFolded } from './scheduleFolded'
 
 const props = defineProps<{ stations: Station[]; askQueue?: boolean }>()
-const { queue, fetched, state, now, f, seen, plans, dayIdx, view, fact, factToday, problem, why, footnote, noTomorrow } = useScheduleDay(() => props.stations)
+const { queue, fetched, state, now, f, seen, plans, offPlan, asks, dayIdx, view, fact, factToday, problem, why, footnote, noTomorrow } = useScheduleDay(() => props.stations)
 
 const editing = ref(false)
 // The queue field is open; what is typed goes with it (a cancelled or folded edit leaves nothing behind).
@@ -93,6 +94,7 @@ const KEYS = [
         {{ f.lead }}
         <template v-if="f.verdict"><b :class="f.verdict.ok ? 'ok' : 'warn'">{{ f.verdict.head }}</b> {{ f.verdict.text }}</template>
       </p>
+      <ReturnAsk v-if="asks && !scheduleFolded" :off-plan="offPlan" :now="now" />
       <!-- One outage is the verdict's already: the list from two. -->
       <table v-if="!scheduleFolded && f.needs.length > 1" class="needs">
         <caption>На кожне відключення</caption>
@@ -121,6 +123,11 @@ const KEYS = [
               <div class="tint" :style="{ left: at(o.from), width: span(o.from, o.to) }" />
               <div class="otitle" :class="{ first: o.from <= view.start, last: o.to >= dayEnd }" :style="{ left: at(o.from), width: span(o.from, o.to) }">{{ o.title }}</div>
             </template>
+            <template v-if="view.unknown">
+              <div class="tint unknown" :style="{ left: 0, width: at(view.unknown.to) }" />
+              <!-- Shorter, it would run into the title of the outage after it; the «?» say it. -->
+              <div v-if="view.unknown.to - view.unknown.from >= 7_200_000" class="otitle first unknown" :style="{ left: 0, width: at(view.unknown.to) }">Невідомо</div>
+            </template>
             <div v-if="nowAt" class="shade" :style="{ width: nowAt }" />
             <div v-if="nowAt" class="now" :class="{ start: parseFloat(nowAt) < 7, end: parseFloat(nowAt) > 93 }" :style="{ left: nowAt }">
               <span>{{ nowLabel }}<template v-if="f.socNow !== null"> · {{ f.socNow }} %</template></span>
@@ -132,7 +139,8 @@ const KEYS = [
             <div v-for="(h, i) in view.hours" :key="`h${h.t}`" class="hour">{{ pad(i) }}</div>
             <div class="rl">Світло</div>
             <div v-for="(h, i) in view.hours" :key="`l${h.t}`" class="icon">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" :stroke="h.light ? 'var(--ok)' : 'var(--warn)'" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" role="img" :aria-label="`${pad(i)}:00 — ${h.light ? 'світло є' : 'без світла'}`">
+              <span v-if="h.light === null" role="img" :aria-label="`${pad(i)}:00 — невідомо`">?</span>
+              <svg v-else width="20" height="20" viewBox="0 0 24 24" fill="none" :stroke="h.light ? 'var(--ok)' : 'var(--warn)'" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" role="img" :aria-label="`${pad(i)}:00 — ${h.light ? 'світло є' : 'без світла'}`">
                 <path :d="BULB" />
                 <path v-if="!h.light" d="M4 4l16 16" />
               </svg>
@@ -192,12 +200,14 @@ const KEYS = [
 /* Outages and now, by the clock over the 24 hour columns (the row names left out). */
 .area { position: absolute; top: 0; bottom: 0; left: var(--rl); right: 0; pointer-events: none; }
 .tint { position: absolute; top: 0; bottom: 0; border-radius: 12px; background: var(--warn-soft); }
+.tint.unknown { background: color-mix(in srgb, var(--muted) 12%, transparent); }
 /* Wider than a short outage at the day's ends, a title stays inside the day: from its start, or up to its end. */
 .otitle { position: absolute; top: 8px; display: flex; justify-content: center; font-size: 13px; font-weight: 600; color: var(--warn); white-space: nowrap; }
 /* Centred between two spacers while it fits; wider, the spacers go to nothing and it rests on the day's edge. */
 .otitle.first::before, .otitle.first::after, .otitle.last::before, .otitle.last::after { content: ''; flex: 1 1 0; }
 .otitle.first { justify-content: flex-start; }
 .otitle.last { flex-direction: row-reverse; justify-content: flex-start; }
+.otitle.unknown { color: var(--text-2); }
 /* The day gone under a shade that fades out at now; under the hours a tab says now, kept inside the day at its ends. */
 .shade { position: absolute; top: 0; bottom: 0; left: 0; z-index: 1; border-radius: 12px 0 0 12px; background: linear-gradient(to right, var(--shade) calc(100% - 28px), transparent); }
 .now { position: absolute; bottom: 4px; z-index: 1; width: 0; }
@@ -213,6 +223,7 @@ const KEYS = [
 .rl { position: sticky; left: 0; z-index: 3; align-self: stretch; display: flex; align-items: center; background: var(--surface-solid); font-size: 14px; color: var(--text-2); }
 .hour { padding: 6px 0 12px; text-align: center; font-size: 13px; color: var(--muted); }
 .icon { display: flex; justify-content: center; padding: 12px 0; }
+.icon span { font-weight: 700; line-height: 20px; color: var(--muted); }
 .soc { padding: 12px 0; text-align: center; font-size: 13px; font-weight: 600; }
 /* «Фактично»: over the shade, so the day gone shows what the stations saw against the schedule above it. */
 .fact { grid-column: span 24; position: relative; z-index: 2; height: 30px; }

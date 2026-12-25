@@ -30,6 +30,12 @@ test('an hour says its charge: as recorded, or ≈ ahead', () => {
   expect(c[21].title).toBe('21:00 — світло є, ≈ 48 %, станція розряджена')
 })
 
+test('tomorrow under an outage off the schedule has no charge, and it is said why', () => {
+  expect(chargeWhy('ok', true, false, true)).toBe('Заряд на завтра не рахую, поки невідомо, коли повернеться світло.')
+  expect(chargeWhy('ok', true, false)).toBe('')
+  expect(chargeWhy('offline', true, false, true)).toMatch(/не на зв’язку/)
+})
+
 const runsOf = (days: Record<string, boolean[]>) => lightRuns(houseForecast(days, at(15, 19), false, []).days).map((r) => [clock(new Date(r.from)), clock(new Date(r.to)), r.light, r.open])
 test('runs of light and outages, one over midnight; the end of what is published is open', () => {
   expect(runsOf({ '2026-12-24': off([13.5, 17], [22, 24]), '2026-12-25': off([0, 2]) })).toEqual([
@@ -37,6 +43,18 @@ test('runs of light and outages, one over midnight; the end of what is published
   ])
   expect(runsOf({ '2026-12-24': off([0, 24]) })).toEqual([['00:00', '00:00', false, true]])
   expect(runsOf({})).toEqual([])
+})
+
+test('an outage off the schedule: open where nobody knows on, then hours neither lit nor dark', () => {
+  const calm = { '2026-12-24': off(), '2026-12-25': off([8, 12]) }
+  expect(runsOf(calm)).toEqual([
+    ['00:00', '15:00', true, false], ['15:00', '00:00', false, true], ['00:00', '08:00', null, false], ['08:00', '12:00', false, false], ['12:00', '00:00', true, true],
+  ])
+  const fc = houseForecast(calm, at(15, 19), false, [])
+  expect(compactStatus(fc, at(15, 19)).title).toBe('За графіком без світла')
+  const c = hourCells(fc.days[1], at(15, 19))
+  expect([c[7].light, c[8].light, c[12].light]).toEqual([[null, null], [false, false], [true, true]])
+  expect(c[7].title).toBe('07:00 — невідомо, чи буде світло, заряд не рахую')
 })
 
 describe('chargeLine', () => {

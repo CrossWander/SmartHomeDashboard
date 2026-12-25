@@ -1218,6 +1218,58 @@ describe('Halcyon’s «Огляд»', () => {
       expect(t).toMatch(/ 18 Завтра коли повернеться світло — невідомо /)
       expect(t).not.toMatch(/24 год/)
     })
+    test.each(SHOWS.map((s) => [s.id, s.picture] as const))('%s, tomorrow under an outage off the schedule: not known, not dark', async (id, picture) => {
+      const now = new Date(2026, 11, 24, 15, 19).getTime()
+      const f = houseForecast({ ...clear, '2026-12-25': off([8, 12]) }, now, false, [])
+      const props = { day: f.days[1], now, f, limit: null, status: compactStatus(f, now), size: 'full', fact: null, nowTag: 'зараз', offPlan: true }
+      const html = await render(picture, props)
+      expect(html).toMatch(/[Нн]евідомо/)
+      if (id !== 'list') expect(html.match(/class="[^"]*\bunknown\b/g)?.length).toBeGreaterThan(id === 'line' ? 0 : 7)
+      // The outage that is planned stays one.
+      expect(text(html)).toMatch(id === 'dial' || id === 'list' ? /завтра 08:00–12:00 Без світла/ : /Без світла 08:00–12:00/)
+    })
+    /** What a time typed in is kept as: a store of its own a test. */
+    const store = (hhmm: string) => {
+      const mem = new Map([['smd-return', rememberReturn(hhmm, new Date(2026, 11, 24, 15, 19).getTime())]])
+      vi.stubGlobal('localStorage', { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => mem.set(k, v) })
+      return mem
+    }
+    const ASK = /поза графіком.*Причина й час.*Обіцяють повернути о/i
+    test('an outage off the schedule asks when the light is promised, with DTEK’s page to look it up', async () => {
+      const cards = [...SIZES.map((z) => view('bars', z.id, station(), clear)), show(ScheduleCard, { stations: [station()] }, station(), clear)]
+      for (const c of cards) {
+        const html = await c
+        expect(text(html)).toMatch(ASK)
+        expect(html).toMatch(/<a href="https:\/\/www\.dtek-dnem\.com\.ua\/ua\/shutdowns" target="_blank" rel="noopener"/)
+        expect(html).toMatch(/<input[^>]*type="time"/)
+      }
+      // An outage with no time to say is named once in the line over a narrow picture, and off the schedule said once in a card.
+      const t = text(await view('bars', 'normal', station(), clear))
+      expect(t).not.toMatch(/Без світла Без світла/)
+      expect(t.match(/поза графіком/g)).toHaveLength(1)
+      // Cut a little early, it is still the planned one.
+      expect(text(await view('bars', 'compact', station(), { ...clear, '2026-12-24': off([15.5, 19]) }))).not.toMatch(ASK)
+      // A planned outage and light have nothing to ask.
+      const lit = Object.assign(station(), { status: ref(status({ soc: 62, gridHz: 50, acIn: 0, outTotal: 200 })) })
+      expect(text(await view('bars', 'normal', station()))).not.toMatch(ASK)
+      expect(text(await view('bars', 'normal', lit, clear))).not.toMatch(ASK)
+    })
+    test('with the time typed in, the outage ends then and the charge is counted to it', async () => {
+      store('18:00')
+      const html = await view('bars', 'normal', station(), clear)
+      expect(text(html)).toMatch(/Зараз світла немає — обіцяють повернути о 18:00\. Заряду (не )?вистачить:/)
+      expect(html).toMatch(/<input[^>]*value="18:00"/)
+      expect(text(await view('strip', 'compact', station(), clear))).toMatch(/Без світла до 18:00 41 % → ≈ \d+ %/)
+      // Typed in on the station's page in a planned outage: the field is here to change it.
+      expect(await view('bars', 'normal', station())).toMatch(/<input[^>]*value="18:00"/)
+    })
+    test('the light is back: the time typed in for that outage is dropped, not kept for the next', async () => {
+      const mem = store('18:00')
+      await view('bars', 'normal', station(), clear)
+      expect(mem.get('smd-return')).toMatch(/18:00/)
+      await view('bars', 'normal', Object.assign(station(), { status: ref(status({ soc: 62, gridHz: 50, acIn: 0, outTotal: 200 })) }), clear)
+      expect(mem.get('smd-return')).toBe('')
+    })
     test('with no outage to count to, compact still says the charge', async () => {
       for (const s of ['strip', 'dial', 'bars']) expect(text(await view(s, 'compact', station(), clear)), s).toMatch(/Без світла 41 % /)
     })

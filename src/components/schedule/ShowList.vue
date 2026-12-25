@@ -17,17 +17,17 @@ const rows = computed(() => {
   const present = runs.find((r) => r.from <= now && now < r.to)
   // The outage now begins when the stations saw it; the past is the schedule's, and says so. Off the schedule, the run
   // before now is cut short: by the schedule it goes on, so neither its end nor its length is said.
-  const since = present && !present.light ? (props.fact?.since ?? null) : null
+  const since = present?.light === false ? (props.fact?.since ?? null) : null
   const cut = (r: Run) => offPlan && r.to === present?.from
   const shown =
     size === 'full'
       ? runs.filter((r) => r.from < dayEndOf(day.start) && r.to > day.start)
-      : runs.filter((r) => r.to > now).slice(0, size === 'compact' ? 3 : undefined)
+      : runs.filter((r) => r.to > now && r.light !== null).slice(0, size === 'compact' ? 3 : undefined) // what is not known the row of now says
 
   // An outage's own title knows when its start or its end is not known: «Без світла до 17:00».
   const titles = new Map(f.days.flatMap((d) => d.outages).map((o) => [o.from, o.title.replace(/^Без світла ?/, '')]))
   const time = (r: Run, from: number) => {
-    if (!r.light && from === r.from && !cut(r)) return titles.get(from) || 'зараз'
+    if (r.light === false && from === r.from && !cut(r)) return titles.get(from) || 'зараз'
     if (r.open || cut(r)) return `з ${clock(new Date(from))}`
     return `${clock(new Date(from))}–${r.to - from < 86_400_000 ? clock(new Date(r.to)) : dayClock(new Date(r.to), now)}`
   }
@@ -37,10 +37,11 @@ const rows = computed(() => {
   return shown.map((r) => {
     const is = r.to <= now ? 'past' : r === present ? 'now' : ''
     const from = is === 'now' && since !== null ? since : r.from
-    const need = r.light || is === 'past' ? undefined : f.needs.find((n) => n.from < r.to && r.from < n.to)
+    const need = r.light !== false || is === 'past' ? undefined : f.needs.find((n) => n.from < r.to && r.from < n.to)
     const takes = need && `потрібно ${need.need > 100 ? 'понад 100 %' : `≥ ${need.need} %`}`
     const tip = size !== 'compact' && need?.tip
-    const further = !r.open ? '' : r.light && f.days.length > 1 ? 'щонайменше до кінця завтра' : is === 'now' && offPlan ? 'коли повернеться — невідомо' : 'далі графіка ще немає'
+    const further = r.light === null ? 'залежить від того, коли повернуть світло'
+      : !r.open ? '' : r.light && f.days.length > 1 ? 'щонайменше до кінця завтра' : is === 'now' && offPlan ? 'коли повернеться\u00a0— невідомо' : 'далі графіка ще немає'
     const line =
       is === 'now'
         ? [
@@ -66,9 +67,9 @@ const rows = computed(() => {
 
 <template>
   <ul class="runs">
-    <li v-for="r in rows" :key="r.key" class="run" :class="[r.light ? 'on' : 'off', r.is, { short: r.short }]">
+    <li v-for="r in rows" :key="r.key" class="run" :class="[r.light === null ? 'unknown' : r.light ? 'on' : 'off', r.is, { short: r.short }]">
       <span class="time"><small v-if="r.day">{{ r.day }}</small> {{ r.time }}</span>
-      <span class="what"><b>{{ r.light ? 'Світло' : 'Без світла' }}</b> <span>{{ r.line }}</span></span>
+      <span class="what"><b>{{ r.light === null ? 'Невідомо' : r.light ? 'Світло' : 'Без світла' }}</b> <span>{{ r.line }}</span></span>
       <span v-if="r.ok !== undefined" class="mark" role="img" :aria-label="r.ok ? 'заряду вистачить' : 'заряду не вистачить'">{{ r.ok ? '✓' : '✗' }}</span>
       <i v-if="r.gone !== null" class="gone" :style="`width:${r.gone}%`" />
     </li>
@@ -84,6 +85,7 @@ const rows = computed(() => {
 }
 .run::before { content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 4px; border-radius: 0 3px 3px 0; background: var(--edge); }
 .off { --edge: var(--warn-fill); }
+.unknown { --edge: var(--muted); }
 .now { background: var(--ok-bg); }
 .now.off { background: var(--warn-bg); }
 .short, .now.off { box-shadow: inset 0 0 0 1px var(--warn-line); }

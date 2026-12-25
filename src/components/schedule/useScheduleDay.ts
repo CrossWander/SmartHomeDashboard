@@ -4,8 +4,9 @@ import { computed, ref, watch } from 'vue'
 import { actualDay } from '../../devices/core/actual'
 import { chargePlan, type ChargePlan } from '../../devices/core/hourly'
 import { clock } from '../../devices/core/runway'
+import { promisedReturn } from '../../devices/core/powerReturn'
 import { when } from '../../devices/core/scenarios'
-import { lightAt, useSchedule } from '../../devices/core/schedule'
+import { lightAt, plannedAt, useSchedule } from '../../devices/core/schedule'
 import type { Station } from '../../devices/core/station'
 import { chargeWhy, scheduleProblem } from '../scheduleCompact'
 import { useHouseForecast } from '../useHouseForecast'
@@ -25,12 +26,11 @@ export function useScheduleDay(stations: () => Station[]) {
     const by = f.value.chargeBy
     return by === null ? [] : stations().map((st) => chargePlan(st, now.value, by, many.value)).filter((p): p is ChargePlan => p !== null)
   })
+  const dark = computed(() => !!f.value.days[0]?.outages.some((o) => o.from <= now.value && now.value < o.to))
   /** The light now is not as the schedule has it: the outage of the hours now is the stations', or there is none. */
-  const offPlan = computed(() => {
-    const plan = lightAt(days.value, now.value)
-    const today = f.value.days[0]
-    return plan !== null && !!today && plan === today.outages.some((o) => o.from <= now.value && now.value < o.to)
-  })
+  const offPlan = computed(() => lightAt(days.value, now.value) === dark.value)
+  /** An outage of which the schedule does not say till when, or the user has said it over the schedule. */
+  const asks = computed(() => dark.value && (plannedAt(days.value, now.value) === false || promisedReturn(now.value) !== null))
   const dayIdx = ref(0)
   // At midnight «Завтра» becomes today: back to the first tab, or the page would show the day after.
   watch(() => f.value.days[0]?.start, () => (dayIdx.value = 0))
@@ -42,7 +42,7 @@ export function useScheduleDay(stations: () => Station[]) {
   const factToday = computed(() => (view.value === f.value.days[0] ? fact.value : null))
 
   const problem = computed(() => scheduleProblem(state.value, queue.value, !!fetched.value, f.value.days.length > 0))
-  const why = computed(() => chargeWhy(f.value.charge, stations().some((st) => st.deviceName.value), many.value))
+  const why = computed(() => chargeWhy(f.value.charge, stations().some((st) => st.deviceName.value), many.value, !!view.value?.unknown))
   const footnote = computed(() => {
     const past = 'Заряд до зараз — як його записав сайт («—»: даних від станції тоді не було)'
     if (f.value.charge !== 'ok') return `${past}.`
@@ -68,5 +68,5 @@ export function useScheduleDay(stations: () => Station[]) {
   })
   /** The aggregator gets tomorrow only once DTEK publishes it, and the card says why there is no «Завтра». */
   const noTomorrow = computed(() => lightAt(days.value, new Date(now.value).setHours(24, 0, 0, 0)) === null)
-  return { queue, fetched, state, now, batteries, f, limit, seen, plans, offPlan, dayIdx, view, fact, factToday, problem, why, footnote, noTomorrow }
+  return { queue, fetched, state, now, batteries, f, limit, seen, plans, offPlan, asks, dayIdx, view, fact, factToday, problem, why, footnote, noTomorrow }
 }

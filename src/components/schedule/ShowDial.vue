@@ -4,7 +4,7 @@
 // other sizes have it inside, and the list of what comes next beside.
 import { computed } from 'vue'
 import { clock, formatDuration } from '../../devices/core/runway'
-import { dayPos, hourCells, lightRuns } from '../scheduleCompact'
+import { dayPos, hourCells } from '../scheduleCompact'
 import ShowList from './ShowList.vue'
 import type { ShowProps } from './types'
 
@@ -26,7 +26,7 @@ const halves = computed(() =>
   hourCells(props.day, props.now).flatMap((c, h) =>
     c.light.map((lit, k) => ({
       d: arc(ring.value.light, k ? h + 0.5 : h + 0.04, k ? h + 0.96 : h + 0.52),
-      off: !lit, past: c.t + (k + 1) * 1_800_000 <= props.now, title: c.title,
+      off: lit === false, unknown: lit === null, past: c.t + (k + 1) * 1_800_000 <= props.now, title: c.title,
     })),
   ),
 )
@@ -38,11 +38,9 @@ const HOURS = [0, 6, 12, 18].map((h) => {
 
 /** «Без світла», «до 17:00» — of tomorrow how long without light. */
 const say = computed(() => {
-  const { day, f, now, status } = props
+  const { day, f, status } = props
   if (tomorrow.value) {
-    // An outage off the schedule is held until the schedule next changes: of the hours it takes tomorrow nobody knows.
-    const run = lightRuns(f.days).find((r) => r.from <= now && now < r.to)
-    if (props.offPlan && run && !run.light && run.to > day.start) return { what: 'Завтра', light: '', big: '', then: 'коли повернеться світло — невідомо', tone: '' }
+    if (day.unknown) return { what: 'Завтра', light: '', big: '', then: 'коли повернеться світло — невідомо', tone: '' }
     const ms = day.outages.reduce((a, o) => a + o.to - o.from, 0)
     return { what: 'Завтра', light: '', big: ms ? formatDuration(ms / 60_000) : '', then: ms ? 'без світла' : 'без відключень', tone: '' }
   }
@@ -57,7 +55,7 @@ const say = computed(() => {
   <div class="round" :class="size">
     <div class="dial">
       <svg :viewBox="compact ? '10 10 280 280' : '0 0 300 300'" aria-hidden="true">
-        <path v-for="(p, i) in halves" :key="i" class="half" :class="{ off: p.off, past: p.past }" :d="p.d"><title>{{ p.title }}</title></path>
+        <path v-for="(p, i) in halves" :key="i" class="half" :class="{ off: p.off, unknown: p.unknown, past: p.past }" :d="p.d"><title>{{ p.title }}</title></path>
         <path v-for="(g, i) in fact" :key="i" class="fact" :class="g.kind" :d="g.d" />
         <template v-if="!compact"><text v-for="h in HOURS" :key="h.text" :x="h.x" :y="h.y">{{ h.text }}</text></template>
         <g v-if="!tomorrow" class="hand" :style="`transform:rotate(${+((dayPos(now, day.start) / 100) * 360).toFixed(2)}deg)`">
@@ -85,6 +83,7 @@ path { fill: none; }
 /* Of solid colours: see-through, the two halves of an hour would show their seam. */
 .half { --p: 88%; --c: var(--ok-fill); stroke: color-mix(in srgb, var(--c) var(--p), var(--surface-solid)); stroke-width: 22; }
 .half.off { --c: var(--warn-fill); }
+.half.unknown { --c: var(--muted); --p: 60%; stroke-dasharray: 2 4; }
 .half.past { --p: 40%; }
 .fact { stroke-width: 7; }
 .k-off { stroke: var(--fact-off, #E8743B); }

@@ -15,7 +15,7 @@ const atNow = (t: number) => props.now >= props.day.start && Math.abs(t + 1_800_
 
 <template>
   <DayFrame v-bind="props" charged :say="sayCharge(cells)">
-    <i v-for="c in cells" :key="c.t" class="bar" :class="{ off: !c.light[0], fore: c.fore, none: c.soc === null, named }" :style="c.soc === null ? undefined : { height: `${c.soc}%` }" :title="c.title">
+    <i v-for="c in cells" :key="c.t" class="bar" :class="{ off: c.light[0] === false, unknown: c.light[0] === null, fore: c.fore, none: c.soc === null, named }" :style="c.soc === null ? undefined : { height: `${c.soc}%` }" :title="c.title">
       <span v-if="named" :class="{ 'at-now': atNow(c.t) }">{{ c.label }}</span>
     </i>
   </DayFrame>
@@ -24,6 +24,7 @@ const atNow = (t: number) => props.now >= props.day.start && Math.abs(t + 1_800_
 <style scoped>
 .bar { --c: var(--ok-fill); position: relative; min-height: 2px; margin: 0 1.5px; border-radius: 4px 4px 0 0; background: color-mix(in srgb, var(--c) 85%, transparent); }
 .bar.off { --c: var(--warn-fill); }
+.bar.unknown { --c: var(--muted); }
 /* Ahead: pale and dashed, a forecast. */
 .bar.fore { border: 1px dashed var(--c); border-radius: 4px; background: color-mix(in srgb, var(--c) 28%, transparent); }
 /* No charge to draw: hatched the whole height — grey for the hours nobody recorded, ahead in the colour of the light. */

@@ -57,10 +57,13 @@ export type Battery = {
   outageW?: number | null
 }
 
-/** An hour from t: the light at its start, the charge then (recorded or forecast); empty: a station at its discharge limit. */
-export type Hour = { t: number; light: boolean; soc: number | null; empty: boolean }
-/** One day: its 24 hours and its outages, [from, to) cut at midnight; the titles say the real times. */
-export type DayView = { label: string; start: number; hours: Hour[]; outages: { from: number; to: number; title: string }[] }
+/** An hour from t: the light at its start (null: nobody knows), the charge then (recorded or forecast); empty: a station at its discharge limit. */
+export type Hour = { t: number; light: boolean | null; soc: number | null; empty: boolean }
+/**
+ * One day: its 24 hours and its outages, [from, to) cut at midnight; the titles say the real times. unknown: the hours of
+ * tomorrow of which nobody knows, under an outage off the schedule with no return promised.
+ */
+export type DayView = { label: string; start: number; hours: Hour[]; outages: { from: number; to: number; title: string }[]; unknown?: { from: number; to: number } }
 /** A step of the folded card: the light on or off, a station running out, or what the schedule does not say yet. */
 export type Step = { icon: 'on' | 'off' | 'empty' | 'later'; when: string; text: string; warn: boolean }
 export type Forecast = {
@@ -154,7 +157,9 @@ export function batteryOf(st: Station, nowMs: number, days: ScheduleDays): Batte
 /**
  * Everything the card shows: today and tomorrow when published. lightNow: whether the stations on line see the grid (null:
  * none on line); from the half hour now it holds until the schedule next changes, so an outage off the schedule lasts at
- * least that long. recorded: the house's charge at a past moment as the site recorded it, null when it was closed.
+ * least that long — but not past midnight: of tomorrow nobody knows then. promised: when the light is due back, as the user
+ * typed it in; in an outage it wins over the schedule. recorded: the house's charge at a past moment as the site recorded
+ * it, null when it was closed.
  */
 export function houseForecast(
   days: ScheduleDays,
@@ -162,24 +167,38 @@ export function houseForecast(
   lightNow: boolean | null,
   batteries: Battery[],
   recorded: (t: number) => number | null = () => null,
+  promised: number | null = null,
 ): Forecast {
+  const now = new Date(nowMs)
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime()
   const change = nextChanges(days, nowMs, 1)[0]?.at.getTime() ?? Infinity
   const half = Math.floor(nowMs / HALF) * HALF
-  const offSchedule = lightNow === false && lightAt(days, nowMs) === true
+  const plan = lightAt(days, nowMs)
+  const offSchedule = lightNow === false && plan === true
+  const back = promised !== null && promised > nowMs && plan !== null && (lightNow ?? plan) === false ? promised : null
+  const whole = (t: number) => Math.ceil(t / HALF) * HALF
   const light = (t: number) => {
     const s = lightAt(days, t)
-    return s === null ? null : lightNow !== null && t >= half && t < change ? lightNow : s
+    if (t < half) return s
+    if (back !== null) {
+      if (t < back) return false
+      // Back until the schedule next changes; in a day not published yet, known for the half hour it comes back in.
+      return s === null ? (t < whole(back) + HALF ? true : null) : t < change || s
+    }
+    if (s === null || lightNow === null || t >= change) return s
+    return offSchedule && t >= tomorrow ? null : lightNow
   }
   const next = (t: number) => Math.floor(t / HALF) * HALF + HALF
-  // When the power comes back after t; null past the published days.
+  // Light from the half hour b on: from the very minute promised, when that is what brings it back.
+  const turn = (b: number) => (back !== null && b - HALF < back && back < b && light(back) ? back : b)
+  // When the power comes back after t; null when nobody knows.
   const backAt = (t: number) => {
     for (let b = next(t); ; b += HALF) {
       const l = light(b)
-      if (l !== false) return l === null ? null : b
+      if (l !== false) return l === null ? null : turn(b)
     }
   }
 
-  const now = new Date(nowMs)
   const views: DayView[] = []
   let viewsEnd = nowMs
   for (let d = 0; d < 2; d++) {
@@ -189,21 +208,23 @@ export function houseForecast(
     const outages: DayView['outages'] = []
     for (let b = start; b < end; b += HALF) {
       if (light(b) !== false) continue
-      let to = b
-      while (to < end && light(to) === false) to += HALF
-      const back = to < end ? to : backAt(to - HALF)
-      const till = back === null ? '' : clock(new Date(back))
+      let last = b
+      while (last < end && light(last) === false) last += HALF
+      const to = turn(last)
+      const lit = to < end ? to : backAt(last - HALF)
+      const till = lit === null ? '' : clock(new Date(lit))
       // Begun the day before, or off the schedule now: when it went is not known here.
       const since = (b === start && light(b - HALF) === false) || (offSchedule && b <= nowMs && nowMs < to)
       const title = since ? `Без світла${till && ` до ${till}`}` : `Без світла ${till ? `${clock(new Date(b))}–${till}` : `з ${clock(new Date(b))}`}`
       outages.push({ from: b, to, title })
-      b = to
+      b = last
     }
     const hours = Array.from({ length: 24 }, (_, h) => {
       const t = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d, h).getTime()
-      return { t, light: light(t) !== false, soc: t <= nowMs ? recorded(t) : null, empty: false }
+      return { t, light: light(t), soc: t <= nowMs ? recorded(t) : null, empty: false }
     })
-    views.push({ label: d ? 'Завтра' : 'Сьогодні', start, hours, outages })
+    const unknown = d && offSchedule && back === null && change > start ? { from: start, to: Math.min(change, end) } : undefined
+    views.push({ label: d ? 'Завтра' : 'Сьогодні', start, hours, outages, unknown })
     viewsEnd = end
   }
 
@@ -221,7 +242,8 @@ export function houseForecast(
   const lead = !target
     ? views.length ? 'Відключень за графіком найближчим часом немає.' : ''
     : target.now
-      ? target.end ? `Зараз світла немає — за графіком повернеться ${said('о', target.end, nowMs)}.` : 'Зараз світла немає.'
+      ? target.end ? `Зараз світла немає — ${target.end === back ? 'обіцяють повернути' : 'за графіком повернеться'} ${said('о', target.end, nowMs)}.`
+        : offSchedule ? 'Зараз світла немає — це поза графіком, тож коли повернеться, невідомо.' : 'Зараз світла немає.'
       : `${from[0].toUpperCase()}${from.slice(1)} світло зникне${target.end ? ` на ${formatDuration((target.end - target.start) / MIN)}` : ''}.`
 
   const many = batteries.length > 1
@@ -253,16 +275,19 @@ export function houseForecast(
       last = l
       const back = l ? null : backAt(t)
       const text = l ? 'світло повернеться' : `світло зникне${back ? ` на ${formatDuration((back - t) / MIN)}` : ''}`
-      events.push({ t, step: { icon: l ? 'on' : 'off', when: said('о', t, nowMs), text: text + pc(houseAt ? houseAt(t) : null), warn: false } })
+      const e = l ? turn(t) : t
+      events.push({ t: e, step: { icon: l ? 'on' : 'off', when: said('о', e, nowMs), text: text + pc(houseAt ? houseAt(e) : null), warn: false } })
     }
     for (const x of runOut)
       for (const e of x.empty)
         events.push({ t: e, step: { icon: 'empty', when: said('близько', e, nowMs), text: `${many ? x.b.name : 'станція'} сяде до ${x.b.dischargeLimit} %`, warn: true } })
     chain.push(...events.sort((a, b) => a.t - b.t).slice(0, 2).map((e) => e.step))
-    // Nothing more known: the schedule is not out yet, or it holds no more outages.
+    // Nothing more known: an outage off the schedule, the schedule is not out yet, or it holds no more outages.
     if (chain.length < 3)
       chain.push(
-        views.length < 2 || !last
+        offSchedule && !target?.end
+          ? { icon: 'later', when: 'далі', text: 'коли повернеться — невідомо', warn: false }
+          : views.length < 2 || !last
           ? { icon: 'later', when: views.length < 2 ? 'завтра' : 'післязавтра', text: 'графік ще не вийшов', warn: false }
           : { icon: 'later', when: 'до кінця завтра', text: events.length ? 'більше без відключень' : 'без відключень', warn: false },
       )
@@ -275,7 +300,8 @@ export function houseForecast(
 
   // Minute by minute, each station on its own (one may run out while another lasts). A station switched off feeds
   // nothing in the outage now; in the ones after the power is back it is on again and takes its outageW.
-  const until = Math.max(viewsEnd, target?.end ?? 0)
+  const known = views.find((v) => v.unknown)?.unknown?.from ?? Infinity
+  const until = Math.min(known, Math.max(viewsEnd, target?.end ?? 0))
   const steps = Math.ceil((until - nowMs) / MIN)
   const relit = l0 === false ? (target?.end ?? Infinity) : nowMs
   const drawW = (b: Battery, t: number) => (t >= relit && b.outageW != null ? b.outageW : b.loadW + b.ownW!)
@@ -304,7 +330,7 @@ export function houseForecast(
   const idx = (t: number) => Math.min(steps, Math.round((t - nowMs) / MIN))
   const house = (t: number) => Math.round(sims.reduce((a, x) => a + x.soc[idx(t)] * x.b.capacityWh, 0) / cap)
   for (const h of views.flatMap((v) => v.hours))
-    if (h.t > nowMs) {
+    if (h.t > nowMs && h.t < known) {
       h.soc = house(h.t)
       h.empty = sims.some((x) => x.soc[idx(h.t)] <= x.b.dischargeLimit)
     }
@@ -352,7 +378,7 @@ export function houseForecast(
   // «На кожне відключення»: the one now from now, then each ahead whose end is published.
   const runs: { start: number; end: number; now: boolean }[] = []
   if (l0 === false && target?.end) runs.push({ start: nowMs, end: target.end, now: true })
-  for (let t = l0 === false ? (target?.end ?? Infinity) : next(nowMs), l = light(t); l !== null; t += HALF, l = light(t)) {
+  for (let t = l0 === false ? whole(target?.end ?? Infinity) : next(nowMs), l = light(t); l !== null; t += HALF, l = light(t)) {
     if (l) continue
     const end = backAt(t)
     if (end === null) break

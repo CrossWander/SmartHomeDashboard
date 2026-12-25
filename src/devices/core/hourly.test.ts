@@ -84,6 +84,64 @@ describe('houseForecast', () => {
     expect(f.verdict?.text).toBe('коли світло повернеться о 18:00, у станції буде близько 51 %.')
   })
 
+  // Power by the schedule from 18:00 today to 08:00 tomorrow; at 19:00 there is none.
+  const calm = { '2026-12-08': cells(['14:00', '18:00']), '2026-12-09': cells(['08:00', '11:30']) }
+  const light = (d: { hours: { light: boolean | null }[] }) => d.hours.map((h) => (h.light === null ? '?' : h.light ? 1 : 0)).join('')
+
+  test('off the schedule nobody knows till when: tomorrow, up to what the schedule changes, is neither light nor an outage', () => {
+    const f = houseForecast(calm, at(19, 0), false, [one])
+    expect(f.lead).toBe('Зараз світла немає — це поза графіком, тож коли повернеться, невідомо.')
+    expect([f.verdict, f.needs]).toEqual([null, []])
+    expect(f.days[0].outages.at(-1)).toEqual({ from: at(19, 0), to: at(0, 0, 9), title: 'Без світла' })
+    expect(f.days[0].unknown).toBeUndefined()
+    expect(f.days[0].hours[23].soc).toBeLessThan(62) // today it is counted on, as if the light did not return
+    expect(f.days[1].unknown).toEqual({ from: at(0, 0, 9), to: at(8, 0, 9) })
+    expect(f.days[1].outages).toEqual([{ from: at(8, 0, 9), to: at(11, 30, 9), title: 'Без світла 08:00–11:30' }])
+    expect(light(f.days[1])).toBe('????????0000111111111111')
+    expect(f.days[1].hours.every((h) => h.soc === null)).toBe(true)
+    expect(f.chain.slice(1).map((s) => `${s.when} ${s.text}`)).toEqual(['далі коли повернеться — невідомо'])
+    // No outage in the schedule at all: the whole day.
+    const clear = houseForecast({ '2026-12-08': cells(), '2026-12-09': cells() }, at(19, 0), false, [one])
+    expect(clear.days[1].unknown).toEqual({ from: at(0, 0, 9), to: at(0, 0, 10) })
+    expect(clear.days[1].outages).toEqual([])
+  })
+
+  test('the return somebody promised: the outage lasts to that minute, then the schedule goes on, and the charge is counted', () => {
+    const f = houseForecast(calm, at(19, 0), false, [one], undefined, at(22, 45))
+    expect(f.lead).toBe('Зараз світла немає — обіцяють повернути о 22:45.')
+    expect(f.verdict?.text).toMatch(/^коли світло повернеться о 22:45, у станції буде близько \d+ %\.$/)
+    expect(f.days[0].outages.at(-1)).toEqual({ from: at(19, 0), to: at(22, 45), title: 'Без світла до 22:45' })
+    expect(f.days[1].unknown).toBeUndefined()
+    expect(light(f.days[0])).toBe('111111111111110000100001')
+    expect(light(f.days[1])).toBe('111111110000111111111111')
+    expect(f.needs.map((n) => n.when)).toEqual(['зараз — до 22:45', 'завтра 08:00–11:30'])
+    expect(f.chain[1]).toMatchObject({ when: 'о 22:45', icon: 'on' })
+    // The charge falls to that minute and climbs from it.
+    expect(f.socNext).toBeLessThan(f.days[0].hours[22].soc!)
+    expect(f.days[0].hours[23].soc).toBeGreaterThan(f.socNext!)
+  })
+
+  test('a promised return inside a planned outage gives way to it; typed in a planned outage it wins, earlier or later', () => {
+    expect(houseForecast(days, at(19, 0), false, [one], undefined, at(21, 45)).lead).toBe('Зараз світла немає — за графіком повернеться завтра о 01:00.')
+    const early = houseForecast(days, at(15, 0), false, [one], undefined, at(16, 30))
+    expect(early.lead).toBe('Зараз світла немає — обіцяють повернути о 16:30.')
+    expect(early.days[0].outages.map((o) => o.title)).toEqual(['Без світла 14:00–16:30', 'Без світла 21:30–01:00'])
+    const late = houseForecast(days, at(15, 0), false, [one], undefined, at(19, 15))
+    expect(late.days[0].outages.map((o) => o.title)).toEqual(['Без світла 14:00–19:15', 'Без світла 21:30–01:00'])
+    expect(late.needs.map((n) => n.when)).toEqual(['зараз — до 19:15', 'сьогодні 21:30–01:00', 'завтра 08:00–11:30'])
+  })
+
+  test('a promised return in a day not published yet is still known; with light now, or the schedule’s, it says nothing', () => {
+    const f = houseForecast({ '2026-12-08': calm['2026-12-08'] }, at(19, 0), false, [one], undefined, at(2, 10, 9))
+    expect(f.lead).toBe('Зараз світла немає — обіцяють повернути завтра о 02:10.')
+    expect(f.verdict).not.toBeNull()
+    expect(f.chain[1]).toMatchObject({ when: 'завтра о 02:10', icon: 'on' })
+    expect(houseForecast(days, at(11, 50), true, [one], undefined, at(13, 0))).toEqual(houseForecast(days, at(11, 50), true, [one]))
+    expect(houseForecast(days, at(11, 50), null, [one], undefined, at(13, 0))).toEqual(houseForecast(days, at(11, 50), null, [one]))
+    // Nothing is published: nothing is drawn either.
+    expect(houseForecast({}, at(19, 0), false, [one], undefined, at(22, 0)).lead).toBe('')
+  })
+
   test('the whole house: the charge adds up over the stations, the one that runs out is named', () => {
     const f = houseForecast(days, at(11, 50), true, [one, { ...low, name: 'Кухня' }])
     expect(f.days[0].hours[14].soc).toBe(64) // 88 % and 40 % of the same capacity

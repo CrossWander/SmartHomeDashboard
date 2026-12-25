@@ -3,7 +3,7 @@
 // of the show. Compact: the light now and until when, the charge now and then, the nearest trouble. Normal: the forecast in
 // words, numbers on the picture, a card an outage. Full: today as the stations saw it, tomorrow, and all the site's own card
 // says. Folded (not compact), the state alone; one setting with the site's own card.
-import { computed, ref, useId } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import { clock } from '../../devices/core/runway'
 import type { Station } from '../../devices/core/station'
 import HalcyonIcon from '../../skins/halcyon/HalcyonIcon.vue'
@@ -12,13 +12,14 @@ import { scheduleFolded } from '../scheduleFolded'
 import ChargePlans from './ChargePlans.vue'
 import FactWeek from './FactWeek.vue'
 import QueueForm from './QueueForm.vue'
+import ReturnAsk from './ReturnAsk.vue'
 import ScheduleLegend from './ScheduleLegend.vue'
 import { SHOWS } from './shows'
 import type { LegendKey, Size } from './types'
 import { useScheduleDay } from './useScheduleDay'
 
 const props = defineProps<{ stations: Station[]; askQueue?: boolean; show: string; size: Size }>()
-const { queue, fetched, state, now, batteries, f, limit, seen, plans, offPlan, dayIdx, view, fact, factToday, problem, why, footnote, noTomorrow } = useScheduleDay(() => props.stations)
+const { queue, fetched, state, now, batteries, f, limit, seen, plans, offPlan, asks, dayIdx, view, fact, factToday, problem, why, footnote, noTomorrow } = useScheduleDay(() => props.stations)
 const id = useId()
 
 const compact = computed(() => props.size === 'compact')
@@ -30,6 +31,7 @@ const asking = computed(() => !queue.value || (editing.value && !folded.value))
 const drawn = computed(() => SHOWS.find((s) => s.id === props.show) ?? SHOWS[0])
 // Only full has the switch to tomorrow.
 const day = computed(() => (full.value ? view.value : f.value.days[0]))
+watch(full, () => (dayIdx.value = 0))
 const status = computed(() => compactStatus(f.value, now.value))
 const nowTag = computed(() => {
   const soc = f.value.socNow === null ? '' : `${f.value.socNow} %`
@@ -56,15 +58,16 @@ const legend = computed(() => {
   const hours = day.value.hours
   const [off, fore] = [day.value.outages.length > 0, hours.some((h) => h.soc !== null && h.t > now.value)]
   const there: Partial<Record<LegendKey, boolean>> = {
+    on: hours.some((h) => h.light),
     off, band: off,
     charge: hours.some((h) => h.soc !== null && h.t <= now.value),
     fore, foreLine: fore,
-    none: hours.some((h) => h.soc === null),
+    none: hours.some((h) => h.soc === null && h.light !== null),
     limit: limit.value !== null,
   }
   if (!drawn.value.legend.length) return []
   const seenKinds = new Set(factToday.value?.segments.map((g) => FACT[g.kind]))
-  return [...drawn.value.legend.filter((k) => there[k] !== false), ...Object.values(FACT).filter((k) => seenKinds.has(k))]
+  return [...drawn.value.legend.filter((k) => there[k] !== false), ...(day.value.unknown && drawn.value.legend.includes('on') ? ['unknown' as const] : []), ...Object.values(FACT).filter((k) => seenKinds.has(k))]
 })
 </script>
 
@@ -100,10 +103,12 @@ const legend = computed(() => {
           {{ f.lead }}
           <template v-if="f.verdict"><b :class="f.verdict.ok ? 'ok' : 'bad'">{{ f.verdict.head }}</b> {{ f.verdict.text }}</template>
         </p>
+        <ReturnAsk v-if="asks && !compact" :off-plan="offPlan" :now="now" />
         <div v-if="full && f.days.length > 1" class="seg">
           <button v-for="(d, i) in f.days" :key="d.start" type="button" :aria-pressed="view === d" @click="dayIdx = i">{{ d.label }}</button>
         </div>
         <component :is="drawn.picture" v-bind="picture" />
+        <ReturnAsk v-if="asks && compact" class="small" :off-plan="offPlan" :now="now">Поза графіком.</ReturnAsk>
         <ScheduleLegend v-if="full && legend.length" :keys="legend" :limit="limit" :off-plan="offPlan" />
         <p v-if="full && factToday" class="fact">{{ factToday.text }}</p>
         <ul v-if="needs.length" class="needs">
