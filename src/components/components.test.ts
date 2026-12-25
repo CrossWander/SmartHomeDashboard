@@ -1144,6 +1144,20 @@ describe('Halcyon’s «Огляд»', () => {
       const st = station()
       expect(text(await view('rows', 'full', st))).toBe(text(await show(ScheduleCard, { stations: [st], askQueue: true }, st)))
     })
+    test('the strip: 24 hours of light, now, and no percents of its own', async () => {
+      const html = await view('strip', 'compact', station(), { '2026-12-24': off([13.5, 17]) })
+      expect(cellsOf(html, 'light')).toHaveLength(24)
+      expect(cellsOf(html, 'light')[13]).toBe('b light past')
+      expect(cellsOf(html, 'bar')).toEqual([])
+      expect(html).toMatch(/class="now" style="left:63\.8/)
+      expect(text(html)).toMatch(/Без світла до 17:00 41 % → ≈ \d+ % ✓ 00 03 /)
+    })
+    test('the strip, normal: the outages named, today as it was', async () => {
+      const t = text(await view('strip', 'normal', station()))
+      expect(t).toMatch(/Без світла 13:00–17:00 .*зараз 41 % 00 01 02 .*факт/)
+      expect(t).not.toMatch(/≈\d+ ≈\d+/)
+      expect(t).toMatch(/зараз — до 17:00 потрібно ≥ \d+ %/)
+    })
     test('folded: the title and the state, whatever the size; compact does not fold', async () => {
       scheduleFolded.value = true
       expect(text(await view('bars', 'full', station()))).toMatch(/черга 14\.1 Без світла до 17:00 41 % → ≈ \d+ % ✓\s*$/)

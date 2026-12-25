@@ -59,7 +59,7 @@ const hours = computed(() => (named.value ? Array.from({ length: 24 }, (_, h) =>
 .plot { position: relative; isolation: isolate; align-items: end; }
 .charged .plot { height: 52px; }
 .band, .limit, .now, .rule, .hour, .tag { position: absolute; pointer-events: none; }
-.band { top: -4px; bottom: 0; border-radius: 6px; background: var(--band); }
+.band { z-index: -1; top: -4px; bottom: 0; border-radius: 6px; background: var(--band); } /* behind the picture, whatever it is drawn with */
 .limit { left: 0; right: 0; border-top: 1px dashed var(--err-fill); opacity: 0.7; }
 .now { top: -8px; bottom: var(--now-end, -2px); width: 2px; margin-left: -1px; border-radius: 1px; background: var(--text); }
 .axis span { justify-self: center; font-size: 11px; line-height: 14px; color: var(--muted); white-space: nowrap; }
@@ -87,7 +87,7 @@ const hours = computed(() => (named.value ? Array.from({ length: 24 }, (_, h) =>
 .named .axis span:nth-child(3n + 1) { display: inline; }
 
 @container (min-width: 420px) {
-  .named.charged { --g: 34px; }
+  .named { --g: 34px; }
   .rule span { display: block; position: absolute; right: calc(100% + 6px); top: -7px; font-size: 11px; line-height: 14px; font-style: normal; color: var(--muted); }
 }
 @container (min-width: 560px) {
