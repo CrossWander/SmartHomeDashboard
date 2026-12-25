@@ -1,31 +1,12 @@
 <script setup lang="ts">
 // Reads the app-wide station; mode: the level of detail, switched in the top menu.
-import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { healthOf, type Health } from '../devices/core/health'
-import { useStationName } from '../devices/core/name'
-import { returnMoment } from '../devices/core/powerReturn'
-import { clock } from '../devices/core/runway'
+import type { Health } from '../devices/core/health'
 import { useStation } from '../devices/core/stations'
+import { useStationHead } from './useStationHead'
 
 const mode = defineModel<'simple' | 'detail'>('mode', { required: true })
-const { driver, state, deviceName, status, settings, lastUpdate, source, live } = useStation()
-const name = useStationName(deviceName, driver.model)
-
-// Ticks so that "оновлено N с тому" and "Дані N хв тому" keep counting.
-const now = ref(Date.now())
-let tick = 0
-onMounted(() => (tick = window.setInterval(() => (now.value = Date.now()), 1000)))
-onUnmounted(() => clearInterval(tick))
-
-// Live from the cloud reads as connected (another device of the account holds the station's Bluetooth).
-const shown = computed(() => (live.value ? 'connected' : state.value))
-const health = computed(() => healthOf(shown.value, status.value, settings.value, now.value, lastUpdate.value, returnMoment(now.value)))
-const updated = computed(() => {
-  if (!live.value || lastUpdate.value === null) return ''
-  if (source.value === 'cloud') return `з хмари · оновлено о ${clock(new Date(lastUpdate.value))}`
-  const s = Math.max(0, Math.round((now.value - lastUpdate.value) / 1000))
-  return `оновлено ${s < 60 ? `${s} с` : `${Math.floor(s / 60)} хв`} тому`
-})
+const { deviceName, source } = useStation()
+const { name, health, updated } = useStationHead()
 
 const CIRCLE = 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0'
 const ICON: Record<Health['level'], string> = {

@@ -6,9 +6,12 @@ export const DETAIL_ONLY: readonly Tab[] = ['all', 'diag']
 </script>
 
 <script setup lang="ts">
-// The station's page (mockups 2 and 3), under the top menu: the way back, header, device tabs.
+// The station's page (mockups 2 and 3), under the top menu: the way back, header, device tabs. Halcyon has a head of its
+// own in place of the three; what is under it is the same.
 import { computed } from 'vue'
 import { useStation } from '../devices/core/stations'
+import HalcyonStationHead from '../skins/halcyon/HalcyonStationHead.vue'
+import { look } from '../skins/look'
 import ConnectionBar from './ConnectionBar.vue'
 import ControlView from './ControlView.vue'
 import DeviceHeader from './DeviceHeader.vue'
@@ -41,18 +44,21 @@ const tabs = computed<{ id: Tab; label: string; lock?: boolean }[]>(() => [
 </script>
 
 <template>
-  <a class="back" :href="back.href" :aria-label="`Назад — ${back.label}`">
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>{{ back.label }}
-  </a>
+  <HalcyonStationHead v-if="look.skin === 'halcyon'" v-model:tab="tab" :mode="mode" :metrics="TOTAL" />
+  <template v-else>
+    <a class="back" :href="back.href" :aria-label="`Назад — ${back.label}`">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>{{ back.label }}
+    </a>
 
-  <DeviceHeader v-model:mode="mode" />
+    <DeviceHeader v-model:mode="mode" />
 
-  <nav class="tabs" aria-label="Розділи пристрою">
-    <button v-for="t in tabs" :key="t.id" :aria-current="tab === t.id ? 'page' : undefined" @click="tab = t.id">
-      {{ t.label }}
-      <svg v-if="t.lock" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="лише перегляд"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
-    </button>
-  </nav>
+    <nav class="tabs" aria-label="Розділи пристрою">
+      <button v-for="t in tabs" :key="t.id" :aria-current="tab === t.id ? 'page' : undefined" @click="tab = t.id">
+        {{ t.label }}
+        <svg v-if="t.lock" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="лише перегляд"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+      </button>
+    </nav>
+  </template>
 
   <ConnectionBar v-if="!live" />
 

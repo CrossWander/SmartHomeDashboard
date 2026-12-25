@@ -1,0 +1,4 @@
+/* The station's page in Halcyon: the shape of the cards it shares with the site. The cards of its own style themselves. */
+
+/* 16 px between the cards both ways, as on «Огляд»; StationView gives the site's own gap to the grid's root. */
+:root[data-skin='halcyon'] body .on-device .blocks { --blocks-gap: 16px; column-gap: 16px; }

@@ -10,6 +10,7 @@ import '@fontsource-variable/inter/wght.css'
 import '@fontsource-variable/manrope/wght.css'
 import './styles.css'
 import './skins/halcyon/halcyon.css'
+import './skins/halcyon/station.css'
 import './components/theme'
 
 // A settings link from another device: asked, put in place, and the site opens afresh on its «Налаштування».

@@ -1525,6 +1525,54 @@ describe('Halcyon’s «Огляд»', () => {
     // Each holds the width it is given there.
     for (const p of SKINS.halcyon.defaults.home!) expect(blockView(SKINS.halcyon, p.block)!.widths, p.block).toContain(p.width)
   })
+
+  describe('the station’s page', () => {
+    // station() reads the clock before show() sets it, so the time of the reading is given.
+    const heard = (o: Record<string, unknown> = {}) => Object.assign(station(), { lastUpdate: ref(new Date(2026, 11, 24, 15, 19).getTime()) }, o)
+    const page = (props: Record<string, unknown> = {}, st = heard()) => {
+      vi.stubGlobal('location', { search: '', hash: '' }) // the station looks for ?demo
+      vi.stubGlobal('window', { setInterval: () => 0 }) // the chart ticks from its setup
+      return show(DevicePage, { mode: 'detail', tab: 'control', back: { label: 'Огляд', href: '#' }, ...props }, st)
+    }
+    beforeEach(() => void (look.value = { ...DEFAULT_LOOK, skin: 'halcyon' }))
+
+    test('its header: what it runs on, what it is, when updated; the tabs as pills, the locked one last', async () => {
+      const html = await page()
+      expect(text(html)).toMatch(/FOSSiBOT F2400 Працює від батареї 2,05 kWh · Bluetooth · лише читання оновлено щойно/)
+      expect(html).not.toMatch(/class="back"/) // the pills over the page lead everywhere
+      const tabs = (h: string) => text(h.match(/<nav[^>]*aria-label="Розділи пристрою".*?<\/nav>/s)![0]).trim()
+      expect(tabs(html)).toMatch(/^Огляд Історія Налаштування Показники · \d+ Діагностика Керування$/)
+      expect(tabs(await page({ mode: 'simple' }))).toBe('Огляд Історія Налаштування Керування')
+      expect(html.match(/aria-current="page"[^>]*>([^<]*)/)?.[1].trim()).toBe('Керування')
+    })
+    test('its header says why the station wants a look, and does not call the cloud Bluetooth', async () => {
+      const low = text(await page({}, heard({ status: ref(status({ soc: 15, outTotal: 200, minutesLeft: 50 })) })))
+      expect(low).toMatch(/Потребує уваги .*Сяде менш ніж за годину/)
+      const cloud = text(await page({}, heard({ source: ref('cloud') })))
+      expect(cloud).toMatch(/2,05 kWh · лише читання з хмари · оновлено о 15:19/)
+      const lost = text(await page({}, heard({ state: ref('reconnecting'), live: ref(false) })))
+      expect(lost).toMatch(/Немає зв’язку .*Дані менш ніж хвилину тому/)
+      expect(lost).not.toMatch(/оновлено/)
+    })
+    test('a renamed station still says its model', async () => {
+      vi.stubGlobal('localStorage', { getItem: (k: string) => (k === 'smd-station-names' ? JSON.stringify({ names: { 'POWER-0085': 'Кухня' } }) : null), setItem: () => {} })
+      expect(text(await page({}, heard({ deviceName: ref('POWER-0085') })))).toMatch(/Кухня Працює від батареї FOSSiBOT F2400 · 2,05 kWh/)
+    })
+    test('laid out by default as in the mockup: the flow with the schedule and the outages, then the rest', async () => {
+      const order = (t: string, res: RegExp[]) => {
+        const at = res.map((re) => t.search(re))
+        expect(at.every((i) => i >= 0), String(at)).toBe(true)
+        expect(at).toEqual([...at].sort((a, b) => a - b))
+      }
+      order(text(await page({ mode: 'simple', tab: 'station' })), [/Прилади беруть/, /Світло по годинах/, /Останні відключення/, /Що означають ці слова/])
+      order(text(await page({ tab: 'station' })), [/Прилади беруть/, /Світло по годинах/, /Останні відключення/, /Залишок часу/, /Заряд і потужність/, /Події/, /Зв’язок/, /Налаштування станції/])
+      const of = (s: 'station' | 'stationDetail') => SKINS.halcyon.defaults[s]?.map((p) => [p.block, p.width])
+      expect(of('station')).toEqual([['flow', 8], ['schedule', 4], ['outages', 4], ['glossary', 12]])
+      expect(of('stationDetail')).toEqual([
+        ['flow', 8], ['schedule', 4], ['outages', 4], ['detailPanel', 12], ['stationChart', 8], ['events', 4], ['connection', 4], ['stationSettings', 4],
+      ])
+    })
+  })
 })
 
 describe('LookPanel', () => {
