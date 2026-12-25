@@ -8,7 +8,10 @@ afterEach(() => {
   vi.resetModules()
 })
 
-test('nothing stored: classic, Modern, as the system says', () => expect(readLook(null, null)).toEqual(DEFAULT_LOOK))
+test('nothing stored: Halcyon, Modern, as the system says; Класичний once chosen stays', () => {
+  expect(readLook(null, null)).toEqual({ skin: 'halcyon', palette: 'modern', mode: 'system', colors: {} })
+  expect(readLook('{"skin":"classic"}', null).skin).toBe('classic')
+})
 
 test('the old smd-theme carries over as light or dark, until a look is stored', () => {
   expect(readLook(null, 'light')).toEqual({ ...DEFAULT_LOOK, mode: 'light' })
@@ -79,7 +82,7 @@ describe('index.html before the first paint', () => {
     return { ...root.dataset, css }
   }
   test('the theme as before: the old key, or the system', () => {
-    expect(paint({ 'smd-theme': 'light' })).toEqual({ theme: 'light', skin: 'classic', palette: 'modern', css: {} })
+    expect(paint({ 'smd-theme': 'light' })).toEqual({ theme: 'light', skin: 'halcyon', palette: 'modern', css: {} })
     expect(paint({}, true).theme).toBe('light')
     expect(paint({ 'smd-theme': 'dark' }, true).theme).toBe('dark')
     expect(paint({ 'smd-look': '{', 'smd-theme': 'light' }).theme).toBe('light')
@@ -90,5 +93,8 @@ describe('index.html before the first paint', () => {
     expect(paint(look({ palette: 'dot' }), true)).toEqual({ theme: 'light', skin: 'halcyon', palette: 'dot', css: { '--bg': '#ffffff' } })
     expect(paint(look({ palette: 'night', mode: 'light' }), true)).toMatchObject({ theme: 'dark', css: { '--bg': '#000000' } })
     expect(paint(look({ skin: 'classic', palette: 'night', mode: 'light' }))).toMatchObject({ theme: 'light', skin: 'classic', css: {} })
+    // Nothing chosen yet, or a skin of a later version: the default one, as look.ts reads it.
+    expect(paint({ 'smd-look-vars': vars })).toMatchObject({ skin: 'halcyon', css: { '--bg': '#000000' } })
+    expect(paint({ 'smd-look': '{"skin":"winamp"}' }).skin).toBe('halcyon')
   })
 })

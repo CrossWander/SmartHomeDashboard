@@ -20,7 +20,7 @@ export type Theme = (typeof THEMES)[number]['id']
 export type Edits = Partial<Record<Role, string>>
 export type Look = { skin: SkinId; palette: PaletteId; mode: Theme; colors: Partial<Record<PaletteId, Edits>> }
 
-export const DEFAULT_LOOK: Look = { skin: 'classic', palette: 'modern', mode: 'system', colors: {} }
+export const DEFAULT_LOOK: Look = { skin: 'halcyon', palette: 'modern', mode: 'system', colors: {} }
 
 const oneOf = <T extends string>(all: readonly T[], v: unknown, or: T): T => (all.includes(v as T) ? (v as T) : or)
 

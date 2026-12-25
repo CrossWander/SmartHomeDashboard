@@ -62,7 +62,7 @@ import { SHOWS, SIZES } from './schedule/shows'
 import { compactStatus } from './scheduleCompact'
 import { houseForecast } from '../devices/core/hourly'
 import LookPanel from '../skins/LookPanel.vue'
-import { DEFAULT_LOOK, look } from '../skins/look'
+import { DEFAULT_LOOK, look, type Look } from '../skins/look'
 import { SKINS, blockView } from '../skins/skins'
 import EnergyToday from './energy/EnergyToday.vue'
 import EnergyWeek from './energy/EnergyWeek.vue'
@@ -77,6 +77,9 @@ const settings = decodeSettings(regsFrom({ 13: 5, 66: 100, 67: 1000 })) // 1100 
 
 // The schedule time lives in localStorage, which Node has not got; tests that need one stub it again.
 beforeEach(() => vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} }))
+// The site's own cards, as «Класичний» draws them; the tests of Halcyon ask for it.
+const CLASSIC: Look = { ...DEFAULT_LOOK, skin: 'classic' }
+beforeEach(() => void (look.value = CLASSIC))
 afterEach(() => vi.unstubAllGlobals())
 
 describe('FlowCard', () => {
@@ -962,7 +965,7 @@ test('the page’s first heading is its content’s own, where a change of the p
       expect(html.match(/id="look"/g)).toHaveLength(1)
     }
   } finally {
-    look.value = DEFAULT_LOOK
+    look.value = CLASSIC
     vi.unstubAllGlobals()
   }
 })
@@ -1475,7 +1478,7 @@ describe('Halcyon’s «Огляд»', () => {
       expect(t).toMatch(/Додати станцію/)
       expect(t).not.toMatch(/немає даних|за 7 днів/)
     } finally {
-      look.value = DEFAULT_LOOK
+      look.value = CLASSIC
     }
   })
 
@@ -1514,7 +1517,7 @@ describe('Halcyon’s «Огляд»', () => {
       expect(order.every((i) => i >= 0)).toBe(true)
       expect(order).toEqual([...order].sort((a, b) => a - b))
     } finally {
-      look.value = DEFAULT_LOOK
+      look.value = CLASSIC
     }
     expect(SKINS.halcyon.defaults.home?.map((p) => [p.block, p.width])).toEqual([
       ['now', 8], ['schedule', 4], ['scenarios', 4], ['devices', 8], ['battery', 4], ['energyWeek', 8], ['attention', 4],
@@ -1525,7 +1528,7 @@ describe('Halcyon’s «Огляд»', () => {
 })
 
 describe('LookPanel', () => {
-  afterEach(() => (look.value = DEFAULT_LOOK))
+  afterEach(() => (look.value = CLASSIC))
   const PALETTES = ['Modern', 'Night', 'Mono', 'Mission', 'Tactile', 'Dot', 'Minimal', 'Condensed', 'Glass', 'Monochrome', 'Porcelain']
   const pressed = (html: string) => [...html.matchAll(/aria-pressed="true"[^>]*>(.*?)<\/button>/gs)].map((m) => text(m[1]).trim())
 
@@ -1949,7 +1952,7 @@ describe('Огляд from blocks', () => {
       // The skin's card holds only the whole row: the bar offers no other width. The one set stays, for the other skin.
       expect(await render(HomeView, { mode: 'simple' })).not.toMatch(/aria-label="Ширина «Пристрої»"/)
       stopEditing(true)
-      look.value = DEFAULT_LOOK
+      look.value = CLASSIC
       expect(text(await render(HomeView, { mode: 'simple' }))).toMatch(/Пристрої · /)
       expect(layouts.value.home).toEqual([{ block: 'devices', width: 6 }])
       // Nothing saved: the skin's own layout, and «Повернути як було» comes back to it.
@@ -1961,7 +1964,7 @@ describe('Огляд from blocks', () => {
       expect(t).not.toMatch(/намальовано скіном/)
     } finally {
       Object.assign(SKINS.halcyon, was)
-      look.value = DEFAULT_LOOK
+      look.value = CLASSIC
     }
   })
 
