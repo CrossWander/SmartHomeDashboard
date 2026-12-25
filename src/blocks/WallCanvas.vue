@@ -58,7 +58,8 @@ function setStation(i: number, id: string) {
 // A wall's own block, fitted: laid out at the box's width divided by the scale and scaled, the largest scale at which
 // it fits. Within a step (0.5 % of the screen) of its own height the box shows it as it is: the box was seeded from it.
 // A block lower than the smallest box (5 %) counts from that box, so it is as it was there and grows smoothly from it;
-// a line as wide as its box, which cannot grow, stays as it is.
+// a line as wide as its box, which cannot grow, stays as it is. In a box lower than the block asks for, a block with a part
+// that can give way (data-low, --low is the box's height: WallSchedule's bars) lets it do so before it is scaled down.
 const canvas = ref<HTMLElement>()
 const tall = ref(0) // the canvas's height, px: where a block's bar fits
 const fits = new Map<Element, HTMLElement>() // a fitted element by itself and by its box
@@ -68,13 +69,20 @@ function refit(el: HTMLElement) {
   const box = el.parentElement!
   const [W, H] = [box.clientWidth, box.clientHeight]
   if (!W || !H) return
-  const ok = (s: number) => {
+  const lay = (s: number) => {
     el.style.width = `${W / s}px`
+    el.style.setProperty('--low', `${H / s}px`)
+  }
+  const ok = (s: number) => {
+    lay(s)
     return el.offsetHeight * s <= H + 0.5 && el.scrollWidth <= W / s + 1
   }
   let s = 1
-  el.style.width = `${W}px`
-  const [own, screen] = [el.offsetHeight, canvas.value?.clientHeight ?? 0]
+  const screen = canvas.value?.clientHeight ?? 0
+  el.removeAttribute('data-low')
+  lay(1)
+  el.toggleAttribute('data-low', el.offsetHeight - H > screen * 0.005)
+  const own = el.offsetHeight
   if (Math.abs(own - H) > screen * 0.005 || el.scrollWidth > W + 1) {
     let [lo, hi] = [0.2, 6]
     for (let k = 0; k < 14; k++) {
@@ -84,7 +92,7 @@ function refit(el: HTMLElement) {
     }
     s = Math.max(Math.min(1, lo), lo * Math.min(1, own / (screen * 0.05)))
   }
-  el.style.width = `${W / s}px`
+  lay(s)
   el.style.transform = s === 1 ? '' : `scale(${s})`
 }
 const fitted = new Map<string, [HTMLElement, HTMLElement]>() // by block key: the fitted element and its box

@@ -1251,6 +1251,22 @@ describe('Halcyon’s «Огляд»', () => {
       expect(text(await show(wall, {}, undefined, {}))).toMatch(/^ Світло по годинах · черга 14\.1 Завантажую графік… $/)
       expect(text(await show(wall, {}, undefined, {}, 'emergency'))).toMatch(/черга 14\.1 Діють екстрені відключення — графіка зараз немає/)
     })
+    test('one of two stations switched off: beside the trouble it is said that its charge is an old one', async () => {
+      const old = Object.assign(station(), { live: ref(false), state: ref('idle'), id: ref('POWER-0099'), deviceName: ref('POWER-0099'), history: ref([{ t: new Date(2026, 11, 24, 9, 5).getTime(), soc: 90, inW: 0, outW: 200, grid: true }]) })
+      const html = await show(wall, {}, [station(), old])
+      expect(html).toMatch(/class="warn"/)
+      expect(text(html)).toMatch(/Заряд — яким його бачив сайт: «FOSSiBOT F2400» сьогодні о 09:05\./)
+    })
+    test('an outage nobody knows the hours of is named in words too, not by its band alone', async () => {
+      const html = await show(wall, {}, station(), { '2026-12-23': off([22, 24]), '2026-12-24': off([0, 24]) })
+      expect(text(html.match(/<p class="line".*?<\/p>/)?.[0] ?? '')).toMatch(/Без світла/)
+    })
+    test('placed twice on a wall, each has a heading of its own', async () => {
+      const html = await show({ render: () => [h(wall), h(wall)] }, {}, station())
+      const ids = [...html.matchAll(/<h2 id="([^"]+)"/g)].map((m) => m[1])
+      expect(new Set(ids).size).toBe(2)
+      expect([...html.matchAll(/aria-labelledby="([^"]+)"/g)].map((m) => m[1])).toEqual(ids)
+    })
   })
   describe('the schedule at every size', () => {
     beforeEach(() => (scheduleFolded.value = false))
@@ -2404,7 +2420,9 @@ describe('the wall from blocks', () => {
       expect(text(two)).toMatch(/62 % POWER-0084 вистачить до 16:50 віддає 420 W 62 % POWER-0099 вистачить до 16:50 віддає 420 W Станції віддають 840 W · отримують 70 W/)
       expect(two.match(/<line/g)).toHaveLength(2 * 61)
 
-      const lost = text(await wall(one('POWER-0084', { live: ref(false), state: ref('reconnecting'), lastUpdate: ref(new Date(2026, 11, 15, 15, 7).getTime()) })))
+      const gone = await wall(one('POWER-0084', { live: ref(false), state: ref('reconnecting'), lastUpdate: ref(new Date(2026, 11, 15, 15, 7).getTime()) }))
+      expect(gone).toMatch(/data-block="wallFlow"/) // its place is kept, for the first «Змінити»
+      const lost = text(gone)
       expect(lost).toMatch(/62 % FOSSiBOT F2400 немає зв’язку дані 12 хв тому Світло по годинах/)
       expect(lost).not.toMatch(/вистачить|віддає/)
 

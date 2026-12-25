@@ -314,6 +314,18 @@ describe('litSince', () => {
     expect(since(at(10), at(18))).toBe(null) // over the outage: back at 17:00, seen at 18:00
   })
   test('no schedule: it cannot be told', () => expect(since(at(13), at(17), {})).toBe(null))
+  test('a few minutes without the grid beside an outage of the schedule are the charger’s: it cannot be told', () => {
+    expect(since(at(15), at(15, 5))).toBe(null) // the light never went, though the schedule had none
+    expect(since(at(17, 10), at(17, 14))).toBe(null) // moved to another socket after the light came back
+  })
+  test('the site did not see the light come back, or was away long enough for an outage since: it cannot be told', () => {
+    const away = (a: number, b: number) => litSince(run(at(13), at(17)).filter((p) => p.t < a || p.t >= b), { '2026-11-30': day }, at(20))
+    expect(away(at(14), at(18, 30))).toBe(null)
+    expect(away(at(16, 40), at(17, 5))).toBe(null)
+    expect(away(at(18), at(18, 40))).toBe(null)
+    expect(away(at(19), at(20))).toBe(null) // not recording now
+    expect(away(at(18), at(18, 20))).toBe(at(17)) // a short pause hides no outage of the schedule
+  })
 })
 
 describe('useScenarios', () => {

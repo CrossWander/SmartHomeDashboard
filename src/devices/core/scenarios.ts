@@ -280,12 +280,18 @@ export function gridSince(history: Point[], nowMs: number, live: LiveGrid | null
 }
 
 /**
- * When the light came back, out of an outage of the schedule; null when it cannot be told: the grid is seen again also
- * when the charger is put back in the socket, so by the schedule there was no light in the half hour before.
+ * When the light came back, out of an outage of the schedule; null when it cannot be told. The grid is seen again also
+ * when the charger is put back in the socket: so there was none for half an hour at least, the least of the schedule, and
+ * by the schedule no light in the half hour before. The site saw it come back, and since then was never away for so long
+ * that an outage could have passed unseen.
  */
 export function litSince(history: Point[], days: ScheduleDays, nowMs: number): number | null {
-  const { on } = gridSince(history, nowMs)
-  return on !== null && [1, 30].some((min) => lightAt(days, on - min * MIN) === false) ? on : null
+  const last = outages(history, nowMs)[0]
+  if (!last || last.end === null || last.end - last.start < 30 * MIN) return null
+  const on = last.end
+  if (![1, 30].some((min) => lightAt(days, on - min * MIN) === false)) return null
+  const seen = [on, ...history.filter((p) => p.t >= on).map((p) => p.t), nowMs]
+  return seen.every((t, i) => !i || t - seen[i - 1] < (i === 1 ? 4 : 30) * MIN) ? on : null
 }
 
 /**

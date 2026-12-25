@@ -2,15 +2,18 @@
 // The wall's own «Світло по годинах» (mockups wall-off-1280.png, wall-390.png): today a bar an hour, as high as the charge
 // and in the colour of the light by the schedule, the outages by name, the charge now, and the nearest trouble. To be read
 // from across the room: it grows with the wall, where the card of the grid keeps its size.
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
 import { useStationInputs } from '../../devices/core/overview'
 import HalcyonIcon from '../../skins/halcyon/HalcyonIcon.vue'
 import { useScheduleDay } from '../schedule/useScheduleDay'
 import { bandsOf, compactStatus, dayPos, hourCells, sayCharge } from '../scheduleCompact'
 
 const inputs = useStationInputs()
-const { queue, now, f, limit, problem, note, nowTag, emergency } = useScheduleDay(() => inputs.value.map((x) => x.st))
+const { queue, now, f, limit, problem, note, nowTag, seen, emergency } = useScheduleDay(() => inputs.value.map((x) => x.st))
+const id = useId() // the block may stand on a wall twice
 const warn = computed(() => compactStatus(f.value, now.value).warn ?? emergency.value)
+// Beside the trouble only what the tag at now does not say: one station of several is off, its charge an old one.
+const more = computed(() => (warn.value && seen.value ? '' : note.value))
 const TITLE = 15.5 // % of the day a title takes in one line, at the width it is shown in full
 const day = computed(() => {
   const d = f.value.days[0]
@@ -22,16 +25,18 @@ const said = computed(() => (day.value ? `Сьогодні по годинах. 
 </script>
 
 <template>
-  <section class="wsched" aria-labelledby="wsched-h" data-block="wallSchedule">
+  <section class="wsched" :aria-labelledby="id" data-block="wallSchedule">
     <div class="head">
-      <h2 id="wsched-h">Світло по годинах<span v-if="queue"> · черга {{ queue }}</span></h2>
-      <p v-if="queue && !problem && warn" class="warn"><HalcyonIcon name="alert" :size="20" />{{ warn }}</p>
-      <p v-else-if="queue && !problem && note">{{ note }}</p>
+      <h2 :id="id">Світло по годинах<span v-if="queue"> · черга {{ queue }}</span></h2>
+      <div v-if="queue && !problem && (warn || more)">
+        <p v-if="warn" class="warn"><HalcyonIcon name="alert" :size="20" />{{ warn }}</p>
+        <p v-if="more">{{ more }}</p>
+      </div>
     </div>
     <p v-if="!queue" class="say">Вкажіть свою чергу в <a href="#site">Налаштуваннях</a> — тут з’явиться світло по годинах і заряд станції.</p>
     <p v-else-if="problem" class="say">{{ problem }}</p>
     <div v-else-if="day" class="day" :class="{ near: day.near, none: !day.bands.length }" :style="{ '--x': dayPos(now, day.start) / 100 }">
-      <p v-if="day.line" class="line" aria-hidden="true">Без світла {{ day.line }}</p>
+      <p v-if="day.bands.length" class="line" aria-hidden="true">Без світла {{ day.line }}</p>
       <div class="plot" role="img" :aria-label="said">
         <i v-for="b in day.bands" :key="b.from" class="band" :style="{ left: `${b.from}%`, width: `${b.to - b.from}%` }">
           <span class="title" :class="{ last: b.last }"><u v-if="times(b.title)">Без світла </u>{{ times(b.title) || b.title }}</span>
@@ -66,6 +71,8 @@ p { margin: 0; }
 .line { margin-top: 0.4em; font-size: 1.08em; font-weight: 600; line-height: 1.4; color: var(--warn); }
 .plot, .axis { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); }
 .plot { position: relative; isolation: isolate; align-items: end; flex: 1 1 0; min-height: var(--bars, calc(110 * var(--s))); margin-top: var(--up); }
+/* In a box of the free layout lower than the block asks for (WallCanvas): the bars give way, the text keeps its size. */
+[data-low] .wsched { --bars: max(40px, calc(44 * var(--s))); min-height: var(--low); }
 .band, .limit, .now, .tag { position: absolute; }
 .band { z-index: -1; top: calc(-1 * var(--up)); bottom: 0; border-radius: 0.77em; background: var(--band); }
 .title { display: none; position: absolute; top: 0.5em; left: 0.6em; font-size: 1.08em; font-style: normal; font-weight: 600; line-height: 1.3; white-space: nowrap; color: var(--warn); }
