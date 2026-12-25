@@ -222,7 +222,7 @@ function onMove(e: PointerEvent) {
         <span v-for="s in series" :key="s.name"><i :style="{ background: s.color }"></i>{{ s.name }}</span>
       </span>
     </figcaption>
-    <div ref="wrap" class="plot" :style="{ height: `calc(${height}px + var(--plot-grow, 0px))` }">
+    <div ref="wrap" class="plot" data-touch :style="{ height: `calc(${height}px + var(--plot-grow, 0px))` }">
       <svg :width="width" :height="H" role="img" :aria-label="summary" @pointerdown="onMove" @pointermove="onMove" @pointerleave="onLeave">
         <rect v-for="(b, i) in bandRects" :key="i" class="band" :x="b.x" :y="PAD.t" :width="b.w" :height="bottom - PAD.t" fill="#1C2027" />
         <template v-if="marks">

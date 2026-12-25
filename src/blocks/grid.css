@@ -33,12 +33,23 @@
 /* A block that begins with bare words, not a card: over them, not on their first letter. */
 .cell:not(:has(> .box > .inner > .card:first-child, > .box > .inner:empty)) > .minus { top: -24px; }
 .dim { opacity: 0.38; }
+/* The arc in the corner: pulled by it a block is made wider and higher. A finger on it does not scroll the page. */
+.arc { position: absolute; z-index: 2; right: -9px; bottom: -9px; width: 44px; height: 44px; cursor: nwse-resize; touch-action: none; transition: opacity 0.22s; }
+.arc svg { position: absolute; right: 2px; bottom: 2px; width: 36px; height: 36px; fill: none; stroke: var(--text-2); stroke-width: 5.5; stroke-linecap: round; filter: drop-shadow(0 1px 3px rgb(0 0 0 / 60%)); pointer-events: none; }
 
 /* Carried: it goes with the pointer, over the dots of the grid; where it will land is lit. */
 .editing > .cell.lifted { z-index: 5; scale: 1.025; box-shadow: 0 26px 44px rgb(0 0 0 / 45%); cursor: grabbing; transition: scale 0.28s var(--spring); }
-.lifted .minus { opacity: 0; }
+.lifted .minus, .lifted .arc, .pulled .minus, .pulled .arc { opacity: 0; }
+/* Pulled: the frame goes with the pointer, the block in it takes the steps of the grid. */
+.editing > .cell.pulled { z-index: 4; scale: 1; }
+.frame { position: absolute; z-index: 5; border-radius: var(--radius-card); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 80%, transparent), 0 26px 44px rgb(0 0 0 / 30%); pointer-events: none; }
+.frame.settles { opacity: 0; transition: width 0.32s var(--spring), height 0.32s var(--spring), opacity 0.32s; }
 .free.carrying::before { content: ''; position: absolute; inset: calc(var(--gap) / -2) calc(var(--between) / -2); pointer-events: none; background: radial-gradient(circle, color-mix(in srgb, var(--text) 24%, transparent) 1.1px, transparent 1.7px) calc(var(--cw) / -2) -20px / var(--cw) 40px; }
 .land { position: absolute; border-radius: var(--radius-card); background: color-mix(in srgb, var(--accent) 13%, transparent); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent); }
 .under { display: none; }
 @media (max-width: 600px) { .under { display: block; border-radius: 22px; } }
-@media (prefers-reduced-motion: reduce) { .editing > .cell, .editing > .cell.lifted, .minus { transition: none; } }
+/* What is carried past the window's side, or flies back from there, does not widen the page. */
+:global(html:has(.blocks.editing)) { overflow-x: hidden; }
+/* Held long a block opens the edit mode, not the browser's selection. */
+@media (hover: none) { .cell { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } }
+@media (prefers-reduced-motion: reduce) { .editing > .cell, .editing > .cell.lifted, .minus, .arc, .frame.settles { transition: none; } }

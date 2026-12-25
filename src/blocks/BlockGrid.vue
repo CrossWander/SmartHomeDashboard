@@ -12,10 +12,10 @@ import AddBlock from './AddBlock.vue'
 import BlockBody from './BlockBody.vue'
 import BlockMenu, { type SizeChoice } from './BlockMenu.vue'
 import { dropIndex } from './drag'
-import { adding, canReset, change, draft, editing, nextKey, rebase, resetEditing, said, say, type Draft } from './editing'
-import { follow } from './gesture'
+import { adding, canReset, change, draft, editing, nextKey, rebase, resetEditing, said, say, startEditing, type Draft } from './editing'
+import { follow, longPress } from './gesture'
 import { add, columnsFor, move, nearest, placed, remove, setOption, setStation, span, type Columns, type OptionKey, type Placed, type Screen, type Width } from './layout'
-import { freeze, moveTo, pack, ROW as STEP, rowsFor, sizeTo, stack, stepTo, trim, type Need, type Rect } from './place'
+import { freeze, MOST, moveTo, narrow, pack, ROW as STEP, rowsFor, sizeTo, stack, stepTo, trim, type Need, type Rect } from './place'
 import { BLOCKS } from './registry'
 
 const props = defineProps<{ screen: Screen; mode: 'simple' | 'detail' }>()
@@ -86,17 +86,19 @@ const needs = computed<Need[]>(() =>
 function standing(list: Placed[]): Rect[] {
   const from = list === shown.value ? list.map((_, i) => i) : list.map((p) => indexOf((p as Draft).k))
   const low = (i: number) => (own[items.value[i].key]?.px ? rowsFor(own[items.value[i].key].px + handed(i), gap.value, ROW) : 0)
-  const at = free.value ? stack(list, from.map((i) => needs.value[i])) : pack(from.map((i) => span(items.value[i].width, cols.value)), from.map(low), cols.value)
+  const at = free.value
+    ? stack(list, from.map((i) => needs.value[i]))
+    : pack(list.map((p, j) => span(nearest(items.value[from[j]].view.widths, p.width), cols.value)), from.map(low), cols.value)
   const out: Rect[] = []
   from.forEach((i, j) => (out[i] = at[j]))
   return out
 }
 const still = computed(() => (boxed.value ? standing(shown.value) : []))
-const rects = computed(() => (lift.value ? standing(after.value) : still.value))
+const rects = computed(() => (lift.value || pull.value ? standing(after.value) : still.value))
 /** Pixels to hand the i-th block: up to its box where it has a place, elsewhere up to the height it was pulled to. */
 function handed(i: number): number {
   const o = own[items.value[i].key]
-  const h = free.value ? rects.value[i].h : cols.value > 1 && !items.value[i].folded ? shown.value[i].h : undefined
+  const h = free.value ? rects.value[i].h : cols.value > 1 && !items.value[i].folded ? (pull.value ? after.value : shown.value)[i].h : undefined
   return o?.px && o.takes && h ? Math.max(0, h * STEP - gap.value - o.px) : 0
 }
 function innerStyle(i: number) {
@@ -105,6 +107,7 @@ function innerStyle(i: number) {
 }
 
 let ro: ResizeObserver | undefined
+let noPress: (() => void) | undefined
 const byKey = new Map<string, Element>()
 const keyOf = new Map<Element, string>()
 function track(key: string, el: Element | null) {
@@ -139,11 +142,15 @@ onMounted(() => {
   })
   ro.observe(grid.value!)
   for (const el of byKey.values()) ro.observe(el)
+  // On a touch screen a block held for half a second starts the edit mode, as on a phone's home screen.
+  noPress = longPress(grid.value!, 500, () => editing.value || startEditing(props.screen))
 })
 onBeforeUnmount(() => {
   ro?.disconnect()
+  noPress?.()
   stop?.()
   clearTimeout(landed)
+  clearTimeout(settled)
 })
 
 const row = computed(() => (free.value ? STEP : ROW))
@@ -178,7 +185,7 @@ watch(
     if (!bare) return
     for (const [k, el] of byKey) own[k] = ownOf(el, parseFloat(getComputedStyle(el).height) || 0)
     const rows = (step: number) => items.value.map((it, i) => (own[it.key].empty ? 0 : rowsFor(own[it.key].px + handed(i), gap.value, step)))
-    rebase(freeze(draft.value, pack(items.value.map((it) => it.width), rows(ROW), 12), rows(STEP)))
+    rebase(freeze(draft.value, pack(items.value.map((it) => it.width), rows(ROW), 12), rows(STEP).map((r, i) => (items.value[i].folded ? 0 : r))))
   },
   { flush: 'post' },
 )
@@ -229,15 +236,93 @@ function turn(i: number, to: number): Draft[] {
 type Lift = { i: number; from: Rect; x: number; y: number; dx: number; dy: number }
 const lift = shallowRef<Lift | null>(null)
 const after = computed(() => {
+  if (pull.value) return pulled(pull.value)
   const l = lift.value
   if (!l) return draft.value
   if (free.value) return moveTo(draft.value, needs.value, l.i, l.from.x + Math.round(l.dx / cw.value), l.from.y + Math.round(l.dy / STEP))
   const boxes = still.value.map((r) => ({ left: r.x * cw.value, top: r.y * ROW, width: r.w * cw.value - between.value, height: r.h * ROW - gap.value }))
   return turn(l.i, dropIndex(boxes, l.x + l.dx, l.y + l.dy, l.i))
 })
-let stop: (() => void) | undefined
-function press(e: PointerEvent, { k }: Item) {
+
+/** Block i made w columns wide (of two columns: 2 — both) and h rows high; h null — its height as it was: set, or by the content. */
+function sized(i: number, w: number, h: number | null): Draft[] {
+  const n = needs.value[i]
+  const { h: had, ...p } = draft.value[i]
+  const high = h === null || n.folded ? had : h > n.rows ? Math.min(MOST, h) : undefined
+  if (free.value) {
+    const r = still.value[i]
+    const wide = Math.min(12 - r.x, Math.max(n.min, w))
+    return wide === r.w && high === had ? draft.value : sizeTo(draft.value, needs.value, i, { x: r.x, w: wide, h: high ?? 0 })
+  }
+  const width = narrow(items.value[i].width, n.min, w > 1)
+  if (width === items.value[i].width && high === had) return draft.value
+  const to = { ...p, width, ...(high && { h: high }), ...(p.x !== undefined && { x: Math.min(p.x, 12 - width) }) }
+  return draft.value.map((q, j) => (j === i ? to : q))
+}
+/** The height of a block in rows of 40 px, at any number of columns. */
+const tall = (i: number) => (needs.value[i].folded ? needs.value[i].rows : Math.max(needs.value[i].rows, draft.value[i].h ?? 0))
+const ROWS = new Intl.PluralRules('uk-UA')
+function tellSize(k: number) {
+  const i = indexOf(k)
+  const { width } = draft.value[i]
+  const h = items.value[i].folded ? 0 : draft.value[i].h
+  const rows = { one: 'ряд', few: 'ряди' }[ROWS.select(h ?? 0) as 'one'] ?? 'рядів'
+  const across = free.value ? `ширина ${rects.value[i].w} із 12` : span(width, cols.value) > 1 ? 'на обидві колонки' : 'на одну колонку'
+  say(`Блок «${items.value[i].title}»: ${across}, ${h ? `висота ${h} ${rows}` : 'висота за вмістом'}`)
+}
+
+// Pulling a block by its corner. The frame goes with the pointer, the block and those it pushes take the nearest step.
+type Pull = { i: number; from: Rect; tall: number; dx: number; dy: number }
+const pull = shallowRef<Pull | null>(null)
+const settling = shallowRef<number | null>(null) // let go, the frame settles on this block and is gone
+let settled: ReturnType<typeof setTimeout> | undefined
+function pulled({ i, from, tall, dx, dy }: Pull): Draft[] {
+  const down = Math.round(dy / STEP)
+  const w = free.value ? from.w + Math.round(dx / cw.value) : from.w * cw.value + dx > 1.5 * cw.value ? 2 : 1
+  return sized(i, w, down ? Math.max(1, tall + down) : null)
+}
+/** Past what a block can be the frame gives a little and no more. */
+const soft = (v: number, least: number, most: number) => (v < least ? least - Math.min(14, (least - v) / 6) : v > most ? most + Math.min(14, (v - most) / 6) : v)
+const frame = computed(() => {
+  const p = pull.value
+  if (!p) return settling.value === null || indexOf(settling.value) < 0 ? null : boxAt(rects.value[indexOf(settling.value)])
+  const n = needs.value[p.i]
+  const wide = (w: number) => w * cw.value - between.value
+  const high = (h: number) => h * STEP - gap.value
+  const least = free.value ? n.min : n.min > 4 ? cols.value : 1
+  const [low, top] = n.folded ? [p.tall, p.tall] : [n.rows, MOST]
+  const { left, top: y } = boxAt(p.from)
+  // Pulled only sideways the block may take another height by itself: the frame is of that height too.
+  const base = Math.round(p.dy / STEP) ? p.tall : tall(p.i)
+  return { left, top: y, width: `${soft(wide(p.from.w) + p.dx, wide(least), wide(cols.value - p.from.x))}px`, height: `${soft(high(base) + p.dy, high(low), high(top))}px` }
+})
+function press(e: PointerEvent, it: Item) {
   if (e.button !== 0 || !e.isPrimary || (e.target as Element).closest('button')) return
+  if ((e.target as Element).closest('.arc')) grip(e, it)
+  else grab(e, it)
+}
+function grip(e: PointerEvent, { k }: Item) {
+  stop = follow(e, e.target as HTMLElement, {
+    start() {
+      const i = indexOf(k)
+      if (i < 0) return stop?.()
+      clearTimeout(settled)
+      settling.value = null
+      pull.value = { i, from: rects.value[i], tall: tall(i), dx: 0, dy: 0 }
+    },
+    move: (dx, dy) => pull.value && (pull.value = { ...pull.value, dx, dy }),
+    end(done) {
+      const to = after.value
+      pull.value = null
+      settling.value = k
+      settled = setTimeout(() => (settling.value = null), 320)
+      if (done && commit(to)) tellSize(k)
+    },
+    tap: () => openMenu(k),
+  })
+}
+let stop: (() => void) | undefined
+function grab(e: PointerEvent, { k }: Item) {
   const at = grid.value!.getBoundingClientRect()
   stop = follow(
     e,
@@ -335,11 +420,20 @@ async function addBlock(block: string) {
   void reveal(k)
 }
 
+function stepSize(k: number, dx: number, dy: number) {
+  const i = indexOf(k)
+  const w = rects.value[i].w + dx
+  if (!commit(sized(i, w, dy ? Math.max(1, tall(i) + dy) : null))) return say('Далі нікуди')
+  tellSize(k)
+  void reveal(k)
+}
 const ARROWS: Partial<Record<string, [number, number]>> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
 function onKey(e: KeyboardEvent, { k }: Item) {
-  if (e.target !== e.currentTarget || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || lift.value) return
+  if (e.target !== e.currentTarget || e.ctrlKey || e.metaKey || e.altKey || lift.value || pull.value) return
   const by = ARROWS[e.key]
-  if (by) step(k, ...by)
+  if (by && e.shiftKey && cols.value > 1) stepSize(k, ...by)
+  else if (e.shiftKey) return
+  else if (by) step(k, ...by)
   else if (e.key === 'Enter') openMenu(k)
   else if (e.key === 'Delete' || e.key === 'Backspace') void takeAway(k)
   else return
@@ -365,22 +459,22 @@ watch(cols, () => {
   stop?.()
   menu.value = null
 })
-watch([draft, lift], () => {
+watch([draft, lift, pull], () => {
   clearTimeout(landed)
-  if (on.value && !lift.value) landed = setTimeout(lineUp, 400)
+  if (on.value && !lift.value && !pull.value) landed = setTimeout(lineUp, 400)
 })
 </script>
 
 <template>
   <div class="root">
     <p v-if="on" class="sr-only" aria-live="polite">{{ said }}</p>
-    <div ref="grid" class="blocks" :class="{ packed: packed && !boxed, boxed, free, editing: on, carrying: lift }" :style="gridStyle" :onTouchmove="on ? onTouch : undefined">
+    <div ref="grid" class="blocks" :class="{ packed: packed && !boxed, boxed, free, editing: on, carrying: lift || pull }" :style="gridStyle" :onTouchmove="on ? onTouch : undefined">
       <div v-if="lift" class="land" :style="boxAt(rects[lift.i])" />
       <div
         v-for="it in cells"
         :key="it.key"
         class="cell"
-        :class="{ lifted: lift?.i === it.i, dim: menu && menu.k !== it.k }"
+        :class="{ lifted: lift?.i === it.i, pulled: pull?.i === it.i, dim: menu && menu.k !== it.k }"
         :style="cellStyle(it)"
         :role="on ? 'group' : undefined"
         :tabindex="on ? 0 : undefined"
@@ -399,7 +493,9 @@ watch([draft, lift], () => {
           </div>
         </div>
         <button v-if="on" type="button" class="minus" :aria-label="`Прибрати «${it.title}»`" @click="takeAway(it.k)" />
+        <span v-if="on && cols > 1" class="arc"><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M32 6A26 26 0 0 1 6 32" /></svg></span>
       </div>
+      <div v-if="frame" class="frame" :class="{ settles: !pull }" :style="frame"><span class="arc"><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M32 6A26 26 0 0 1 6 32" /></svg></span></div>
     </div>
     <template v-if="on">
       <button type="button" class="ghost under" :disabled="!canReset" @click="resetEditing">Повернути як було</button>

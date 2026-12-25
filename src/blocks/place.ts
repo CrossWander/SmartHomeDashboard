@@ -134,15 +134,19 @@ export function sizeTo<T extends Placed>(list: T[], needs: Need[], i: number, to
   return relist(list.map((q, j) => (j === i ? sized : q)), at)
 }
 
+/** The width of a block drawn so wide, of a card no narrower than min, made both of two columns or one: the least change of the twelfths. */
+export const narrow = (width: Width, min: number, both: boolean): Width =>
+  both === width > 4 || (!both && min > 4) ? width : both ? (Math.max(6, min) as Width) : 4
+
 /**
  * Places for a list that has none, from where it was drawn (`pack`; an empty block took no rows there): the same columns,
- * and h as tall as it was drawn, for `trim` to drop where the content is that tall itself. An empty block goes under the
- * one before it.
+ * and h as tall as it was drawn, for `trim` to drop where the content is that tall itself; 0 rows — no h. An empty block
+ * goes under the one before it.
  */
 export function freeze<T extends Placed>(list: T[], seen: Rect[], rows: number[]): T[] {
   const at: Rect[] = []
   seen.forEach((r, i) => at.push(r.h || !i ? r : { ...r, x: Math.min(at[i - 1].x, COLS - r.w), y: at[i - 1].y + at[i - 1].h }))
-  return relist(list.map((p, i) => ({ ...p, ...(seen[i].h && { h: rows[i] }) })), at).map(({ top: _, ...p }) => p as unknown as T)
+  return relist(list.map((p, i) => ({ ...p, ...(seen[i].h && rows[i] && { h: rows[i] }) })), at).map(({ top: _, ...p }) => p as unknown as T)
 }
 
 /** Without the heights the content reaches by itself. */

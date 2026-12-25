@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { Placed, Width } from './layout'
-import { freeze, moveTo, pack, rowsFor, sizeTo, stack, stepTo, trim, type Need, type Rect } from './place'
+import { freeze, moveTo, narrow, pack, rowsFor, sizeTo, stack, stepTo, trim, type Need, type Rect } from './place'
 
 type Row = [block: string, x: number, width: number, top?: number, h?: number]
 const L = (...rows: Row[]): Placed[] => rows.map(([block, x, width, top, h]) => ({ block, width: width as Width, x, ...(top && { top }), ...(h && { h }) }))
@@ -50,6 +50,9 @@ describe('a list without places', () => {
   })
   test('freeze: the columns and heights it was drawn at; an empty block goes under the one before it and takes no column', () => {
     expect(out(freeze(L0(['att', 6], ['now', 6], ['c', 12]), pack([6, 6, 12], [0, 50, 30], 12), [0, 6, 4]))).toBe('att 0 6 0 0 | now 0 6 0 6 | c 0 12 0 4')
+  })
+  test('freeze: a folded block, given no rows, gets no height', () => {
+    expect(out(freeze(L0(['a', 12], ['b', 12]), pack([12, 12], [30, 20], 12), [3, 0]))).toBe('a 0 12 0 3 | b 0 12 0 0')
   })
   test('freeze changes the order only where the picture would not come out without it', () => {
     // c went up into the hole beside a, over b that is before it in the list and shares its columns.
@@ -129,6 +132,13 @@ describe('sizing', () => {
   test('no lower than the content, no narrower than the card holds', () => {
     expect(out(sizeTo(L(['a', 0, 6]), [{ min: 4, rows: 5 }], 0, { x: 0, w: 1, h: 2 }))).toBe('a 0 4 0 0')
   })
+})
+
+test('a width set on two columns changes the twelfths no more than it has to', () => {
+  expect([narrow(3, 3, true), narrow(4, 8, true)]).toEqual([6, 8]) // both columns
+  expect([narrow(9, 3, false), narrow(6, 4, false)]).toEqual([4, 4]) // one
+  expect([narrow(9, 3, true), narrow(3, 3, false)]).toEqual([9, 3]) // as it was
+  expect(narrow(8, 6, false)).toBe(8) // a card that one column cannot hold
 })
 
 test('random moves and sizes: no overlap, the sized one stays and nobody above it moves', () => {

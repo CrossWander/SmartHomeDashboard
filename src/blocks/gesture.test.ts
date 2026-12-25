@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { follow } from './gesture'
+import { follow, longPress } from './gesture'
 
 type At = { x?: number; y?: number; id?: number }
 const event = (type: string, { x = 100, y = 100, id = 1 }: At = {}) => Object.assign(new Event(type, { cancelable: true }), { pointerId: id, clientX: x, clientY: y }) as unknown as PointerEvent
@@ -17,21 +17,86 @@ const moves = {
 const go = (hold = 0) => follow(event('pointerdown'), el, moves, { hold })
 const send = (type: string, at?: At) => el.dispatchEvent(event(type, at))
 
-describe('follow', () => {
+/** What the press began on: «card», or one of what is pressed by itself. */
+let on = 'card'
+beforeEach(() => {
+  vi.useFakeTimers()
+  seen.length = 0
+  on = 'card'
+  el = Object.assign(new EventTarget(), { setPointerCapture: () => {}, closest: (of: string) => (of.split(', ').includes(on) ? el : null) }) as unknown as HTMLElement
+  win = Object.assign(new EventTarget(), { scrollY: 0, innerHeight: 800, scrollBy: (_: number, y: number) => void (win.scrollY += y) })
+  vi.stubGlobal('window', win)
+  vi.stubGlobal('requestAnimationFrame', (f: () => void) => setTimeout(f, 16))
+  vi.stubGlobal('cancelAnimationFrame', (t: number) => clearTimeout(t))
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+describe('longPress', () => {
+  const down = (o: At & { type?: string } = {}) => el.dispatchEvent(Object.assign(event('pointerdown', o), { pointerType: o.type ?? 'touch' }))
+  const press = vi.fn()
+  let off: () => void
   beforeEach(() => {
-    vi.useFakeTimers()
-    seen.length = 0
-    el = Object.assign(new EventTarget(), { setPointerCapture: () => {} }) as unknown as HTMLElement
-    win = Object.assign(new EventTarget(), { scrollY: 0, innerHeight: 800, scrollBy: (_: number, y: number) => void (win.scrollY += y) })
-    vi.stubGlobal('window', win)
-    vi.stubGlobal('requestAnimationFrame', (f: () => void) => setTimeout(f, 16))
-    vi.stubGlobal('cancelAnimationFrame', (t: number) => clearTimeout(t))
-  })
-  afterEach(() => {
-    vi.useRealTimers()
-    vi.unstubAllGlobals()
+    press.mockClear()
+    off = longPress(el, 500, press)
   })
 
+  test('a finger held 500 ms: once', () => {
+    down()
+    send('pointermove', { x: 103 })
+    vi.advanceTimersByTime(499)
+    expect(press).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1)
+    expect(press).toHaveBeenCalledTimes(1)
+    vi.advanceTimersByTime(2000)
+    send('pointerup')
+    expect(press).toHaveBeenCalledTimes(1)
+  })
+  test.each([
+    ['moved 8 px', () => send('pointermove', { y: 108 })],
+    ['let go', () => send('pointerup')],
+    ['taken by the page’s scrolling', () => send('pointercancel')],
+    ['joined by a second finger', () => down({ id: 2 })],
+    ['listened to no more', () => off()],
+  ])('%s — nothing', (_, what) => {
+    down()
+    vi.advanceTimersByTime(200)
+    what()
+    vi.advanceTimersByTime(2000)
+    expect(press).not.toHaveBeenCalled()
+  })
+  test('a mouse selects text', () => {
+    down({ type: 'mouse' })
+    vi.advanceTimersByTime(2000)
+    expect(press).not.toHaveBeenCalled()
+  })
+  test.each(['a', 'button', 'input', 'select', 'textarea', 'summary', 'label', '[data-touch]'])('begun on %s — its own press', (what) => {
+    on = what
+    down()
+    vi.advanceTimersByTime(2000)
+    expect(press).not.toHaveBeenCalled()
+  })
+  test('the browser’s own menu does not come over it', () => {
+    const menu = () => event('contextmenu')
+    const alone = menu()
+    el.dispatchEvent(alone)
+    expect(alone.defaultPrevented).toBe(false)
+    down()
+    vi.advanceTimersByTime(450) // Android brings it a little earlier
+    const early = menu()
+    el.dispatchEvent(early)
+    expect(early.defaultPrevented).toBe(true)
+    vi.advanceTimersByTime(50)
+    expect(press).toHaveBeenCalledTimes(1)
+    const late = menu()
+    el.dispatchEvent(late)
+    expect(late.defaultPrevented).toBe(true)
+  })
+})
+
+describe('follow', () => {
   test('a mouse starts after 4 px, less is a tap', () => {
     go()
     send('pointermove', { x: 103 })
@@ -124,6 +189,22 @@ describe('follow', () => {
     expect(seen.at(-1)).toBe('end false')
     stop()
     expect(seen.filter((s) => s.startsWith('end'))).toHaveLength(1)
+  })
+
+  test('begun at the very edge, the page scrolls only once the pointer goes further to it, and never in leaps', () => {
+    follow(event('pointerdown', { y: 780 }), el, moves)
+    send('pointermove', { x: 160, y: 779 })
+    vi.advanceTimersByTime(16 * 20)
+    expect(win.scrollY).toBe(0)
+    send('pointermove', { x: 160, y: 789 })
+    vi.advanceTimersByTime(16 * 10)
+    expect(win.scrollY).toBeGreaterThan(10)
+    expect(win.scrollY).toBeLessThan(30)
+    const was = win.scrollY
+    send('pointermove', { x: 160, y: 3000 })
+    vi.advanceTimersByTime(16)
+    expect(win.scrollY - was).toBeLessThanOrEqual(20)
+    send('pointercancel')
   })
 
   test('near the edge of the window the page scrolls, and the scrolled counts as moved', () => {
