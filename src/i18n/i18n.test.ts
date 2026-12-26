@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { dict, lang, locale, speak, type Dict } from './lang'
+import { dict, lang, locale, pickLang, setLang, speak, type Dict } from './lang'
 import en from './en'
 import ru from './ru'
 import { scan, scanSource, type Found } from './scan'
@@ -47,6 +47,7 @@ describe('another language', () => {
   test('chosen on this device: the dictionary is there before the modules that make their lists and formats at once', async () => {
     const say = async (l: string) => {
       vi.resetModules()
+      vi.stubGlobal('navigator', { languages: ['uk'] })
       vi.stubGlobal('localStorage', { getItem: (k: string) => (k === 'smd-lang' ? l : null), setItem: () => {} })
       const { formatDuration } = await import('../devices/core/runway')
       const { when } = await import('../devices/core/scenarios')
@@ -56,6 +57,52 @@ describe('another language', () => {
     expect(await say('en')).toEqual(['1 h 35 min', '40 min', '2 h', '28 November'])
     expect(await say('ru')).toEqual(['1 ч 35 мин', '40 мин', '2 ч', '28 ноября'])
     expect(await say('xx')).toEqual(['1 год 35 хв', '40 хв', '2 год', '28 листопада'])
+  })
+})
+
+describe('the language of a device', () => {
+  test('the one chosen; Ukrainian for who was here before there were languages; else the browser’s first that we have, or English', () => {
+    expect(pickLang('ru', true, ['en-US'])).toBe('ru')
+    expect(pickLang(null, true, ['en-US'])).toBe('uk')
+    expect(pickLang(null, false, ['de-DE', 'ru-RU', 'en-US'])).toBe('ru')
+    expect(pickLang(null, false, ['de-DE'])).toBe('en')
+    expect(pickLang('xx', false, ['uk'])).toBe('uk')
+  })
+  /** A start of the site on a device that keeps this, in a browser of these languages. */
+  const start = async (kept: Record<string, string>, languages: string[]) => {
+    vi.resetModules()
+    vi.stubGlobal('navigator', { languages })
+    vi.stubGlobal('localStorage', { get length() { return Object.keys(kept).length }, key: (i: number) => Object.keys(kept)[i] ?? null, getItem: (k: string) => kept[k] ?? null, setItem: (k: string, v: string) => void (kept[k] = v) })
+    return (await import('./lang')).lang
+  }
+  test('picked once: the second start of a new device finds the site’s own keys there and speaks as the first', async () => {
+    const kept: Record<string, string> = {}
+    expect(await start(kept, ['en-US'])).toBe('en')
+    expect(kept).toEqual({ 'smd-lang': 'en' })
+    kept['smd-mode'] = 'simple'
+    expect(await start(kept, ['ru'])).toBe('en')
+    expect(await start({ 'smd-mode': 'detail', other: '1' }, ['en-US'])).toBe('uk')
+    expect(await start({ other: '1' }, ['ru'])).toBe('ru') // another site's key: github.io is one storage for all of them
+  })
+  test('a storage that is closed or full: the site opens all the same', async () => {
+    vi.resetModules()
+    const no = () => { throw new DOMException('QuotaExceededError') }
+    vi.stubGlobal('navigator', { languages: ['ru'] })
+    vi.stubGlobal('localStorage', { length: 0, key: () => null, getItem: () => null, setItem: no })
+    expect((await import('./lang')).lang).toBe('ru')
+    vi.resetModules()
+    vi.stubGlobal('localStorage', { getItem: no })
+    expect((await import('./lang')).lang).toBe('ru')
+  })
+  test('a choice is stored and the page opens anew; the language that is on already does nothing', () => {
+    const set = vi.fn()
+    const reload = vi.fn()
+    vi.stubGlobal('localStorage', { setItem: set })
+    vi.stubGlobal('location', { reload })
+    setLang('uk')
+    expect(reload).not.toHaveBeenCalled()
+    setLang('en')
+    expect([set.mock.calls, reload.mock.calls.length]).toEqual([[['smd-lang', 'en']], 1])
   })
 })
 
@@ -99,7 +146,7 @@ describe.each([['en', en, /[\u0400-\u04ff]/, 2], ['ru', ru, /[іїєґІЇЄҐ]/
     expect(wrong((k, v) => k.match(/^\s*/)![0] !== v.match(/^\s*/)![0] || k.match(/\s*$/)![0] !== v.match(/\s*$/)![0] || !v)).toEqual([])
   })
   test('is in its own language, with no note to the translator', () => {
-    expect(Object.entries(d).filter(([, v]) => foreign.test(v) || v.includes('¦'))).toEqual([])
+    expect(Object.entries(d).filter(([k, v]) => k !== 'Мова · Language' && (foreign.test(v) || v.includes('¦')))).toEqual([])
   })
   test('has the forms of a number', () => {
     expect([...plurals.keys()].filter((k) => d[k]?.split('|').length !== forms)).toEqual([])

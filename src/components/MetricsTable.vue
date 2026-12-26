@@ -183,6 +183,7 @@ th.num, td.num { text-align: right; }
 /* Below 360 px 8 px is still 3 px too wide for the card (the first column keeps its 20 px, under the heading). */
 @media (max-width: 359px) { th, td { padding-left: 6px; padding-right: 6px; } }
 .reg { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--muted); white-space: nowrap; }
+@media (max-width: 359px) { .reg:lang(ru) { white-space: normal; } } /* its words are longer */
 .group td { padding-top: 14px; padding-bottom: 6px; font-size: 12px; font-weight: 700; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.06em; }
 tbody:first-of-type .group td { padding-top: 12px; }
 tbody:last-child tr:last-child td { padding-bottom: 14px; }

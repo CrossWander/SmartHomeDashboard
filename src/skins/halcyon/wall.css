@@ -101,6 +101,7 @@
   }
   :root[data-skin='halcyon'] .wall .time { display: flex; align-items: center; gap: 12px; }
   :root[data-skin='halcyon'] body .wall .time span { max-width: 7em; margin: 0; }
+  :root[data-skin='halcyon']:lang(ru) body .wall .tools > * { gap: 6px; padding: 0 10px; } /* longer words, and the date is beside them */
   :root[data-skin='halcyon'] .wall:not(.free) .page > .bar { margin-top: 6px; padding-block: 8px; }
   :root[data-skin='halcyon'] .wall .whead:not(.none) h1 { font-size: calc(60 * var(--u)); }
   :root[data-skin='halcyon'] .wall .whead h1 span { display: inline; }
@@ -115,4 +116,8 @@
   :root[data-skin='halcyon'] .wall .wsched .head h2 { font-size: 1.2em; }
   :root[data-skin='halcyon'] .wall .wsched .head p { font-size: 1.1em; text-align: left; }
   :root[data-skin='halcyon'] .wall:not(.free) footer { margin-top: 3px; }
+}
+/* The smallest of them: the buttons without their pictures, or they would lie on the date. */
+@container (orientation: landscape) and (max-width: 600px) {
+  :root[data-skin='halcyon'] .wall .tools svg { display: none; }
 }

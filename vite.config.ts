@@ -85,5 +85,5 @@ export default defineConfig({
     }),
   ],
   // Styles are empty in tests; station.css and wall.css are read by their own.
-  test: { environment: 'node', css: { include: [/(station|wall)\.css/] } },
+  test: { environment: 'node', setupFiles: 'src/i18n/testBrowser.ts', css: { include: [/(station|wall)\.css/] } },
 })

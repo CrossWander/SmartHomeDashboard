@@ -36,10 +36,17 @@ async function takeSettings() {
   location.reload()
 }
 
+// A reload keeps its place on the page. The browser sees to it only until the page is loaded, and a page that waits for its
+// dictionary is drawn after that.
+const SCROLL = 'smd-scroll'
+const reloaded = (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload'
+addEventListener('pagehide', () => sessionStorage.setItem(SCROLL, String(scrollY)))
+
 if (location.hash.startsWith(LINK)) void takeSettings()
 else {
   void keepData() // the recordings and the week of history must not go when the disk fills up
   createApp(App).mount('#app')
+  if (reloaded && lang !== 'uk') scrollTo(0, Number(sessionStorage.getItem(SCROLL)))
   watchNewBuild(() => void free().then(() => location.reload()))
   // The account, after the page is up: a device that never signed in does not even fetch the Firebase code.
   void startCloud(loadFirebase, {

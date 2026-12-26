@@ -115,7 +115,7 @@ a:focus-visible { outline-offset: -2px; }
   .pills .twice { display: none; }
   .rail { z-index: 6; left: 12px; right: 12px; top: auto; bottom: calc(12px + env(safe-area-inset-bottom)); width: auto; flex-direction: row; justify-content: space-between; gap: 0; padding: 6px; background: var(--surface-solid); box-shadow: 0 10px 30px rgb(0 0 0 / 30%); }
   .hbar:has(.who) .rail { padding-bottom: 6px; }
-  .rail a { flex: 1 1 0; min-width: 0; width: auto; height: 50px; align-content: center; gap: 3px; border-radius: 14px; font-size: 11px; }
+  .rail a { flex: 1 1 0; min-width: min-content; width: auto; padding-inline: 2px; height: 50px; align-content: center; gap: 3px; border-radius: 14px; font-size: 11px; }
   .rail a:last-child { margin-top: 0; }
   .rail span { display: block; }
 }

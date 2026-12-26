@@ -23,7 +23,7 @@ const { many, columns, live, big, soc } = useWall()
     </div>
     <div v-if="big">
       <div class="k">{{ big.label }}</div>
-      <div class="v eta">{{ big.value }}</div>
+      <div class="v eta" :class="{ long: big.value.length > 14 }">{{ big.value }}</div>
     </div>
   </div>
 </template>
@@ -33,6 +33,7 @@ const { many, columns, live, big, soc } = useWall()
 .k { font-size: clamp(15px, 2.8cqmin, 26px); color: var(--muted); }
 .v { margin-top: 4px; font: 800 clamp(72px, 18cqmin, 200px) / 1 var(--display); letter-spacing: -0.02em; }
 .v.eta { font-size: clamp(52px, 13cqmin, 150px); }
+.v.eta.long { font-size: clamp(36px, 8cqmin, 92px); } /* «the day after tomorrow 09:58»: a word as long as its column */
 .meter { height: clamp(10px, 1.8cqmin, 20px); margin-top: clamp(10px, 2cqmin, 20px); border-radius: 99px; background: var(--raised); overflow: hidden; }
 .meter i { display: block; height: 100%; background: var(--ok-fill); }
 .meter.low i { background: var(--err-fill); }

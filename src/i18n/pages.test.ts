@@ -37,6 +37,7 @@ async function site(lang: string, kept: Record<string, string> = {}) {
 }
 /** What is said and what is not in the language, with the words around. */
 const strange = (html: string, foreign: RegExp) => [...html.replace(/<!--.*?-->/gs, '').matchAll(new RegExp(`[^<>"]*${foreign.source}[^<>"]*`, 'g'))].map((m) => m[0].trim())
+const OWN = ['Language · Мова', 'Українська', 'Русский'] // on the card of the languages, each in its own
 const FOREIGN = { en: /[\u0400-\u04ff«»№]/, ru: /[іїєґІЇЄҐ]/ }
 
 describe.each(['en', 'ru'] as const)('in %s', (lang) => {
@@ -57,7 +58,11 @@ describe.each(['en', 'ru'] as const)('in %s', (lang) => {
           const html = await renderToString(createSSRApp(App))
           Reflect.deleteProperty(globalThis, 'document')
           drawn += html.length
-          for (const s of strange(html, FOREIGN[lang])) found.add(`${skin} ${mode} ${hash} ${s}`)
+          if (hash === '#site') {
+            expect(html).toContain(lang === 'en' ? 'Language · Мова' : 'Язык · Language')
+            expect([...html.matchAll(/<button[^>]* lang="(\w+)"[^>]*aria-pressed="(\w+)"[^>]*>([^<]+)</g)].map((m) => m.slice(1))).toEqual([['uk', 'false', 'Українська'], ['en', `${lang === 'en'}`, 'English'], ['ru', `${lang === 'ru'}`, 'Русский']])
+          }
+          for (const s of strange(html, FOREIGN[lang]).filter((x) => !OWN.includes(x))) found.add(`${skin} ${mode} ${hash} ${s}`)
         }
       }
     }

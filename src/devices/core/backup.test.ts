@@ -74,6 +74,18 @@ test('a backup holds the site’s own settings and every stored day; restoring p
   expect(Object.fromEntries(days)).toEqual(b.days)
 })
 
+test('the language goes into a backup; a copy made before there were languages leaves the one of this device', async () => {
+  Object.assign(saved, { 'smd-lang': 'en', 'smd-queue': '14.1' })
+  const b = await makeBackup(0)
+  expect(b.local['smd-lang']).toBe('en')
+  delete b.local['smd-lang']
+  saved = { 'smd-lang': 'ru', 'smd-mode': 'detail' }
+  await restoreBackup(b)
+  expect(saved).toEqual({ 'smd-lang': 'ru', 'smd-queue': '14.1' })
+  await restoreBackup({ ...b, local: { 'smd-lang': 'en' } })
+  expect(saved).toEqual({ 'smd-lang': 'en' })
+})
+
 test('a file that is not this site’s backup is turned down', () => {
   const ok = { app: 'SmartHomeDashboard', saved: 1000, local: { 'smd-queue': '14.1' }, days: { 'raw:A:2026-12-09': [] } }
   expect(parseBackup(JSON.stringify(ok))).toEqual(ok)

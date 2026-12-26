@@ -12,7 +12,7 @@ import { renderSVG } from 'uqr'
 import ScenariosView from './ScenariosView.vue'
 import { FLOW_VIEWS, flowView } from './flowView'
 import { THEMES, theme } from './theme'
-import { locale } from '../i18n/lang'
+import { lang, LANGS, locale, setLang } from '../i18n/lang'
 import { tr } from '../i18n/tr'
 
 defineProps<{ mode: 'simple' | 'detail' }>()
@@ -102,6 +102,14 @@ async function restore(e: Event) {
     </section>
 
     <section class="card stack">
+      <h2>{{ tr`Мова · Language` }}</h2>
+      <p class="muted">{{ tr`Лише для цього пристрою. Сторінка перезавантажиться: станцію, можливо, доведеться підключити знову.` }}</p>
+      <div class="seg langs" role="group" :aria-label="tr`Мова · Language`">
+        <button v-for="l in LANGS" :key="l.id" type="button" :lang="l.id" :aria-pressed="lang === l.id" @click="setLang(l.id)">{{ l.name }}</button>
+      </div>
+    </section>
+
+    <section class="card stack">
       <h2>{{ tr`Схема потоків енергії` }}</h2>
       <p class="muted">{{ tr`Як показати в огляді станції, звідки приходить і куди йде енергія: схемою або просто текстом. Для всіх станцій.` }}</p>
       <div class="seg many" role="group" :aria-label="tr`Схема потоків енергії`">
@@ -169,6 +177,8 @@ p { margin: 0; }
 .error { color: var(--err); }
 .name { width: 100%; max-width: 420px; min-height: 48px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--bg); color: var(--text); font: 600 17px var(--display); }
 .queue { max-width: 160px; }
+/* On a small phone these words need the buttons' own room, the ones of the theme in Russian too. */
+@media (max-width: 374px) { .langs button, .seg:lang(ru) button { padding: 0 5px; } }
 .buttons { display: flex; flex-wrap: wrap; gap: 10px; }
 /* Black on white whatever the theme: a camera reads it so. */
 .qr { width: 260px; max-width: 100%; padding: 8px; border-radius: 12px; background: #fff; }

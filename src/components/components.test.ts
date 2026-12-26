@@ -1854,7 +1854,7 @@ describe('settings: the site’s apart from the station’s', () => {
   test('«Налаштування» of the site: the scenarios first, then what is the same for every station', async () => {
     vi.stubGlobal('location', { search: '', hash: '' }) // the station looks for ?demo
     const t = text(await render(SiteSettingsView, { mode: 'simple' }))
-    const order = ['Сценарії', 'Черга відключень ДТЕК', 'Схема потоків енергії', 'Настінний екран', 'Перенести на інший пристрій', 'Резервна копія', 'Про застосунок']
+    const order = ['Сценарії', 'Черга відключень ДТЕК', 'Мова · Language', 'Схема потоків енергії', 'Настінний екран', 'Перенести на інший пристрій', 'Резервна копія', 'Про застосунок']
     expect(order.map((h) => t.indexOf(h))).toEqual([...order.map((h) => t.indexOf(h))].sort((a, b) => a - b))
     expect(order.every((h) => t.includes(h))).toBe(true)
     expect(t).not.toMatch(/Назва станції|Прибрати станцію/)

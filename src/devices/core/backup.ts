@@ -50,6 +50,6 @@ export function parseBackup(text: string): Backup | null {
 /** Puts the backup in place of all the site keeps here. The days go first: if they fail, nothing else is touched. */
 export async function restoreBackup(b: Backup): Promise<void> {
   await replaceDays(b.days)
-  for (const k of ownKeys()) localStorage.removeItem(k)
+  for (const k of ownKeys()) if (k !== 'smd-lang') localStorage.removeItem(k) // an older copy names no language: this device keeps its own
   for (const [k, v] of Object.entries(b.local)) if (carried(k)) localStorage.setItem(k, v)
 }
