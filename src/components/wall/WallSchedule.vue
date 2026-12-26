@@ -19,8 +19,6 @@ const day = computed(() => {
   const d = f.value.days[0]
   return d && { start: d.start, cells: hourCells(d, now.value), ...bandsOf(d, TITLE) }
 })
-// Apart, for a card where only the times fit over a band.
-const times = (title: string) => title.replace(/^Без світла ?/, '')
 const said = computed(() => (day.value ? `Сьогодні по годинах. ${day.value.bands.map((b) => b.title).join(', ') || 'Відключень немає'}. ${sayCharge(day.value.cells)}` : ''))
 </script>
 
@@ -39,7 +37,7 @@ const said = computed(() => (day.value ? `Сьогодні по годинах. 
       <p v-if="day.bands.length" class="line" aria-hidden="true">Без світла {{ day.line }}</p>
       <div class="plot" role="img" :aria-label="said">
         <i v-for="b in day.bands" :key="b.from" class="band" :style="{ left: `${b.from}%`, width: `${b.to - b.from}%` }">
-          <span class="title" :class="{ last: b.last }"><u v-if="times(b.title)">Без світла </u>{{ times(b.title) || b.title }}</span>
+          <span class="title" :class="{ last: b.last }"><u v-if="b.times">Без світла </u>{{ b.times || b.title }}</span>
         </i>
         <i v-for="c in day.cells" :key="c.t" class="bar" :class="{ off: c.light[0] === false, unknown: c.light[0] === null, fore: c.fore, none: c.soc === null }" :style="c.soc === null ? undefined : { height: `${c.soc}%` }" :title="c.title" />
         <i v-if="limit !== null" class="limit" :style="{ bottom: `${limit}%` }" />

@@ -77,7 +77,7 @@ export function explainConnectError(e: unknown): string | null {
   if (/adapter/i.test(msg)) return 'На цьому пристрої немає Bluetooth або його вимкнено.'
   if (name === 'SecurityError' || /permission|denied|disabled|blocked/i.test(msg))
     return 'Браузеру не дозволено Bluetooth — увімкніть дозвіл у налаштуваннях сайту або телефону.'
-  if (name === 'NetworkError' || /gatt|connect|тайм-аут/i.test(msg))
+  if (name === 'NetworkError' || name === 'TimeoutError' || /gatt|connect/i.test(msg))
     return 'Станція не відповіла. Закрийте застосунок станції, підійдіть ближче й спробуйте ще раз.'
   return `Не вдалося підключитися: ${msg}`
 }

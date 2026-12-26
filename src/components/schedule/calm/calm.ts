@@ -6,8 +6,11 @@ import { bandsOf } from '../../scheduleCompact'
 
 const HOUR = 3_600_000
 
-/** soon: tomorrow's outage is near; seen: a station sees the light, it is not the schedule's word alone. */
-export type Calm = { title: string; note: string; soon: boolean; seen: boolean }
+/**
+ * only: when tomorrow's outage named in the note starts, being the only one; soon: tomorrow's outage is near; seen: a
+ * station sees the light, it is not the schedule's word alone.
+ */
+export type Calm = { title: string; note: string; only: number | null; soon: boolean; seen: boolean }
 /**
  * The light stays till midnight: nothing off and nothing unknown is left of today. null — it does not, or nobody can
  * promise it. offPlan: the light now is not as the schedule has it; wasOff: the stations saw an outage today.
@@ -23,6 +26,7 @@ export function calmDay(f: Forecast, now: number, o: { offPlan: boolean; wasOff:
     note: next ? `Завтра без світла ${bandsOf(tomorrow).line}`
       : today.outages.length || o.wasOff ? 'На сьогодні відключення позаду'
       : tomorrow && !tomorrow.unknown ? 'Сьогодні й завтра без відключень' : 'Сьогодні без відключень',
+    only: tomorrow?.outages.length === 1 ? tomorrow.outages[0].from : null,
     soon: !!next && next.from - now < 3 * HOUR,
   }
 }

@@ -32,7 +32,7 @@ const tiles = computed(() => {
       soc: card.value,
       power: !s ? null : kind === 'green' ? { v: `+${s.inTotal} W`, k: 'Вхід' } : { v: `${s.outTotal} W`, k: 'Вихід' },
       // The power is said above: the note begins after it.
-      sub: [card.note.replace(/^\+\d+ W, /, ''), live && (st.state.value === 'connected' ? 'Bluetooth' : 'з хмари')].filter(Boolean).join(' · '),
+      sub: [card.rest, live && (st.state.value === 'connected' ? 'Bluetooth' : 'з хмари')].filter(Boolean).join(' · '),
     }
   })
 })

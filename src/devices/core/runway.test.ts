@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import {
-  formatDuration, headline, parseClock, restoreReturn, rememberReturn, runwayOf, vsPowerReturn,
+  aheadDay, atClock, formatDuration, headline, nearClock, parseClock, restoreReturn, rememberReturn, runwayOf, vsPowerReturn,
 } from './runway'
 import { status } from '../fossibot/fixtures'
 
@@ -43,29 +43,29 @@ describe('headline', () => {
     headline(runwayOf(status({ outTotal: 35, minutesLeft }), nowMs), nowMs)
 
   test('same day: just the time', () => {
-    expect(dis(170, now)).toEqual({ label: 'Заряду вистачить до', value: '15:20' })
+    expect(dis(170, now)).toEqual({ label: 'Заряду вистачить до', value: '15:20', long: false, by: 'о 15:20' })
   })
   test('past midnight says "завтра"', () => {
-    expect(dis(700, at(22, 0))).toEqual({ label: 'Заряду вистачить до', value: 'завтра 09:40' })
+    expect(dis(700, at(22, 0))).toEqual({ label: 'Заряду вистачить до', value: 'завтра 09:40', long: false, by: 'завтра о 09:40' })
   })
   test('two calendar days ahead says "післязавтра"', () => {
-    expect(dis(47 * 60, at(23, 0))).toEqual({ label: 'Заряду вистачить до', value: 'післязавтра 22:00' })
+    expect(dis(47 * 60, at(23, 0))).toMatchObject({ label: 'Заряду вистачить до', value: 'післязавтра 22:00' })
   })
   test('more than two days (or the 65535 "unknown") is not shown as a clock', () => {
-    expect(dis(3500, now)).toEqual({ label: 'Заряду вистачить', value: 'понад 2 доби' })
-    expect(dis(65535, now)).toEqual({ label: 'Заряду вистачить', value: 'понад 2 доби' })
+    expect(dis(3500, now)).toEqual({ label: 'Заряду вистачить', value: 'понад 2 доби', long: true, by: 'за понад 2 доби' })
+    expect(dis(65535, now)).toMatchObject({ label: 'Заряду вистачить', value: 'понад 2 доби' })
   })
   test('with a charge limit below 100 % it says the limit, not "повною"', () => {
     const r = runwayOf(status({ inTotal: 300, minutesToFull: 600 }), at(20, 0))
-    expect(headline(r, at(20, 0), 80)).toEqual({ label: 'Заряджається — дійде до 80 % о', value: 'завтра 06:00' })
+    expect(headline(r, at(20, 0), 80)).toMatchObject({ label: 'Заряджається — дійде до 80 % о', value: 'завтра 06:00', by: 'завтра о 06:00' })
   })
   test('charging full after midnight', () => {
     const r = runwayOf(status({ inTotal: 300, minutesToFull: 600 }), at(20, 0))
-    expect(headline(r, at(20, 0))).toEqual({ label: 'Заряджається — буде повною', value: 'завтра 06:00' })
+    expect(headline(r, at(20, 0))).toMatchObject({ label: 'Заряджається — буде повною', value: 'завтра 06:00' })
   })
   test('at 100 % still taking power: the BMS evens out the cells, not «буде повною»', () => {
     const r = runwayOf(status({ soc: 100, gridHz: 50, acIn: 112, inTotal: 112, minutesToFull: 1, balancing: true }), at(21, 5))
-    expect(headline(r, at(21, 5))).toEqual({ label: 'Вирівнює комірки — закінчить', value: '21:06' })
+    expect(headline(r, at(21, 5))).toMatchObject({ label: 'Вирівнює комірки — закінчить', value: '21:06' })
   })
 })
 
@@ -108,6 +108,15 @@ describe('remembered power-return time', () => {
     expect(restoreReturn(rememberReturn('', now), now)).toBe('')
     expect(restoreReturn('16:00', now)).toBe('')
   })
+})
+
+describe('a moment in a sentence', () => {
+  const d = (day: number, h: number, m: number) => new Date(at(h, m, day))
+  test('the day goes before the «о» and the «близько»; today has no word', () => {
+    expect([d(30, 17, 5), d(31, 9, 40), d(32, 2, 10)].map((x) => atClock(x, now))).toEqual(['о 17:05', 'завтра о 09:40', 'післязавтра о 02:10'])
+    expect([d(30, 16, 5), d(31, 2, 10)].map((x) => nearClock(x, now))).toEqual(['близько 16:05', 'завтра близько 02:10'])
+  })
+  test('the word of the day alone', () => expect([d(30, 23, 0), d(31, 0, 0), d(32, 0, 0)].map((x) => aheadDay(x, now))).toEqual(['', 'завтра', 'післязавтра']))
 })
 
 describe('formatDuration', () => {

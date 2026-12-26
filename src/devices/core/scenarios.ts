@@ -4,7 +4,7 @@ import { stationName } from './name'
 import { returnMoment } from './powerReturn'
 import { lightAt, nextOutage, plannedAt, useSchedule, type ScheduleDays } from './schedule'
 import type { Reading, StationSettings } from './types'
-import { clock, dayClock, formatDuration, runwayOf, vsPowerReturn } from './runway'
+import { atClock, clock, dayClock, formatDuration, runwayOf, vsPowerReturn } from './runway'
 import type { ConnState, Station } from './station'
 import { sendTelegram } from './telegram'
 
@@ -126,7 +126,7 @@ export function checkCondition(c: Condition, x: Ctx): { ok: boolean | null; why:
       // Fires once per outage: when it starts, the next one is further than N minutes and the condition drops.
       return at.getTime() - x.now <= c.min * MIN
         ? { ok: true, why: `за графіком світло зникне о ${clock(at)}` }
-        : { ok: false, why: `наступне відключення за графіком о ${dayClock(at, x.now)}` }
+        : { ok: false, why: `наступне відключення за графіком ${atClock(at, x.now)}` }
     }
     case 'socketsIdle': {
       if (x.acOutW === null) return { ok: false, why: 'розетки вимкнені або не видно, скільки вони беруть' }

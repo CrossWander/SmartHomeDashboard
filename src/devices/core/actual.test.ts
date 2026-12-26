@@ -98,9 +98,9 @@ describe('the week against the schedule', () => {
     }
     expect(factWeek(days, NOW)).toEqual({
       rows: [
-        { key: '2026-12-08', day: 'сьогодні', plan: '11 год 35 хв', fact: '11 год 51 хв', diff: '+16 хв', unknown: '', outside: 'поза графіком 39 хв' },
-        { key: '2026-12-07', day: 'вчора', plan: '4 год', fact: '3 год 50 хв', diff: '−10 хв', unknown: 'без даних 11 год', outside: '' },
-        { key: '2026-12-05', day: 'сб 5', plan: '4 год 2 хв', fact: '4 год', diff: 'як за графіком', unknown: '', outside: '' },
+        { key: '2026-12-08', day: 'сьогодні', today: true, plan: '11 год 35 хв', fact: '11 год 51 хв', diff: '+16 хв', unknown: '', outside: 'поза графіком 39 хв' },
+        { key: '2026-12-07', day: 'вчора', today: false, plan: '4 год', fact: '3 год 50 хв', diff: '−10 хв', unknown: 'без даних 11 год', outside: '' },
+        { key: '2026-12-05', day: 'сб 5', today: false, plan: '4 год 2 хв', fact: '4 год', diff: 'як за графіком', unknown: '', outside: '' },
       ],
       line: 'За тиждень: за графіком 19 год 37 хв, фактично 19 год 41 хв — як за графіком; поза графіком 39 хв; про 11 год даних немає.',
     })

@@ -167,6 +167,7 @@ export function factWeek(days: Record<string, FactMinutes>, nowMs: number) {
     sum.outside += m.outside ?? 0
     rows.push({
       key: dayKey(start),
+      today: i === 0,
       day: i === 0 ? 'сьогодні' : i === 1 ? 'вчора' : `${WEEKDAY.format(start)} ${new Date(start).getDate()}`,
       plan: formatDuration(m.plan),
       fact: formatDuration(m.off),

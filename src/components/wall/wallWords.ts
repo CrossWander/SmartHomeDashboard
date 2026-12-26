@@ -1,7 +1,7 @@
 // What the blocks of Halcyon's wall say: pure, from the stations and the schedule.
 import type { DayView } from '../../devices/core/hourly'
 import { ago, homeOverview, type HomeStats, type Input } from '../../devices/core/overview'
-import { dayClock, formatDuration, runwayOf, vsPowerReturn } from '../../devices/core/runway'
+import { atClock, clock, dayClock, formatDuration, runwayOf, vsPowerReturn } from '../../devices/core/runway'
 import { lightRuns } from '../scheduleCompact'
 
 const MIN = 60_000
@@ -18,10 +18,10 @@ export type WallHead = {
   next: { before: string; time: string; after: string } | null
   text: string | null
 }
-/** A moment apart: «завтра о » and «09:40». */
-function split(t: number, now: number): [string, string] {
-  const [, day, time] = dayClock(new Date(t), now).match(/^(\D*)(.*)$/)!
-  return [`${day}о `, time]
+/** A phrase cut at its time, to be set bold. */
+export function cutAt(phrase: string, time: string): { before: string; time: string; after: string } {
+  const i = phrase.indexOf(time)
+  return { before: phrase.slice(0, i), time, after: phrase.slice(i + time.length) }
 }
 
 /** scheduled: the return is the schedule's, not typed in by the user. */
@@ -31,10 +31,7 @@ export function wallHead(p: { list: Input[]; days: DayView[]; scheduled: boolean
   if (tone === 'none') return { tone, badge: null, title: banner.title, long: null, next: null, text: banner.text.replace(/ %/g, '\u00a0%') }
   const { now, returnAt } = p.list[0]
   const long = since === null ? null : formatDuration(Math.floor((now - since) / MIN))
-  const next = (before: string, t: number, after: string) => {
-    const [day, time] = split(t, now)
-    return { before: `${before} ${day}`, time, after }
-  }
+  const next = (before: string, t: number, after: string) => cutAt(`${before} ${atClock(new Date(t), now)}${after}`, clock(new Date(t)))
   if (tone === 'off') {
     const at = returnAt?.getTime() ?? null
     return {
@@ -70,7 +67,7 @@ export function wallStation(i: Input, name: string): WallStation {
   }
   const limit = i.settings?.chargeLimit ?? 100
   if (r.kind === 'charging') {
-    const by = r.minutesToFull > TWO_DAYS ? 'за понад 2 доби' : split(r.fullAt.getTime(), i.now).join('')
+    const by = r.minutesToFull > TWO_DAYS ? 'за понад 2 доби' : atClock(r.fullAt, i.now)
     const till = r.balancing ? 'закінчить' : limit < 100 ? `до ${limit} %` : 'повна'
     return say('charge', r.balancing ? 'вирівнює комірки' : 'заряджається', `${grid ? '' : 'від сонця · '}${till} ${by} · +${s.inTotal} W`)
   }

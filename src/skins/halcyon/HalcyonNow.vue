@@ -16,8 +16,7 @@ const inputs = useStationInputs()
 const home = computed(() => homeOverview(inputs.value.map((x) => x.input)))
 // «Світла немає 2 год — дім працює від станції»: the first half is the headline, the second begins the text.
 const say = computed(() => {
-  const { title, text } = home.value.banner
-  const [head, rest] = title.split(' — ')
+  const { head, rest, text } = home.value.banner
   return { head, text: rest ? `${cap(rest)}. ${text}` : text }
 })
 

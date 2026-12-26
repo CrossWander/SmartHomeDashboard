@@ -1,7 +1,7 @@
 import { outages, type Point } from './history'
 import { stationName } from './name'
 import { ownNow } from './ownDraw'
-import { clock, dayClock, formatDuration } from './runway'
+import { aheadDay, atClock, clock, dayClock, formatDuration, nearClock } from './runway'
 import { when } from './scenarios'
 import { lightAt, nextChanges, type ScheduleDays } from './schedule'
 import type { Station } from './station'
@@ -11,8 +11,8 @@ import type { Station } from './station'
 
 const MIN = 60_000
 const HALF = 30 * MIN
-// dayClock's day goes before the word: «о 14:00», «завтра о 01:00»; «близько 16:05», «завтра близько 02:10».
-const said = (word: string, t: number, nowMs: number) => dayClock(new Date(t), nowMs).replace(/^(\D*)/, `$1${word} `)
+const oClock = (t: number, nowMs: number) => atClock(new Date(t), nowMs)
+const about = (t: number, nowMs: number) => nearClock(new Date(t), nowMs)
 
 // The live F2400 took its set 900 W up to 85 %, then ~450 W to the end (CSV of 2026-12-11, 34 → 100 %).
 // ponytail: seen at 900 W only — whether the step is at 85 % and 450 W at 1100 W too, a charge at that power would tell.
@@ -60,10 +60,11 @@ export type Battery = {
 /** An hour from t: the light at its start (null: nobody knows), the charge then (recorded or forecast); empty: a station at its discharge limit. */
 export type Hour = { t: number; light: boolean | null; soc: number | null; empty: boolean }
 /**
- * One day: its 24 hours and its outages, [from, to) cut at midnight; the titles say the real times. unknown: the hours of
- * tomorrow of which nobody knows, under an outage off the schedule with no return promised.
+ * One day: its 24 hours and its outages, [from, to) cut at midnight; the titles say the real times, times the times alone
+ * («08:00–12:00», «до 17:00», «з 22:00», '' — neither end is known). unknown: the hours of tomorrow of which nobody knows,
+ * under an outage off the schedule with no return promised.
  */
-export type DayView = { label: string; start: number; hours: Hour[]; outages: { from: number; to: number; title: string }[]; unknown?: { from: number; to: number } }
+export type DayView = { label: string; start: number; hours: Hour[]; outages: { from: number; to: number; title: string; times: string }[]; unknown?: { from: number; to: number } }
 /** A step of the folded card: the light on or off, a station running out, or what the schedule does not say yet. */
 export type Step = { icon: 'on' | 'off' | 'empty' | 'later'; when: string; text: string; warn: boolean }
 export type Forecast = {
@@ -85,8 +86,11 @@ export type Forecast = {
   /** «На кожне відключення»: the one now and those ahead in the published days; empty when the charge is not counted. */
   needs: Need[]
 }
-/** An outage (the one now from now on): the house's charge it needs at its start (down to the discharge limits), what there will be, %; tip: when short. */
-export type Need = { from: number; to: number; when: string; need: number; will: number; ok: boolean; tip: string }
+/**
+ * An outage (the one now from now on): the house's charge it needs at its start (down to the discharge limits), what there
+ * will be, %; tip: when short. when: «зараз — до 17:00», «завтра 08:00–12:00»; span: the same inside a sentence, «зараз до 17:00».
+ */
+export type Need = { from: number; to: number; when: string; now: boolean; span: string; need: number; will: number; ok: boolean; tip: string }
 
 /**
  * Whether the station was in the socket the last time the schedule had power and the site recorded it: the grid seen
@@ -215,8 +219,9 @@ export function houseForecast(
       const till = lit === null ? '' : clock(new Date(lit))
       // Begun the day before, or off the schedule now: when it went is not known here.
       const since = (b === start && light(b - HALF) === false) || (offSchedule && b <= nowMs && nowMs < to)
-      const title = since ? `Без світла${till && ` до ${till}`}` : `Без світла ${till ? `${clock(new Date(b))}–${till}` : `з ${clock(new Date(b))}`}`
-      outages.push({ from: b, to, title })
+      const from = clock(new Date(b))
+      const times = since ? (till ? `до ${till}` : '') : till ? `${from}–${till}` : `з ${from}`
+      outages.push({ from: b, to, title: times ? `Без світла ${times}` : 'Без світла', times })
       b = last
     }
     const hours = Array.from({ length: 24 }, (_, h) => {
@@ -238,11 +243,11 @@ export function houseForecast(
         target = { start: t, end: backAt(t), now: false }
         break
       }
-  const from = target ? said('о', target.start, nowMs) : ''
+  const from = target ? oClock(target.start, nowMs) : ''
   const lead = !target
     ? views.length ? 'Відключень за графіком найближчим часом немає.' : ''
     : target.now
-      ? target.end ? `Зараз світла немає — ${target.end === back ? 'обіцяють повернути' : 'за графіком повернеться'} ${said('о', target.end, nowMs)}.`
+      ? target.end ? `Зараз світла немає — ${target.end === back ? 'обіцяють повернути' : 'за графіком повернеться'} ${oClock(target.end, nowMs)}.`
         : offSchedule ? 'Зараз світла немає — це поза графіком, тож коли повернеться, невідомо.' : 'Зараз світла немає.'
       : `${from[0].toUpperCase()}${from.slice(1)} світло зникне${target.end ? ` на ${formatDuration((target.end - target.start) / MIN)}` : ''}.`
 
@@ -276,11 +281,11 @@ export function houseForecast(
       const back = l ? null : backAt(t)
       const text = l ? 'світло повернеться' : `світло зникне${back ? ` на ${formatDuration((back - t) / MIN)}` : ''}`
       const e = l ? turn(t) : t
-      events.push({ t: e, step: { icon: l ? 'on' : 'off', when: said('о', e, nowMs), text: text + pc(houseAt ? houseAt(e) : null), warn: false } })
+      events.push({ t: e, step: { icon: l ? 'on' : 'off', when: oClock(e, nowMs), text: text + pc(houseAt ? houseAt(e) : null), warn: false } })
     }
     for (const x of runOut)
       for (const e of x.empty)
-        events.push({ t: e, step: { icon: 'empty', when: said('близько', e, nowMs), text: `${many ? x.b.name : 'станція'} сяде до ${x.b.dischargeLimit} %`, warn: true } })
+        events.push({ t: e, step: { icon: 'empty', when: about(e, nowMs), text: `${many ? x.b.name : 'станція'} сяде до ${x.b.dischargeLimit} %`, warn: true } })
     chain.push(...events.sort((a, b) => a.t - b.t).slice(0, 2).map((e) => e.step))
     // Nothing more known: an outage off the schedule, the schedule is not out yet, or it holds no more outages.
     if (chain.length < 3)
@@ -354,13 +359,13 @@ export function houseForecast(
     const bad = shortIn(start, end)
     if (!bad) {
       const where = many ? 'у станціях' : 'у станції'
-      const back = said('о', end, nowMs)
+      const back = oClock(end, nowMs)
       verdict = {
         ok: true,
         head: 'Заряду вистачить:',
         text: target.now
           ? `коли світло повернеться ${back}, ${where} буде близько ${house(end)} %.`
-          : `${said('о', start, nowMs)} ${where} буде близько ${house(start)} %, а коли світло повернеться ${back} — близько ${house(end)} %.`,
+          : `${oClock(start, nowMs)} ${where} буде близько ${house(start)} %, а коли світло повернеться ${back} — близько ${house(end)} %.`,
       }
     } else {
       const b = bad.b
@@ -370,7 +375,7 @@ export function houseForecast(
       verdict = {
         ok: false,
         head: 'Заряду не вистачить:',
-        text: `${said('близько', bad.e!, nowMs)} ${many ? b.name : 'станція'} розрядиться до ${b.dischargeLimit} % і вимкне розетки — за ${formatDuration((end - bad.e!) / MIN)} до світла. ${fix}`,
+        text: `${about(bad.e!, nowMs)} ${many ? b.name : 'станція'} розрядиться до ${b.dischargeLimit} % і вимкне розетки — за ${formatDuration((end - bad.e!) / MIN)} до світла. ${fix}`,
       }
     }
   }
@@ -385,7 +390,7 @@ export function houseForecast(
     runs.push({ start: t, end, now: false })
     t = end - HALF
   }
-  const dayWord = (t: number) => dayClock(new Date(t), nowMs).match(/^\D+/)?.[0].trim() ?? 'сьогодні'
+  const dayWord = (t: number) => aheadDay(new Date(t), nowMs) || 'сьогодні'
   const needs: Need[] = runs
     .filter((r) => counted(r.now))
     .map(({ start, end, now }) => {
@@ -402,10 +407,13 @@ export function houseForecast(
       // Ahead there is power to charge by then; in the one now only the load can change.
       const charge = !now && need <= 100 ? `зарядіть${many && bad ? ` станцію «${bad.b.name}»` : ''} до ${need} % до ${clock(new Date(start))}` : ''
       const keep = load >= 10 ? `тримайте${charge && !on ? '' : ' навантаження'}${on} до ${load} W` : ''
+      const [till, span] = [dayClock(new Date(end), nowMs), `${dayWord(start)} ${clock(new Date(start))}–${clock(new Date(end))}`]
       return {
         from: start,
         to: end,
-        when: now ? `зараз — до ${dayClock(new Date(end), nowMs)}` : `${dayWord(start)} ${clock(new Date(start))}–${clock(new Date(end))}`,
+        when: now ? `зараз — до ${till}` : span,
+        now,
+        span: now ? `зараз до ${till}` : span,
         need,
         will: many && bad ? Math.round(bad.soc[idx(start)]) : house(start),
         ok: !bad,
@@ -433,12 +441,12 @@ export function chargePlan(st: Station, nowMs: number, until: number, many: bool
   const setW = st.settings.value?.acChargeW
   const minutes = (until - nowMs) / MIN
   const who = many ? stationName(st.deviceName.value, st.driver.model) : 'станцію'
-  const by = said('о', until, nowMs)
+  const by = oClock(until, nowMs)
   // Charging already: what it takes from the grid, and its own count to full, instead of what it would get.
   if (live && live.acIn > 0 && live.minutesToFull > 0) {
     const name = many ? who : 'Станція'
     const end = live.minutesToFull <= minutes
-      ? `${limit} % ${said('о', nowMs + live.minutesToFull * MIN, nowMs)}, до відключення ${by} встигне`
+      ? `${limit} % ${oClock(nowMs + live.minutesToFull * MIN, nowMs)}, до відключення ${by} встигне`
       : `до відключення ${by} набере ≈${Math.round(soc + ((limit - soc) * minutes) / live.minutesToFull)} %`
     return { who, by, steps: [], note: '', charging: `${name} заряджається: бере ~${Math.round(live.acIn)} W — ${end}.` }
   }
@@ -451,7 +459,7 @@ export function chargePlan(st: Station, nowMs: number, until: number, many: bool
     const full = toFull <= minutes
     const set = w === setW
     const fullAt = nowMs + Math.ceil(toFull) * MIN
-    steps.push({ w: `${w} W${set ? ' · як у станції' : ''}`, soc: full ? `${limit} % ${said('о', fullAt, nowMs)}` : `≈${Math.round(chargeAfter(soc, minutes, w, cap, limit))} %`, set, full })
+    steps.push({ w: `${w} W${set ? ' · як у станції' : ''}`, soc: full ? `${limit} % ${oClock(fullAt, nowMs)}` : `≈${Math.round(chargeAfter(soc, minutes, w, cap, limit))} %`, set, full })
     if (full && i >= setAt) break // the faster ones only fill it sooner; the station's own power is always shown
   }
   const seen = live ? '' : `Зараз ${Math.round(soc)} % — так сайт бачив станцію ${when(last!.t, nowMs)}. `

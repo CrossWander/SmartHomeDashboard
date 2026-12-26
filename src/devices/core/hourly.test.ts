@@ -38,10 +38,10 @@ describe('houseForecast', () => {
     const today = f.days[0]
     expect(today.hours.map((h) => (h.light ? 1 : 0)).join('')).toBe('111111111111110000111100')
     expect(today.outages).toEqual([
-      { from: at(14, 0), to: at(18, 0), title: 'Без світла 14:00–18:00' },
-      { from: at(21, 30), to: at(0, 0, 9), title: 'Без світла 21:30–01:00' },
+      { from: at(14, 0), to: at(18, 0), title: 'Без світла 14:00–18:00', times: '14:00–18:00' },
+      { from: at(21, 30), to: at(0, 0, 9), title: 'Без світла 21:30–01:00', times: '21:30–01:00' },
     ])
-    expect(f.days[1].outages[0]).toEqual({ from: at(0, 0, 9), to: at(1, 0, 9), title: 'Без світла до 01:00' })
+    expect(f.days[1].outages[0]).toEqual({ from: at(0, 0, 9), to: at(1, 0, 9), title: 'Без світла до 01:00', times: 'до 01:00' })
     const alone = houseForecast({ '2026-12-08': days['2026-12-08'] }, at(11, 50), true, [one])
     expect(alone.days).toHaveLength(1) // tomorrow not published yet
     expect(alone.days[0].outages[1].title).toBe('Без світла з 21:30')
@@ -80,7 +80,7 @@ describe('houseForecast', () => {
     const f = houseForecast(days, at(11, 50), false, [{ ...one, soc: 80 }])
     expect(f.lead).toBe('Зараз світла немає — за графіком повернеться о 18:00.')
     // When it went is not in the schedule: from the half hour now, said as «до».
-    expect(f.days[0].outages[0]).toEqual({ from: at(11, 30), to: at(18, 0), title: 'Без світла до 18:00' })
+    expect(f.days[0].outages[0]).toEqual({ from: at(11, 30), to: at(18, 0), title: 'Без світла до 18:00', times: 'до 18:00' })
     expect(f.days[0].hours[11].light).toBe(true) // 11:00 by the schedule: the site does not know better
     expect(f.verdict?.text).toBe('коли світло повернеться о 18:00, у станції буде близько 51 %.')
   })
@@ -93,11 +93,11 @@ describe('houseForecast', () => {
     const f = houseForecast(calm, at(19, 0), false, [one])
     expect(f.lead).toBe('Зараз світла немає — це поза графіком, тож коли повернеться, невідомо.')
     expect([f.verdict, f.needs]).toEqual([null, []])
-    expect(f.days[0].outages.at(-1)).toEqual({ from: at(19, 0), to: at(0, 0, 9), title: 'Без світла' })
+    expect(f.days[0].outages.at(-1)).toEqual({ from: at(19, 0), to: at(0, 0, 9), title: 'Без світла', times: '' })
     expect(f.days[0].unknown).toBeUndefined()
     expect(f.days[0].hours[23].soc).toBeLessThan(62) // today it is counted on, as if the light did not return
     expect(f.days[1].unknown).toEqual({ from: at(0, 0, 9), to: at(8, 0, 9) })
-    expect(f.days[1].outages).toEqual([{ from: at(8, 0, 9), to: at(11, 30, 9), title: 'Без світла 08:00–11:30' }])
+    expect(f.days[1].outages).toEqual([{ from: at(8, 0, 9), to: at(11, 30, 9), title: 'Без світла 08:00–11:30', times: '08:00–11:30' }])
     expect(light(f.days[1])).toBe('????????0000111111111111')
     expect(f.days[1].hours.every((h) => h.soc === null)).toBe(true)
     expect(f.chain.slice(1).map((s) => `${s.when} ${s.text}`)).toEqual(['далі коли повернеться — невідомо'])
@@ -111,7 +111,7 @@ describe('houseForecast', () => {
     const f = houseForecast(calm, at(19, 0), false, [one], undefined, at(22, 45))
     expect(f.lead).toBe('Зараз світла немає — обіцяють повернути о 22:45.')
     expect(f.verdict?.text).toMatch(/^коли світло повернеться о 22:45, у станції буде близько \d+ %\.$/)
-    expect(f.days[0].outages.at(-1)).toEqual({ from: at(19, 0), to: at(22, 45), title: 'Без світла до 22:45' })
+    expect(f.days[0].outages.at(-1)).toEqual({ from: at(19, 0), to: at(22, 45), title: 'Без світла до 22:45', times: 'до 22:45' })
     expect(f.days[1].unknown).toBeUndefined()
     expect(light(f.days[0])).toBe('111111111111110000100001')
     expect(light(f.days[1])).toBe('111111110000111111111111')
@@ -155,7 +155,7 @@ describe('houseForecast', () => {
   test('several stations: a row that falls short gives the numbers of the station that does, not the house sum', () => {
     const f = houseForecast(days, at(11, 50), true, [one, { ...low, name: 'Кухня' }])
     // The house would have enough in sum (88 % and 40 %); the kitchen alone does not: its own need and charge.
-    expect(f.needs[0]).toEqual({
+    expect(f.needs[0]).toMatchObject({
       from: at(14, 0),
       to: at(18, 0),
       when: 'сьогодні 14:00–18:00',
@@ -234,13 +234,13 @@ describe('houseForecast', () => {
 
   test('each outage ahead: the charge it needs at its start, what there will be, and the load that would last', () => {
     expect(houseForecast(days, at(11, 50), true, [one]).needs).toEqual([
-      { from: at(14, 0), to: at(18, 0), when: 'сьогодні 14:00–18:00', need: 29, will: 88, ok: true, tip: '' },
-      { from: at(21, 30), to: at(1, 0, 9), when: 'сьогодні 21:30–01:00', need: 27, will: 100, ok: true, tip: '' },
-      { from: at(8, 0, 9), to: at(11, 30, 9), when: 'завтра 08:00–11:30', need: 27, will: 100, ok: true, tip: '' },
+      { from: at(14, 0), to: at(18, 0), when: 'сьогодні 14:00–18:00', now: false, span: 'сьогодні 14:00–18:00', need: 29, will: 88, ok: true, tip: '' },
+      { from: at(21, 30), to: at(1, 0, 9), when: 'сьогодні 21:30–01:00', now: false, span: 'сьогодні 21:30–01:00', need: 27, will: 100, ok: true, tip: '' },
+      { from: at(8, 0, 9), to: at(11, 30, 9), when: 'завтра 08:00–11:30', now: false, span: 'завтра 08:00–11:30', need: 27, will: 100, ok: true, tip: '' },
     ])
     // Ahead: charge it to what it needs by then, or keep the load down; in the one now only the load is left.
-    expect(houseForecast(days, at(11, 50), true, [low]).needs[0]).toEqual({ from: at(14, 0), to: at(18, 0), when: 'сьогодні 14:00–18:00', need: 68, will: 40, ok: false, tip: 'зарядіть до 68 % до 14:00 або тримайте до 100 W' })
-    expect(houseForecast(days, at(15, 0), false, [low]).needs[0]).toMatchObject({ from: at(15, 0), to: at(18, 0), when: 'зараз — до 18:00', ok: false, tip: 'тримайте навантаження до 90 W' })
+    expect(houseForecast(days, at(11, 50), true, [low]).needs[0]).toMatchObject({ from: at(14, 0), to: at(18, 0), when: 'сьогодні 14:00–18:00', now: false, need: 68, will: 40, ok: false, tip: 'зарядіть до 68 % до 14:00 або тримайте до 100 W' })
+    expect(houseForecast(days, at(15, 0), false, [low]).needs[0]).toMatchObject({ from: at(15, 0), to: at(18, 0), when: 'зараз — до 18:00', now: true, span: 'зараз до 18:00', ok: false, tip: 'тримайте навантаження до 90 W' })
     expect(houseForecast(days, at(11, 50), null, []).needs).toEqual([]) // nothing to count from
   })
 

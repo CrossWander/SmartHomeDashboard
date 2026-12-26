@@ -69,23 +69,35 @@ export const clock = (d: Date) => HM.format(d)
 
 const TWO_DAYS_MIN = 48 * 60
 
-/** "15:20", "завтра 09:40" or "післязавтра 22:00" — a bare time must never mean another day. */
-export function dayClock(d: Date, nowMs: number): string {
+const daysAhead = (d: Date, nowMs: number) => {
   const midnight = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
-  const days = Math.round((midnight(d) - midnight(new Date(nowMs))) / 86_400_000)
-  return (['', 'завтра ', 'післязавтра '][days] ?? '') + clock(d)
+  return Math.round((midnight(d) - midnight(new Date(nowMs))) / 86_400_000)
+}
+/** The word of a day ahead; '' for today. */
+export const aheadDay = (d: Date, nowMs: number) => ['', 'завтра', 'післязавтра'][daysAhead(d, nowMs)] ?? ''
+
+/** "15:20", "завтра 09:40" or "післязавтра 22:00" — a bare time must never mean another day. */
+export const dayClock = (d: Date, nowMs: number) => [aheadDay(d, nowMs), clock(d)].filter(Boolean).join(' ')
+/** «о 14:00», «завтра о 01:00». */
+export function atClock(d: Date, nowMs: number): string {
+  const t = clock(d)
+  return [`о ${t}`, `завтра о ${t}`, `післязавтра о ${t}`][daysAhead(d, nowMs)] ?? `о ${t}`
+}
+/** «близько 16:05», «завтра близько 02:10». */
+export function nearClock(d: Date, nowMs: number): string {
+  const t = clock(d)
+  return [`близько ${t}`, `завтра близько ${t}`, `післязавтра близько ${t}`][daysAhead(d, nowMs)] ?? `близько ${t}`
 }
 
-/** The big answer on the station screen; null when the battery is neither used nor charged. limit: the charge limit, %. */
-export function headline(r: Runway, nowMs: number, limit = 100): { label: string; value: string } | null {
-  if (r.kind === 'discharging')
-    return r.minutesLeft > TWO_DAYS_MIN
-      ? { label: 'Заряду вистачить', value: 'понад 2 доби' }
-      : { label: 'Заряду вистачить до', value: dayClock(r.until, nowMs) }
-  if (r.kind === 'charging')
-    return {
-      label: r.balancing ? 'Вирівнює комірки — закінчить' : limit < 100 ? `Заряджається — дійде до ${limit} % о` : 'Заряджається — буде повною',
-      value: r.minutesToFull > TWO_DAYS_MIN ? 'понад 2 доби' : dayClock(r.fullAt, nowMs),
-    }
-  return null
+/**
+ * The big answer on the station screen; null when the battery is neither used nor charged. limit: the charge limit, %.
+ * long: past two days, with no clock in value; by: value in a sentence, «завтра о 09:40» or «за понад 2 доби».
+ */
+export function headline(r: Runway, nowMs: number, limit = 100): { label: string; value: string; long: boolean; by: string } | null {
+  if (r.kind === 'idle') return null
+  const [minutes, at] = r.kind === 'discharging' ? [r.minutesLeft, r.until] : [r.minutesToFull, r.fullAt]
+  const long = minutes > TWO_DAYS_MIN
+  const said = long ? { value: 'понад 2 доби', long, by: 'за понад 2 доби' } : { value: dayClock(at, nowMs), long, by: atClock(at, nowMs) }
+  if (r.kind === 'discharging') return { label: long ? 'Заряду вистачить' : 'Заряду вистачить до', ...said }
+  return { label: r.balancing ? 'Вирівнює комірки — закінчить' : limit < 100 ? `Заряджається — дійде до ${limit} % о` : 'Заряджається — буде повною', ...said }
 }

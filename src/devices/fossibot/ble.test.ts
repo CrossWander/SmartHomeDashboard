@@ -200,6 +200,15 @@ test('resume says in the log why it did not connect: what the browser remembers,
   expect(logged()).toMatch(/Not supported on this platform/)
 })
 
+test('a station that does not answer in time is not tried again: each try would hold the user as long', async () => {
+  const s = fakeStation()
+  s.gatt.connect.mockReturnValue(new Promise(() => {}))
+  const check = expect(createWebBluetoothTransport().connect()).rejects.toMatchObject({ name: 'TimeoutError' })
+  await vi.advanceTimersByTimeAsync(60_000)
+  await check
+  expect(s.gatt.connect).toHaveBeenCalledTimes(1)
+})
+
 test('a GATT connect that fails at first is retried (Android often refuses the first one)', async () => {
   const s = fakeStation({ connectFails: 2 })
   const done = createWebBluetoothTransport().connect()
@@ -257,7 +266,7 @@ test('a GATT step that never answers (Chrome on Windows after a dropped link) ti
   await first
   s.server.getPrimaryService.mockReturnValue(new Promise(() => {}))
   const again = t.reconnect()
-  const check = expect(again).rejects.toThrow('Тайм-аут')
+  const check = expect(again).rejects.toMatchObject({ name: 'TimeoutError', message: 'Тайм-аут 10 с' })
   await vi.advanceTimersByTimeAsync(30_000)
   await check
   expect(s.gatt.connected).toBe(false)
@@ -266,7 +275,7 @@ test('a GATT step that never answers (Chrome on Windows after a dropped link) ti
   const stuck = { addEventListener: vi.fn(), removeEventListener: vi.fn(), startNotifications: vi.fn(() => new Promise(() => {})), writeValue: vi.fn() }
   s.server.getPrimaryService.mockResolvedValue({ getCharacteristic: async () => stuck } as never)
   const third = t.reconnect()
-  const check3 = expect(third).rejects.toThrow('Тайм-аут')
+  const check3 = expect(third).rejects.toMatchObject({ name: 'TimeoutError' })
   await vi.advanceTimersByTimeAsync(30_000)
   await check3
   expect(s.gatt.connected).toBe(false)

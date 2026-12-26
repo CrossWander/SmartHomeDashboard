@@ -16,7 +16,7 @@ const cards = computed(() =>
     const card = stationCard(input)
     const drawn = input.status !== null && flowView.value !== 'text'
     // The arcs already show the input and the output: the detailed rows do not say them again in words.
-    const details = drawn ? card.details.filter((r) => r.k !== 'Вхід' && r.k !== 'Вихід') : card.details
+    const details = drawn ? card.details.filter((r) => !r.flow) : card.details
     return { st, status: drawn ? input.status : null, live: input.state === 'connected', ...card, details }
   }),
 )

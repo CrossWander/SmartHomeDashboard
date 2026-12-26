@@ -30,9 +30,9 @@ export function bandsOf(day: DayView, title = 12.5) {
   const last = (from: number) => pos(from) > 98.5 - title
   const named = [day.unknown ?? [], day.outages].flat()
   return {
-    bands: day.outages.map((o) => ({ from: pos(o.from), to: pos(o.to), title: o.title, last: last(o.from) })),
+    bands: day.outages.map((o) => ({ from: pos(o.from), to: pos(o.to), title: o.title, times: o.times, last: last(o.from) })),
     near: named.some((o, i) => i > 0 && (last(o.from) ? pos(named[i - 1].from) > 100 - 2 * title : pos(o.from) - pos(named[i - 1].from) < title)),
-    line: day.outages.map((o) => o.title.replace(/^Без світла ?/, '')).filter(Boolean).join(', '),
+    line: day.outages.map((o) => o.times).filter(Boolean).join(', '),
   }
 }
 
@@ -145,13 +145,15 @@ export function seenNote(batteries: Pick<Battery, 'name' | 'seenAt'>[], now: num
 }
 
 /** The next outage of «На кожне відключення»: not the one going on. */
-export const nextNeed = (f: Forecast): Need | null => f.needs.find((n) => !n.when.startsWith('зараз')) ?? null
+export const nextNeed = (f: Forecast): Need | null => f.needs.find((n) => !n.now) ?? null
 
 /**
  * The card in three lines: the light now and until when, the charge now and at that moment (✓ — it will last the outage;
- * ok null: no outage to say it of, the charge alone), the first outage it will not last.
+ * ok null: no outage to say it of, the charge alone), the first outage it will not last. what, till: the title in its halves,
+ * «Світло є» and «до 17:00»; dark: without light; short: the outage warn is about.
  */
-export function compactStatus(f: Forecast, now: number): { title: string; pill: { text: string; ok: boolean | null } | null; warn: string | null } {
+export type CompactStatus = { title: string; what: string; till: string; dark: boolean; pill: { text: string; ok: boolean | null } | null; warn: string | null; short: Need | null }
+export function compactStatus(f: Forecast, now: number): CompactStatus {
   const outages = f.days.flatMap((d) => d.outages)
   const i = outages.findIndex((o) => o.from <= now && now < o.to)
   let till = outages.find((o) => o.from > now)?.from
@@ -162,12 +164,15 @@ export function compactStatus(f: Forecast, now: number): { title: string; pill: 
   }
   // No station on line sees the grid: the light is only what the schedule says.
   const planned = f.charge === 'offline' || f.seenAt !== null ? 'за графіком ' : ''
-  const short = f.needs.find((n) => !n.ok)
+  const short = f.needs.find((n) => !n.ok) ?? null
+  const dark = i >= 0
+  const what = cap(`${planned}${dark ? 'без світла' : 'світло є'}`)
+  const until = till === undefined ? '' : `до ${dayClock(new Date(till), now)}`
   return {
-    title: cap(`${planned}${i >= 0 ? 'без світла' : 'світло є'}${till === undefined ? '' : ` до ${dayClock(new Date(till), now)}`}`),
+    title: [what, until].filter(Boolean).join(' '), what, till: until, dark, short,
     pill: f.socNow === null ? null
       : f.verdict && f.socNext !== null ? { text: `${f.socNow} % → ≈ ${f.socNext} % ${f.verdict.ok ? '✓' : '✗'}`, ok: f.verdict.ok }
       : { text: `${f.socNow} %`, ok: null },
-    warn: short ? `${cap(short.when.replace(' — до', ' до'))} — ${short.tip}` : null,
+    warn: short && `${cap(short.span)} — ${short.tip}`,
   }
 }

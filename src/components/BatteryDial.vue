@@ -22,13 +22,11 @@ const end = computed(() => dialPoint(status.value!.soc / 100, { cx: 120, cy: 120
 const num = (v: number) => String(v).replace('.', ',')
 const time = computed(() => {
   if (!live.value) return '' // «до 17:45» of old data would read as today
-  const r = runway.value
-  const v = head.value?.value ?? ''
-  const long = v.startsWith('понад')
-  if (r.kind === 'discharging') return long ? v : `до ${v}`
-  if (r.kind !== 'charging') return ''
+  const [r, h] = [runway.value, head.value]
+  if (r.kind === 'idle' || !h) return ''
+  if (r.kind === 'discharging') return h.long ? h.value : `до ${h.value}`
   const what = r.balancing ? 'закінчить' : (limit.value ?? 100) < 100 ? `до ${limit.value} %` : 'повна'
-  return `${what} ${long ? `за ${v}` : v.replace(/^(\D*)/, '$1о ')}` // «завтра о 09:40»
+  return `${what} ${h.by}`
 })
 // Breaks, when it must, after the dot.
 const line = computed(() => [time.value, `${storedKWh(status.value!.soc, driver.capacityWh).toFixed(2).replace('.', ',')}\u00a0kWh`].filter(Boolean).join('\u00a0· '))

@@ -51,8 +51,8 @@ const needs = computed(() => {
 const note = computed(() => (full.value ? why.value : seenOrWhy.value))
 /** The advice about the nearest trouble: without its time where the picture's own line has just said it. */
 const advice = computed(() => {
-  const [when, tip] = status.value.warn?.split(' — ') ?? []
-  return tip && quiet.value?.note === when.replace('Завтра', 'Завтра без світла') ? cap(tip) : status.value.warn
+  const { warn, short } = status.value
+  return short && quiet.value?.only === short.from ? cap(short.tip) : warn
 })
 const warns = computed(() => [compact.value ? advice.value : null, emergency.value].filter((w) => w !== null))
 

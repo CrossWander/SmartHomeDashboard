@@ -28,10 +28,11 @@ const glue = (s: string) => s.replace(/(\d) (?=год|хв|%)/g, '$1 ')
 
 // Grouped by day: the time column is always HH:MM, the day is a heading where it changes.
 const groups = computed(() => {
-  const out: { day: string; rows: { key: string; time: string; text: string; tone: EventTone }[] }[] = []
+  const out: { day: string; today: boolean; rows: { key: string; time: string; text: string; tone: EventTone }[] }[] = []
+  const midnight = new Date(now.value).setHours(0, 0, 0, 0)
   for (const e of all.value.slice(0, open.value ? MAX : SHOWN)) {
     const d = day(e.t, now.value)
-    if (out.at(-1)?.day !== d) out.push({ day: d, rows: [] })
+    if (out.at(-1)?.day !== d) out.push({ day: d, today: e.t >= midnight, rows: [] })
     out.at(-1)!.rows.push({ key: `${e.t}${e.text}`, time: clock(new Date(e.t)), text: glue(e.text), tone: e.tone })
   }
   return out
@@ -43,7 +44,7 @@ const groups = computed(() => {
     <h2 id="events-h">Події</h2>
     <div v-if="groups.length" class="list" :class="{ open }" :tabindex="open ? 0 : undefined" :role="open ? 'region' : undefined" :aria-label="open ? 'Усі події' : undefined">
       <template v-for="g in groups" :key="g.day">
-        <h3 v-if="g.day !== 'сьогодні' || groups.length > 1">{{ g.day[0].toUpperCase() + g.day.slice(1) }}</h3>
+        <h3 v-if="!g.today || groups.length > 1">{{ g.day[0].toUpperCase() + g.day.slice(1) }}</h3>
         <ol>
           <li v-for="r in g.rows" :key="r.key"><span class="when">{{ r.time }}</span><i v-if="show === 'dots'" :class="['dot', r.tone]" aria-hidden="true"></i><span>{{ r.text }}</span></li>
         </ol>

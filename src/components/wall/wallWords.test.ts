@@ -4,7 +4,7 @@ import type { Input } from '../../devices/core/overview'
 import type { Status } from '../../devices/fossibot/protocol'
 import { decodeSettings } from '../../devices/fossibot/protocol'
 import { regsFrom, status } from '../../devices/fossibot/fixtures'
-import { wallFlow, wallHead, wallStation } from './wallWords'
+import { cutAt, wallFlow, wallHead, wallStation } from './wallWords'
 
 const at = (h: number, m = 0, plus = 0) => new Date(2026, 11, 24 + plus, h, m).getTime()
 const now = at(15, 19)
@@ -74,6 +74,11 @@ test('what the stations give and take: what matters now comes first', () => {
   expect(wallFlow(s, 'off', 2)).toEqual([{ verb: 'Станції віддають', w: 420 }, { verb: 'отримують', w: 350 }])
   expect(wallFlow(s, 'on', 2)).toEqual([{ verb: 'Станції отримують', w: 350 }, { verb: 'віддають', w: 420 }])
   expect(wallFlow(s, 'off', 1)).toEqual([{ verb: 'Станція віддає', w: 420 }, { verb: 'отримує', w: 350 }])
+})
+
+test('a time set apart in its phrase, wherever the language puts it', () => {
+  expect(cutAt('Next outage — tomorrow at 08:00, for 4 h', '08:00')).toEqual({ before: 'Next outage — tomorrow at ', time: '08:00', after: ', for 4 h' })
+  expect(cutAt('08:00', '08:00')).toEqual({ before: '', time: '08:00', after: '' })
 })
 
 describe('the headline of Halcyon’s wall', () => {

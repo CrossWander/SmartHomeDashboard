@@ -44,10 +44,9 @@ const say = computed(() => {
     const ms = day.outages.reduce((a, o) => a + o.to - o.from, 0)
     return { what: 'Завтра', light: '', big: ms ? formatDuration(ms / 60_000) : '', then: ms ? 'без світла' : 'без відключень', tone: '' }
   }
-  const [what, big = ''] = status.title.split(/ (?=до )/)
   const ok = status.pill?.ok ?? null
   const then = f.socNow === null ? '' : `${f.socNow} %${ok === null ? '' : ok ? ' · вистачить ✓' : ' · замало ✗'}` // «не вистачить» would not fit inside the ring
-  return { what, light: /без світла/i.test(what) ? 'off' : 'on', big, then, tone: ok === null ? '' : ok ? 'ok' : 'bad' }
+  return { what: status.what, light: status.dark ? 'off' : 'on', big: status.till, then, tone: ok === null ? '' : ok ? 'ok' : 'bad' }
 })
 </script>
 

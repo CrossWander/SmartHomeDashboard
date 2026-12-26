@@ -4,7 +4,7 @@ import { SHORT_OF_RETURN, attentionOf, healthOf } from './health'
 import { stationName } from './name'
 import { returnMoment } from './powerReturn'
 import type { Reading, StationSettings } from './types'
-import { clock, dayClock, formatDuration, runwayOf, vsPowerReturn } from './runway'
+import { atClock, clock, dayClock, formatDuration, runwayOf, vsPowerReturn } from './runway'
 import { ctxOf, gridSince, litSince } from './scenarios'
 import { useSchedule } from './schedule'
 import type { ConnState, Station } from './station'
@@ -48,24 +48,25 @@ export const ago = (i: Input) => {
 }
 
 // Past two days a bare time would be of some later day: as headline() does.
-const fullBy = (min: number, at: Date, nowMs: number) => (min > TWO_DAYS ? 'за понад 2 доби' : `о ${dayClock(at, nowMs)}`)
+const fullBy = (min: number, at: Date, nowMs: number) => (min > TWO_DAYS ? 'за понад 2 доби' : atClock(at, nowMs))
+
+/** title: whole; head and rest: its halves, for a page that sets the first one alone. */
+export type Banner = { tone: 'off' | 'on' | 'none'; title: string; head: string; rest: string | null; text: string }
+const bannerOf = (tone: Banner['tone'], head: string, text: string, rest: string | null = null): Banner => ({ tone, title: rest ? `${head} — ${rest}` : head, head, rest, text })
 
 /** The banner at the top: is there power, and for how long the house is covered. */
-export function homeBanner(i: Input): { tone: 'off' | 'on' | 'none'; title: string; text: string } {
+export function homeBanner(i: Input): Banner {
   const s = i.status
   if (!s) {
     if (i.state === 'unsupported')
-      return { tone: 'none', title: 'Цей браузер не підтримує Bluetooth', text: 'Відкрийте сайт у Chrome або Edge (комп’ютер, Android) чи в Bluefy (iPhone).' }
+      return bannerOf('none', 'Цей браузер не підтримує Bluetooth', 'Відкрийте сайт у Chrome або Edge (комп’ютер, Android) чи в Bluefy (iPhone).')
     if (i.blank && i.state === 'idle')
-      return { tone: 'none', title: 'Станцій ще немає', text: 'Додайте станцію — тут буде видно, чи є світло і на скільки вистачить заряду.' }
-    return {
-      tone: 'none',
-      title: i.state === 'connecting' || i.state === 'reconnecting' ? 'Підключення до станції…' : 'Станцію не підключено',
-      text: 'Підключіть станцію — тут буде видно, чи є світло і на скільки вистачить заряду.',
-    }
+      return bannerOf('none', 'Станцій ще немає', 'Додайте станцію — тут буде видно, чи є світло і на скільки вистачить заряду.')
+    const linking = i.state === 'connecting' || i.state === 'reconnecting'
+    return bannerOf('none', linking ? 'Підключення до станції…' : 'Станцію не підключено', 'Підключіть станцію — тут буде видно, чи є світло і на скільки вистачить заряду.')
   }
   if (i.state !== 'connected')
-    return { tone: 'none', title: i.state === 'idle' ? 'Станцію не підключено' : 'Немає зв’язку зі станцією', text: i.lastUpdate === null ? 'Даних ще немає.' : `Останні дані ${seenAt(i.lastUpdate, i.now)}: заряд ${pct(s.soc)} %.` }
+    return bannerOf('none', i.state === 'idle' ? 'Станцію не підключено' : 'Немає зв’язку зі станцією', i.lastUpdate === null ? 'Даних ще немає.' : `Останні дані ${seenAt(i.lastUpdate, i.now)}: заряд ${pct(s.soc)} %.`)
   const r = runwayOf(s, i.now)
   if (s.gridHz === 0) {
     const dur = i.offSince === null ? '' : ` ${formatDuration(Math.floor((i.now - i.offSince) / MIN))}`
@@ -74,13 +75,13 @@ export function homeBanner(i: Input): { tone: 'off' | 'on' | 'none'; title: stri
         ? r.minutesLeft > TWO_DAYS ? 'Заряду вистачить понад 2 доби.' : `Заряду вистачить приблизно на ${formatDuration(r.minutesLeft)} — до ${dayClock(r.until, i.now)}.`
         : r.kind === 'charging' ? `Станція заряджається від сонця: ${s.inTotal} W.` : 'Станція нічого не віддає.'
     if (i.returnAt) text += ` За графіком світло повернеться ~${dayClock(i.returnAt, i.now)}.`
-    return { tone: 'off', title: `Світла немає${dur} — дім працює від станції`, text }
+    return bannerOf('off', `Світла немає${dur}`, text, 'дім працює від станції')
   }
   const limit = i.settings?.chargeLimit ?? 100
   if (r.kind === 'charging')
-    return { tone: 'on', title: 'Світло є — станція заряджається', text: `${limit < 100 ? `Дійде до ${limit} %` : 'Буде повною'} ${fullBy(r.minutesToFull, r.fullAt, i.now)}.` }
-  if (s.soc >= limit) return { tone: 'on', title: 'Світло є — станція заряджена', text: 'Прилади живляться від мережі.' }
-  return { tone: 'on', title: 'Світло є', text: 'Прилади живляться від мережі, станція не заряджається.' }
+    return bannerOf('on', 'Світло є', `${limit < 100 ? `Дійде до ${limit} %` : 'Буде повною'} ${fullBy(r.minutesToFull, r.fullAt, i.now)}.`, 'станція заряджається')
+  if (s.soc >= limit) return bannerOf('on', 'Світло є', 'Прилади живляться від мережі.', 'станція заряджена')
+  return bannerOf('on', 'Світло є', 'Прилади живляться від мережі, станція не заряджається.')
 }
 
 export type Attention = { tone: 'warn' | 'err'; title: string; text: string }
@@ -159,7 +160,7 @@ export function homeOverview(list: Input[]) {
   // Several, none on line: about all of them, each with what was seen last, not the first one alone.
   if (!live.length) {
     const seen = list.map((i) => `${label(i)} — ${i.status && i.lastUpdate !== null ? `${seenAt(i.lastUpdate, i.now)}, ${pct(i.status.soc)} %` : 'даних ще немає'}`)
-    return { banner: { tone: 'none' as const, title: 'Жодна станція не на зв’язку', text: `Останні дані: ${seen.join(' · ')}.` }, attention, stats, since }
+    return { banner: bannerOf('none', 'Жодна станція не на зв’язку', `Останні дані: ${seen.join(' · ')}.`), attention, stats, since }
   }
 
   const now = live[0].now
@@ -169,10 +170,10 @@ export function homeOverview(list: Input[]) {
   const ten = offline % 100 >= 11 && offline % 100 <= 14
   const word = offline % 10 === 1 && !ten ? 'станція' : offline % 10 >= 2 && offline % 10 <= 4 && !ten ? 'станції' : 'станцій'
   const tail = offline ? ` ${offline} ${word} не на зв’язку.` : ''
-  if (gridOn) return { banner: { tone: 'on' as const, title: 'Світло є', text: `${parts}.${tail}` }, attention, stats, since }
+  if (gridOn) return { banner: bannerOf('on', 'Світло є', `${parts}.${tail}`), attention, stats, since }
   const dur = since === null ? '' : ` ${formatDuration(Math.floor((now - since) / MIN))}`
   const due = live[0].returnAt ? ` За графіком світло повернеться ~${dayClock(live[0].returnAt, now)}.` : ''
-  return { banner: { tone: 'off' as const, title: `Світла немає${dur} — дім працює від станцій`, text: `Заряду вистачить: ${parts}.${due}${tail}` }, attention, stats, since }
+  return { banner: bannerOf('off', `Світла немає${dur}`, `Заряду вистачить: ${parts}.${due}${tail}`, 'дім працює від станцій'), attention, stats, since }
 }
 
 export type DeviceCard = {
@@ -182,10 +183,12 @@ export type DeviceCard = {
   word: string
   value: string
   note: string
+  /** The note without the power it charges with, «+850 W, ». */
+  rest: string
   href: string
   lock: boolean
-  /** Shown in the detailed mode. */
-  details: { k: string; v: string }[]
+  /** Shown in the detailed mode. flow: what comes in and goes out, drawn by the arcs too. */
+  details: { k: string; v: string; flow?: true }[]
   tech: string
 }
 
@@ -199,23 +202,24 @@ export function stationCard(i: Input): DeviceCard {
   const tone = TONE[h.level]
   // Charging says what kind: «Вирівнює комірки» at 100 %.
   const base = { name: i.name, sub: `Портативна станція · ${i.deviceName ?? 'Bluetooth'}`, tone, word: h.level === 'charging' ? h.word : WORD[tone], href: '#station', lock: true, tech: i.deviceName ? `bluetooth: ${i.deviceName}` : '' }
-  if (!s) return { ...base, word: i.state === 'connecting' || i.state === 'reconnecting' ? 'Підключення…' : WORD.idle, value: '—', note: 'підключіть станцію', details: [] }
-  const details = [
-    { k: 'Вхід', v: `${s.inTotal} W` },
-    { k: 'Вихід', v: `${s.outTotal} W` },
+  if (!s) return { ...base, word: i.state === 'connecting' || i.state === 'reconnecting' ? 'Підключення…' : WORD.idle, value: '—', note: 'підключіть станцію', rest: 'підключіть станцію', details: [] }
+  const details: DeviceCard['details'] = [
+    { k: 'Вхід', v: `${s.inTotal} W`, flow: true },
+    { k: 'Вихід', v: `${s.outTotal} W`, flow: true },
     { k: 'Мережа', v: s.gridHz > 0 ? `є, ${pct(s.gridHz)} Hz` : 'немає' },
   ]
-  if (i.state !== 'connected') return { ...base, value: `${pct(s.soc)} %`, note: i.lastUpdate === null ? 'немає зв’язку' : `дані ${ago(i)}`, details }
+  const card = (rest: string, power = ''): DeviceCard => ({ ...base, value: `${pct(s.soc)} %`, note: power + rest, rest, details })
+  if (i.state !== 'connected') return card(i.lastUpdate === null ? 'немає зв’язку' : `дані ${ago(i)}`)
   const r = runwayOf(s, i.now)
-  let note: string
   if (r.kind === 'discharging') {
     const short = i.returnAt !== null && !(s.gridHz > 0) && !vsPowerReturn(r.minutesLeft, s.outTotal, i.now, i.returnAt).reaches
-    note = r.minutesLeft > TWO_DAYS ? 'вистачить понад 2 доби' : `вистачить до ${dayClock(r.until, i.now)}${short ? ' — раніше за світло' : ''}`
-  } else if (r.kind === 'charging') {
+    return card(r.minutesLeft > TWO_DAYS ? 'вистачить понад 2 доби' : `вистачить до ${dayClock(r.until, i.now)}${short ? ' — раніше за світло' : ''}`)
+  }
+  if (r.kind === 'charging') {
     const limit = i.settings?.chargeLimit ?? 100
-    note = `+${s.inTotal} W, ${limit < 100 ? `до ${limit} %` : 'повна'} ${fullBy(r.minutesToFull, r.fullAt, i.now)}`
-  } else note = s.gridHz > 0 ? 'живиться від мережі' : 'не розряджається'
-  return { ...base, value: `${pct(s.soc)} %`, note, details }
+    return card(`${limit < 100 ? `до ${limit} %` : 'повна'} ${fullBy(r.minutesToFull, r.fullAt, i.now)}`, `+${s.inTotal} W, `)
+  }
+  return card(s.gridHz > 0 ? 'живиться від мережі' : 'не розряджається')
 }
 
 // For the pages: the same inputs from the app-wide station, recounted every half minute so the

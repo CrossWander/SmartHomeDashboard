@@ -63,6 +63,7 @@ describe('checkCondition', () => {
     expect(checkCondition(c, ctx())).toEqual({ ok: false, why: 'не вказано черги відключень' })
     expect(checkCondition(c, ctx({ queue: '14.1', nextOutage: new Date(now + 20 * MIN) }))).toEqual({ ok: true, why: 'за графіком світло зникне о 12:50' })
     expect(checkCondition(c, ctx({ queue: '14.1', nextOutage: new Date(now + 90 * MIN) }))).toEqual({ ok: false, why: 'наступне відключення за графіком о 14:00' })
+    expect(checkCondition(c, ctx({ queue: '14.1', nextOutage: new Date(now + 20 * 60 * MIN) })).why).toBe('наступне відключення за графіком завтра о 08:30')
     expect(checkCondition(c, ctx({ queue: '14.1' }))).toEqual({ ok: false, why: 'відключень за графіком попереду немає' })
   })
 

@@ -2,8 +2,8 @@
 // The light and the outages in a row, as an agenda (mockups schedule-shows.png, Ґ of schedule-variants.png): when, what, how
 // long or what charge it takes, ✓ or ✗. The one going on comes first, with how far it has gone; full has the day's past too.
 import { computed } from 'vue'
-import { clock, dayClock, formatDuration } from '../../devices/core/runway'
-import { when } from '../../devices/core/scenarios'
+import { aheadDay, clock, dayClock, formatDuration } from '../../devices/core/runway'
+import { day as dayWord } from '../OutagesCard.vue'
 import { dayEndOf, lightRuns, type Run } from '../scheduleCompact'
 import type { ShowProps } from './types'
 
@@ -25,14 +25,14 @@ const rows = computed(() => {
       : runs.filter((r) => r.to > now && r.light !== null).slice(0, size === 'compact' ? 3 : undefined) // what is not known the row of now says
 
   // An outage's own title knows when its start or its end is not known: «Без світла до 17:00».
-  const titles = new Map(f.days.flatMap((d) => d.outages).map((o) => [o.from, o.title.replace(/^Без світла ?/, '')]))
+  const titles = new Map(f.days.flatMap((d) => d.outages).map((o) => [o.from, o.times]))
   const time = (r: Run, from: number) => {
     if (r.light === false && from === r.from && !cut(r)) return titles.get(from) || 'зараз'
     if (r.open || cut(r)) return `з ${clock(new Date(from))}`
     return `${clock(new Date(from))}–${r.to - from < 86_400_000 ? clock(new Date(r.to)) : dayClock(new Date(r.to), now)}`
   }
   // Today goes without a word, but not in the list of tomorrow.
-  const dayOf = (t: number) => (t < f.days[0].start ? when(t, now).split(' о ')[0] : dayClock(new Date(t), now).slice(0, -6) || (day.start > now ? 'сьогодні' : ''))
+  const dayOf = (t: number) => (t < f.days[0].start ? dayWord(t, now) : aheadDay(new Date(t), now) || (day.start > now ? 'сьогодні' : ''))
 
   return shown.map((r) => {
     const is = r.to <= now ? 'past' : r === present ? 'now' : ''

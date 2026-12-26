@@ -5,7 +5,7 @@ import { factWeek, loadFactDays } from '../../devices/core/actual'
 
 const props = defineProps<{ now: number }>()
 const week = computed(() => factWeek(loadFactDays(), props.now))
-const shown = computed(() => week.value.rows.some((r) => r.day !== 'сьогодні'))
+const shown = computed(() => week.value.rows.some((r) => !r.today))
 </script>
 
 <template>

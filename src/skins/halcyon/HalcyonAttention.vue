@@ -18,8 +18,8 @@ const { f } = useHouseForecast(() => inputs.value.map((x) => x.st))
 const attention = computed(() => {
   const said = homeOverview(inputs.value.map((x) => x.input)).attention
   // Of the outage going on the station's own notice has said it already.
-  const short = f.value.needs.find((n) => !n.ok && !(said.length && n.when.startsWith('зараз')))
-  return [...said, ...(short ? [{ tone: 'warn' as const, title: `Заряду не вистачить: ${short.when.replace(' — до', ' до')}`, text: `${cap(short.tip)}.`, at: null }] : [])]
+  const short = f.value.needs.find((n) => !n.ok && !(said.length && n.now))
+  return [...said, ...(short ? [{ tone: 'warn' as const, title: `Заряду не вистачить: ${short.span}`, text: `${cap(short.tip)}.`, at: null }] : [])]
 })
 
 type Row = { icon: 'bt' | 'station' | 'cloud' | 'send'; name: string; text: string; tone: 'ok' | 'warn' | 'off'; title?: string }

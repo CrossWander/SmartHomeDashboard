@@ -855,7 +855,7 @@ describe('explainConnectError', () => {
   })
   test('a cancelled pairing or a timeout is a station that did not answer, not a closed picker', () => {
     expect(explainConnectError(err('Authentication canceled.', 'NetworkError'))).toMatch(/Станція не відповіла\. Закрийте застосунок станції, підійдіть ближче/)
-    expect(explainConnectError(new Error('Тайм-аут 15 с'))).toMatch(/Станція не відповіла\. Закрийте застосунок станції, підійдіть ближче/)
+    expect(explainConnectError(err('Timeout 15 s', 'TimeoutError'))).toMatch(/Станція не відповіла\. Закрийте застосунок станції, підійдіть ближче/)
   })
   test('anything else keeps the browser text', () => {
     expect(explainConnectError(new Error('boom'))).toMatch(/boom/)

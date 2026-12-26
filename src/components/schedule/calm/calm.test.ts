@@ -14,9 +14,9 @@ describe('a calm day: light till midnight', () => {
     return calmDay(houseForecast(days, now, light, []), now, { offPlan: light !== lightAt(days, now), wasOff: o.wasOff ?? false })
   }
   test('nothing ahead today; what of tomorrow is known', () => {
-    expect(calm({ [today]: off() }, at(15))).toEqual({ title: 'За графіком світло є до кінця дня', note: 'Сьогодні без відключень', soon: false, seen: false })
+    expect(calm({ [today]: off() }, at(15))).toEqual({ title: 'За графіком світло є до кінця дня', note: 'Сьогодні без відключень', only: null, soon: false, seen: false })
     expect(calm({ [today]: off(), [tomorrow]: off() }, at(15))).toMatchObject({ note: 'Сьогодні й завтра без відключень' })
-    expect(calm({ [today]: off(), [tomorrow]: off([8, 12], [16, 20]) }, at(15))).toMatchObject({ note: 'Завтра без світла 08:00–12:00, 16:00–20:00', soon: false })
+    expect(calm({ [today]: off(), [tomorrow]: off([8, 12], [16, 20]) }, at(15))).toMatchObject({ note: 'Завтра без світла 08:00–12:00, 16:00–20:00', only: null, soon: false })
   })
   test('today’s outages are over, by the schedule or as the stations saw it', () => {
     expect(calm({ [today]: off([9, 13]) }, at(13))).toMatchObject({ note: 'На сьогодні відключення позаду' })
@@ -24,7 +24,7 @@ describe('a calm day: light till midnight', () => {
     expect(calm({ [today]: off(), [tomorrow]: off() }, at(15), { wasOff: true })).toMatchObject({ note: 'На сьогодні відключення позаду' })
   })
   test('tomorrow’s outage is said over today’s, and stands out when near', () => {
-    expect(calm({ [today]: off([9, 13]), [tomorrow]: off([0, 2]) }, at(20, 59))).toMatchObject({ note: 'Завтра без світла 00:00–02:00', soon: false })
+    expect(calm({ [today]: off([9, 13]), [tomorrow]: off([0, 2]) }, at(20, 59))).toMatchObject({ note: 'Завтра без світла 00:00–02:00', only: at(0, 0, 1), soon: false })
     expect(calm({ [today]: off(), [tomorrow]: off([0, 2]) }, at(21, 1))).toMatchObject({ soon: true })
   })
   test('not till the end of the day: an outage hours away, no schedule', () => {

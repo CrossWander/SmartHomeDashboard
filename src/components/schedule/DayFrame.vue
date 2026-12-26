@@ -38,7 +38,7 @@ const hours = computed(() => (named.value ? Array.from({ length: 24 }, (_, h) =>
       <i v-if="named && day.unknown" class="band unknown" :style="{ left: 0, width: `${pos(day.unknown.to)}%` }"><span class="title">Невідомо</span></i>
       <template v-if="named || charged">
         <i v-for="b in outages.bands" :key="b.from" class="band" :style="{ left: `${b.from}%`, width: `${b.to - b.from}%` }">
-          <span v-if="named" class="title" :class="{ last: b.last }">{{ b.title.replace('світла ', 'світла\n') }}</span>
+          <span v-if="named" class="title" :class="{ last: b.last }">{{ b.times ? `Без світла\n${b.times}` : b.title }}</span>
         </i>
       </template>
       <slot />

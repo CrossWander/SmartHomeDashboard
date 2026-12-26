@@ -11,6 +11,23 @@ const input = (over: Partial<Input> = {}): Input => ({
   status: onBattery(), settings, state: 'connected', now, lastUpdate: now, offSince: now - 134 * MIN, returnAt: null, name: 'FOSSiBOT F2400', capacityWh: 2048, ...over,
 })
 
+describe('what the pages take apart', () => {
+  test('the banner in two halves: the headline and what goes on with it', () => {
+    expect(homeBanner(input())).toMatchObject({ title: 'Світла немає 2 год 14 хв — дім працює від станції', head: 'Світла немає 2 год 14 хв', rest: 'дім працює від станції' })
+    expect(homeBanner(input({ status: null, state: 'idle' }))).toMatchObject({ head: 'Станцію не підключено', rest: null })
+    const two = homeOverview([input({ name: 'Вітальня' }), input({ name: 'Кухня' })]).banner
+    expect(two).toMatchObject({ head: 'Світла немає 2 год 14 хв', rest: 'дім працює від станцій' })
+  })
+  test('a card’s note without the power it charges with; the rows that say the flow', () => {
+    const evening = new Date(2026, 10, 30, 22, 0).getTime()
+    const card = stationCard(input({ now: evening, lastUpdate: evening, offSince: null, status: status({ soc: 30, gridHz: 50, inTotal: 850, outTotal: 30, minutesToFull: 700 }) }))
+    expect([card.note, card.rest]).toEqual(['+850 W, повна завтра о 09:40', 'повна завтра о 09:40'])
+    expect(card.details.map((d) => !!d.flow)).toEqual([true, true, false])
+    const drains = stationCard(input())
+    expect(drains.rest).toBe(drains.note)
+  })
+})
+
 describe('edge states', () => {
   test('charging slower than two days says "понад 2 доби", not a bare time of another day', () => {
     const slow = status({ soc: 30, gridHz: 50, inTotal: 60, outTotal: 30, minutesToFull: 4 * 1440 + 90 })
@@ -48,7 +65,7 @@ describe('edge states', () => {
 
 describe('homeBanner', () => {
   test('no power: for how long, how long the charge lasts, when the power is due', () => {
-    expect(homeBanner(input({ returnAt: new Date(now + 98 * MIN) }))).toEqual({
+    expect(homeBanner(input({ returnAt: new Date(now + 98 * MIN) }))).toMatchObject({
       tone: 'off',
       title: 'Світла немає 2 год 14 хв — дім працює від станції',
       text: 'Заряду вистачить приблизно на 1 год 31 хв — до 14:01. За графіком світло повернеться ~14:08.',
@@ -58,17 +75,17 @@ describe('homeBanner', () => {
 
   test('power on: charging or charged', () => {
     const charging = status({ soc: 41, gridHz: 50, inTotal: 1100, outTotal: 150, minutesToFull: 70 })
-    expect(homeBanner(input({ status: charging, offSince: null }))).toEqual({ tone: 'on', title: 'Світло є — станція заряджається', text: 'Буде повною о 13:40.' })
+    expect(homeBanner(input({ status: charging, offSince: null }))).toMatchObject({ tone: 'on', title: 'Світло є — станція заряджається', text: 'Буде повною о 13:40.' })
     const full = status({ soc: 100, gridHz: 50, inTotal: 150, outTotal: 150 })
-    expect(homeBanner(input({ status: full, offSince: null }))).toEqual({ tone: 'on', title: 'Світло є — станція заряджена', text: 'Прилади живляться від мережі.' })
+    expect(homeBanner(input({ status: full, offSince: null }))).toMatchObject({ tone: 'on', title: 'Світло є — станція заряджена', text: 'Прилади живляться від мережі.' })
   })
 
   test('no data, or the link is down: says so instead of old numbers as if current', () => {
     expect(homeBanner(input({ status: null, state: 'idle' })).title).toBe('Станцію не підключено')
-    expect(homeBanner(input({ status: null, state: 'idle', blank: true }))).toEqual({
+    expect(homeBanner(input({ status: null, state: 'idle', blank: true }))).toMatchObject({
       tone: 'none', title: 'Станцій ще немає', text: 'Додайте станцію — тут буде видно, чи є світло і на скільки вистачить заряду.',
     })
-    expect(homeBanner(input({ state: 'reconnecting', lastUpdate: now - 5 * MIN }))).toEqual({
+    expect(homeBanner(input({ state: 'reconnecting', lastUpdate: now - 5 * MIN }))).toMatchObject({
       tone: 'none', title: 'Немає зв’язку зі станцією', text: 'Останні дані о 12:25: заряд 41 %.',
     })
     // A document from the cloud can be days old: the day is said, not just the time.
@@ -131,12 +148,12 @@ describe('homeOverview', () => {
 
   test('several stations, none on line: the banner is about all of them, not the first one', () => {
     const h = homeOverview([lounge({ state: 'idle', lastUpdate: now - 50 * MIN }), kitchen({ state: 'reconnecting', lastUpdate: now - 5 * MIN })])
-    expect(h.banner).toEqual({ tone: 'none', title: 'Жодна станція не на зв’язку', text: 'Останні дані: Вітальня — о 11:40, 41 % · Кухня — о 12:25, 78 %.' })
+    expect(h.banner).toMatchObject({ tone: 'none', title: 'Жодна станція не на зв’язку', text: 'Останні дані: Вітальня — о 11:40, 41 % · Кухня — о 12:25, 78 %.' })
   })
 
   test('no power at any station: the outage from the station that saw it first, each station’s own runway', () => {
     const h = homeOverview([lounge(), kitchen()])
-    expect(h.banner).toEqual({ tone: 'off', title: 'Світла немає 2 год 14 хв — дім працює від станцій', text: 'Заряду вистачить: Вітальня — до 14:01 · Кухня — до 17:30.' })
+    expect(h.banner).toMatchObject({ tone: 'off', title: 'Світла немає 2 год 14 хв — дім працює від станцій', text: 'Заряду вистачить: Вітальня — до 14:01 · Кухня — до 17:30.' })
     const due = homeOverview([lounge({ returnAt: new Date(now + 98 * MIN) }), kitchen({ returnAt: new Date(now + 98 * MIN) })])
     expect(due.banner.text).toBe('Заряду вистачить: Вітальня — до 14:01 · Кухня — до 17:30. За графіком світло повернеться ~14:08.')
   })
@@ -156,7 +173,7 @@ describe('homeOverview', () => {
 
   test('power at one station is power in the house; the other says it runs from its battery', () => {
     const charging = status({ soc: 41, gridHz: 50, inTotal: 1100, outTotal: 150, minutesToFull: 70 })
-    expect(homeOverview([lounge({ status: charging, offSince: null }), kitchen()]).banner).toEqual({
+    expect(homeOverview([lounge({ status: charging, offSince: null }), kitchen()]).banner).toMatchObject({
       tone: 'on', title: 'Світло є', text: 'Вітальня — повна о 13:40 · Кухня — від батареї, до 17:30.',
     })
   })

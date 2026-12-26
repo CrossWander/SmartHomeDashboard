@@ -47,8 +47,10 @@ const STEP_MS = 10_000
 // How long a refused reconnect listens for the station on the air before it gives up (the next one tries again).
 const HEAR_MS = 20_000
 const errText = (e: unknown) => (e as Error)?.message || String(e)
+// Known by its name: its words are for the user.
+const timedOut = (e: unknown) => (e as Error)?.name === 'TimeoutError'
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
-  return Promise.race([p, new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`Тайм-аут ${ms / 1000} с`)), ms))])
+  return Promise.race([p, new Promise<never>((_, reject) => setTimeout(() => reject(Object.assign(new Error(`Тайм-аут ${ms / 1000} с`), { name: 'TimeoutError' })), ms))])
 }
 // Every F2400 is «POWER-0084», but each advertises its MAC: manufacturer data 0x99, the six bytes, 0. Chrome reads the
 // first two as the «company» id, so it is 0x99 with the MAC's first byte; it hands over only the ids asked for, so all 256.
@@ -145,7 +147,7 @@ export function createWebBluetoothTransport(): Transport {
           try {
             service = await withTimeout(server.getPrimaryService(SERVICE_UUID), STEP_MS)
           } catch (e) {
-            if (i >= 3 || !d.gatt?.connected || /Тайм-аут/.test(errText(e))) throw e
+            if (i >= 3 || !d.gatt?.connected || timedOut(e)) throw e
             logCb(`Сервіс станції не знайдено (${errText(e)}), повтор…`)
             await sleep(800)
           }
@@ -157,7 +159,7 @@ export function createWebBluetoothTransport(): Transport {
         break
       } catch (e) {
         d.gatt?.disconnect() // drop the half-open try: it frees the station's only Bluetooth slot
-        if (attempt >= attempts || /Тайм-аут/.test(errText(e))) throw e
+        if (attempt >= attempts || timedOut(e)) throw e
         const wait = CONNECT_WAIT_MS[Math.min(attempt, CONNECT_WAIT_MS.length) - 1]
         logCb(`Не вдалося: ${errText(e)}. Повтор через ${wait / 1000} с`)
         await sleep(wait)
