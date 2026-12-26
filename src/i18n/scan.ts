@@ -3,7 +3,7 @@ import ts from 'typescript'
 import { parse } from 'vue/compiler-sfc'
 import { keyFrom } from './tr'
 
-const CYRILLIC = /[\u0400-\u04ff]/
+const CYRILLIC = /[\u0400-\u04ff«»№]/ // and the marks that English writes in its own way
 export type Place = string // file:line
 export type Found = {
   keys: Map<string, Place>

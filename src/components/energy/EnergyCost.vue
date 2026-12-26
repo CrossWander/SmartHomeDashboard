@@ -5,7 +5,7 @@ import { costCard, gridKWh, parseTariff, tariff, zones } from '../../devices/cor
 import { losses, overall } from '../../devices/core/losses'
 import { useStation } from '../../devices/core/stations'
 import { useMinute } from './shared'
-import { tr } from '../../i18n/tr'
+import { num, tr } from '../../i18n/tr'
 
 const { history, driver } = useStation()
 const now = useMinute()
@@ -24,7 +24,7 @@ const addZone = () => zones.value.push(zones.value.length ? { from: 8, to: 11, u
     <p v-for="(z, i) in cost.zones" :key="i" class="zones">{{ z }}</p>
     <div class="tariff">
       <label for="tariff">{{ tr`Тариф, грн за kWh` }}</label>
-      <input id="tariff" v-model.lazy="tariff" type="text" inputmode="decimal" maxlength="6" placeholder="4,32" />
+      <input id="tariff" v-model.lazy="tariff" type="text" inputmode="decimal" maxlength="6" :placeholder="num(4.32, 2)" />
     </div>
     <fieldset class="zone-list">
       <legend>{{ tr`Зони з іншою ціною` }}</legend>

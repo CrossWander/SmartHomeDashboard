@@ -35,7 +35,7 @@ export function flowOf(s: Status, limit = 100): Flow {
   const full = s.gridHz > 0 && s.soc >= limit && !s.balancing
   const offOn = (v: boolean) => (v ? tr`увімкнено` : tr`вимкнено`)
   return {
-    grid: { label: tr`Мережа`, short: tr`Мережа`, on: gridOn, text: s.acIn > 0 ? `${s.acIn} W` : gridOn ? tr`є` : tr`немає`, live: s.acIn > 0 },
+    grid: { label: tr`Мережа`, short: tr`Мережа`, on: gridOn, text: s.acIn > 0 ? `${s.acIn} W` : gridOn ? tr`є¦мережа` : tr`немає¦мережа`, live: s.acIn > 0 },
     solar: { label: tr`Сонце`, short: tr`Сонце`, on: s.dcIn > 0, text: s.dcIn > 0 ? `${s.dcIn} W` : tr`немає`, live: s.dcIn > 0 },
     outputs: [
       { label: tr`Розетки 230 V`, short: tr`Розетки`, on: s.outputs.ac, text: ac !== null ? `${ac} W` : offOn(s.outputs.ac), live: s.outputs.ac && ac !== 0 },

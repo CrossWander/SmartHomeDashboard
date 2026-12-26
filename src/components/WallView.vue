@@ -76,7 +76,7 @@ const goFull = () => void document.documentElement.requestFullscreen().catch(() 
         <div v-if="!on" class="tools">
           <button type="button" class="ghost" @click="edit"><HalcyonIcon v-if="icons" name="pen" :size="17" />{{ tr`Змінити` }}</button>
           <button v-if="canFull && !full" type="button" class="ghost" @click="goFull"><HalcyonIcon v-if="icons" name="expand" :size="17" />{{ tr`На весь екран` }}</button>
-          <a class="secondary" href="#"><HalcyonIcon v-if="icons" name="exit" :size="17" />{{ tr`Вийти` }}</a>
+          <a class="secondary" href="#"><HalcyonIcon v-if="icons" name="exit" :size="17" />{{ tr`Вийти¦стіна` }}</a>
         </div>
       </header>
 

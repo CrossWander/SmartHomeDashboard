@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { dict, lang, locale, speak } from './lang'
+import { dict, lang, locale, speak, type Dict } from './lang'
+import en from './en'
+import ru from './ru'
 import { scan, scanSource, type Found } from './scan'
 import { num, plural, tr } from './tr'
 
@@ -78,5 +80,28 @@ describe('every text goes through the language layer', () => {
     scanSource('a.vue', '<template>\n  <p v-for="r in rows" :key="r.k"><b>{{ r.k }}</b></p>\n  <p v-for="(r, i) in rows" :key="i">{{ r.k }}</p>\n</template>', f)
     expect(f.shownKeys).toEqual(['a.vue:2 r.k'])
     expect(scan().shownKeys).toEqual([])
+  })
+})
+
+describe.each([['en', en, /[\u0400-\u04ff]/, 2], ['ru', ru, /[іїєґІЇЄҐ]/, 3]] as const)('the dictionary %s', (_, d: Dict, foreign, forms) => {
+  const { keys, plurals } = scan()
+  const texts = Object.entries(d).filter(([k]) => !plurals.has(k))
+  const wrong = (bad: (key: string, said: string) => boolean) => texts.filter(([k, v]) => bad(k, v))
+  test('has every text of the site, and none that is gone', () => {
+    const all = new Map([...keys, ...plurals])
+    expect([...all].filter(([k]) => !(k in d)).map(([k, at]) => `${at} ${k}`)).toEqual([])
+    expect(Object.keys(d).filter((k) => !all.has(k))).toEqual([])
+  })
+  test('puts in what the text puts in, and joins as many parts', () => {
+    const inserts = (s: string) => [...new Set(s.match(/\{\d+\}/g))].sort().join()
+    expect(wrong((k, v) => inserts(k) !== inserts(v))).toEqual([])
+    expect(wrong((k, v) => k.split(' · ').length !== v.split(' · ').length)).toEqual([])
+    expect(wrong((k, v) => k.match(/^\s*/)![0] !== v.match(/^\s*/)![0] || k.match(/\s*$/)![0] !== v.match(/\s*$/)![0] || !v)).toEqual([])
+  })
+  test('is in its own language, with no note to the translator', () => {
+    expect(Object.entries(d).filter(([, v]) => foreign.test(v) || v.includes('¦'))).toEqual([])
+  })
+  test('has the forms of a number', () => {
+    expect([...plurals.keys()].filter((k) => d[k]?.split('|').length !== forms)).toEqual([])
   })
 })

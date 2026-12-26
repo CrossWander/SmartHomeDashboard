@@ -60,6 +60,6 @@ export function detailTiles(p: TilesOf, plain = false): Tile[] {
       ? { label: tr`Мережа`, value: `${num(s.gridV, 1)} V`, sub: `${num(s.gridHz, 1)} Hz` }
       : p.draw && !p.stale
         ? { label: tr`Власне споживання`, value: `~${p.draw.lossW} W`, sub: tr`з батареї ~${p.draw.fromBatteryW} W` }
-        : { label: tr`Мережа`, value: tr`немає`, sub: tr`світла немає` },
+        : { label: tr`Мережа`, value: tr`немає¦мережа`, sub: tr`світла немає` },
   ]
 }

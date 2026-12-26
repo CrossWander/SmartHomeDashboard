@@ -30,7 +30,7 @@ const hex = (v: number) => `0x${v.toString(16).toUpperCase().padStart(4, '0')}`
     <div class="grid">
       <table v-for="(t, i) in [{ title: tr`Статус · функція 04`, regs: status, names: STATUS_NAMES }, { title: tr`Налаштування · функція 03`, regs: settings, names: SETTINGS_NAMES }]" :key="i">
         <caption>{{ t.title }}</caption>
-        <thead><tr><th>№</th><th>dec</th><th>hex</th><th>{{ tr`поле` }}</th></tr></thead>
+        <thead><tr><th>{{ tr`№` }}</th><th>dec</th><th>hex</th><th>{{ tr`поле` }}</th></tr></thead>
         <tbody v-if="t.regs">
           <tr v-for="(v, i) in t.regs" :key="i" :class="{ named: t.names[i] }">
             <td>{{ i }}</td><td>{{ v }}</td><td>{{ hex(v) }}</td><td>{{ t.names[i] ?? '' }}</td>

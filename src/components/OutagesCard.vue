@@ -28,7 +28,7 @@ export function outageParts(o: Outage, nowMs: number) {
   const start = clock(new Date(o.start))
   const long = formatDuration(o.minutes)
   const to = o.end === null ? from : day(o.end, nowMs)
-  const when = o.end === null ? tr`${from} з ${start}` : `${from} ${start}–${to === from ? '' : `${to} `}${clock(new Date(o.end))}`
+  const when = o.end === null ? tr`${from} з ${start}¦початок` : `${from} ${start}–${to === from ? '' : `${to} `}${clock(new Date(o.end))}`
   return {
     when: when[0].toUpperCase() + when.slice(1),
     long: o.end === null ? tr`триває ${long}` : long,

@@ -22,7 +22,7 @@ const who = computed(() => {
 
 <template>
   <section class="card en" aria-labelledby="en-h">
-    <h2 id="en-h">{{ tr`Енергія сьогодні${who ? ` · ${who}` : ''}` }}</h2>
+    <h2 id="en-h">{{ who ? tr`Енергія сьогодні · ${who}` : tr`Енергія сьогодні` }}</h2>
     <div class="stats">
       <div><div class="k">{{ tr`Віддала станція` }}</div><div class="v">{{ kwh(today.outKWh) }}</div><div class="n">{{ tr`приладам, що від неї живляться` }}</div></div>
       <div><div class="k">{{ tr`Прийняла` }}</div><div class="v">{{ kwh(today.inKWh) }}</div><div class="n">{{ tr`від мережі й сонця` }}</div></div>

@@ -149,7 +149,7 @@ export function seenNote(batteries: Pick<Battery, 'name' | 'seenAt'>[], now: num
   const old = batteries.filter((b) => b.seenAt !== undefined)
   if (!old.length) return ''
   if (batteries.length === 1) return tr`Заряд — яким сайт бачив станцію ${when(old[0].seenAt!, now)}.`
-  return tr`Заряд — яким його бачив сайт: ${old.map((b) => `«${b.name}» ${when(b.seenAt!, now)}`).join(', ')}.`
+  return tr`Заряд — яким його бачив сайт: ${old.map((b) => tr`«${b.name}» ${when(b.seenAt!, now)}`).join(', ')}.`
 }
 
 /** The next outage of «На кожне відключення»: not the one going on. */

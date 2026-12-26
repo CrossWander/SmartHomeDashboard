@@ -3,6 +3,7 @@
 // popover: Esc and a click outside close it, and the focus goes back to the button. Placed by hand under the button: not
 // every browser can anchor it, and at a phone's edge it has to step aside.
 import { ref, useId } from 'vue'
+import { tr } from '../i18n/tr'
 import type { BlockOption } from './registry'
 
 const props = defineProps<{ title: string; of: string; values: BlockOption['values']; value: string }>()
@@ -31,12 +32,12 @@ function place(e: Event) {
 </script>
 
 <template>
-  <select v-if="noPopover" :value="value" :aria-label="`${title} «${of}»`" @change="emit('pick', ($event.target as HTMLSelectElement).value)">
+  <select v-if="noPopover" :value="value" :aria-label="tr`${title} «${of}»`" @change="emit('pick', ($event.target as HTMLSelectElement).value)">
     <option v-for="v in values" :key="v.id" :value="v.id">{{ title }}: {{ v.title.toLowerCase() }}</option>
   </select>
   <template v-else>
     <button ref="button" type="button" class="pick" :popovertarget="id" :aria-label="`${title}: ${chosen().toLowerCase()}`">{{ title }}<span>{{ chosen() }}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg></span></button>
-    <div :id="id" ref="menu" popover class="menu" role="group" :aria-label="`${title} «${of}»`" :style="at" @toggle="place">
+    <div :id="id" ref="menu" popover class="menu" role="group" :aria-label="tr`${title} «${of}»`" :style="at" @toggle="place">
       <button v-for="v in values" :key="v.id" type="button" :popovertarget="id" popovertargetaction="hide" :aria-pressed="v.id === value" @click="emit('pick', v.id)">
         <b>{{ v.title }}</b><small>{{ v.about }}</small>
       </button>

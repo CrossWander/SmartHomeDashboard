@@ -22,7 +22,7 @@ const ROW: Record<string, { before: string; after?: string; field?: 'pct' | 'min
   short: { before: tr`Станція не дотягне до світла за графіком` },
   'outage-soon': { before: tr`За`, after: tr`хв за графіком зникне світло`, field: 'min', max: 1440 },
   'sockets-idle': { before: tr`Розетки ввімкнені, але нічого не беруть`, after: tr`хв поспіль`, field: 'min', max: 1440 },
-  link: { before: tr`Немає зв’язку зі станцією`, after: tr`хв`, field: 'min', max: 1440 },
+  link: { before: tr`Немає зв’язку зі станцією¦хвилин`, after: tr`хв`, field: 'min', max: 1440 },
 }
 const cond = (r: Rule) => r.when[0] as unknown as Record<string, number | ''>
 const label = (r: Rule) => {

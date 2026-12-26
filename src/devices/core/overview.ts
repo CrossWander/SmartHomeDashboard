@@ -213,7 +213,7 @@ export function stationCard(i: Input): DeviceCard {
   const details: DeviceCard['details'] = [
     { k: tr`Вхід`, v: `${s.inTotal} W`, flow: true },
     { k: tr`Вихід`, v: `${s.outTotal} W`, flow: true },
-    { k: tr`Мережа`, v: s.gridHz > 0 ? tr`є, ${num(s.gridHz)} Hz` : tr`немає` },
+    { k: tr`Мережа`, v: s.gridHz > 0 ? tr`є, ${num(s.gridHz)} Hz` : tr`немає¦мережа` },
   ]
   const card = (rest: string, power = ''): DeviceCard => ({ ...base, value: `${num(s.soc)} %`, note: power + rest, rest, details })
   if (i.state !== 'connected') return card(i.lastUpdate === null ? tr`немає зв’язку` : tr`дані ${ago(i)}`)
