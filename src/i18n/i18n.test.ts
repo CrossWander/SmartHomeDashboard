@@ -44,6 +44,17 @@ describe('another language', () => {
       expect([lang, locale, dict]).toEqual(['uk', 'uk-UA', {}])
     }
   })
+  test('a dictionary that hangs on a weak network: some seconds later all in Ukrainian, not a white page for as long as it hangs', async () => {
+    vi.useFakeTimers()
+    try {
+      let open = false
+      void speak('en', () => new Promise(() => {})).then(() => (open = true))
+      await vi.advanceTimersByTimeAsync(6000)
+      expect([open, lang, locale, dict]).toEqual([true, 'uk', 'uk-UA', {}])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
   test('chosen on this device: the dictionary is there before the modules that make their lists and formats at once', async () => {
     const say = async (l: string) => {
       vi.resetModules()

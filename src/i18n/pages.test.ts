@@ -87,3 +87,11 @@ describe.each(['en', 'ru'] as const)('in %s', (lang) => {
     expect(said.filter((x) => FOREIGN[lang].test(x!))).toEqual([])
   })
 })
+
+// «Power on» with «off» under it says that the grid is gone, not that its message is switched off.
+test.each([['en', 'Power is back', 'Power on'], ['ru', 'Свет вернулся', 'Свет есть']])('in %s the notification that the power came back is not named as the state', async (lang, name, state) => {
+  await site(lang)
+  const html = await renderToString(createSSRApp((await import('../components/ScenarioTiles.vue')).default))
+  expect(html).toContain(name)
+  expect(html).not.toContain(state)
+})

@@ -16,9 +16,12 @@ export let lang: Lang = 'uk'
 export let locale = LOCALES.uk
 export let dict: Dict = {}
 
-/** A dictionary that does not come, or comes empty (GitHub Pages did so once), leaves all of it in Ukrainian. */
+const PATIENCE_MS = 6000
+/** The whole site waits here. A dictionary that does not come, or comes empty (GitHub Pages did so once), or hangs on a weak
+ *  network leaves all of it in Ukrainian. */
 export async function speak(l: Lang, load = async () => (await DICTS[l]?.())?.default ?? {}): Promise<void> {
-  const d = l === 'uk' ? {} : await load().catch((): Dict => ({}))
+  const late = () => new Promise<Dict>((r) => setTimeout(r, PATIENCE_MS, {}))
+  const d = l === 'uk' ? {} : await Promise.race([load(), late()]).catch((): Dict => ({}))
   lang = Object.keys(d).length ? l : 'uk'
   locale = LOCALES[lang]
   dict = d

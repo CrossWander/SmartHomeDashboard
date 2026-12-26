@@ -816,6 +816,7 @@ export default {
   '{0} · {1} · не частіше разу на {2} хв': '{0} · {1} · at most once every {2} min',
   'Світло зникло': 'Power out',
   'Світло є': 'Power on',
+  'Світло є¦сповіщення': 'Power is back',
   'Мало заряду': 'Low charge',
   'Повний заряд': 'Full charge',
   'вкажіть поріг': 'set the limit',

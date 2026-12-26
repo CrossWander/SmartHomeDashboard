@@ -9,7 +9,7 @@ import { tr } from '../i18n/tr'
 
 const TILES = [
   { id: 'grid-lost', title: tr`Світло зникло`, icon: 'bulboff' },
-  { id: 'grid-back', title: tr`Світло є`, icon: 'bulb' },
+  { id: 'grid-back', title: tr`Світло є¦сповіщення`, icon: 'bulb' },
   { id: 'low', title: tr`Мало заряду`, icon: 'batt' },
   { id: 'charged', title: tr`Повний заряд`, icon: 'bolt' },
 ] as const
