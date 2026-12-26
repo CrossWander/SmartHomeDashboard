@@ -8,7 +8,7 @@ import { useStation, useStations } from '../devices/core/stations'
 import type { Status } from '../devices/fossibot/protocol'
 import { dialPoint, dialTicks } from './dial'
 import { useRunway } from './useRunway'
-import { num } from '../i18n/tr'
+import { num, tr } from '../i18n/tr'
 
 const { status, settings, lastUpdate, live, deviceName, driver } = useStation()
 const name = useStationName(deviceName, driver.model)
@@ -24,9 +24,8 @@ const time = computed(() => {
   if (!live.value) return '' // «до 17:45» of old data would read as today
   const [r, h] = [runway.value, head.value]
   if (r.kind === 'idle' || !h) return ''
-  if (r.kind === 'discharging') return h.long ? h.value : `до ${h.value}`
-  const what = r.balancing ? 'закінчить' : (limit.value ?? 100) < 100 ? `до ${limit.value} %` : 'повна'
-  return `${what} ${h.by}`
+  if (r.kind === 'discharging') return h.long ? h.value : tr`до ${h.value}`
+  return r.balancing ? tr`закінчить ${h.by}` : (limit.value ?? 100) < 100 ? tr`до ${limit.value} % ${h.by}` : tr`повна ${h.by}`
 })
 // Breaks, when it must, after the dot.
 const line = computed(() => [time.value, `${num(storedKWh(status.value!.soc, driver.capacityWh), 2)}\u00a0kWh`].filter(Boolean).join('\u00a0· '))
@@ -34,7 +33,7 @@ const line = computed(() => [time.value, `${num(storedKWh(status.value!.soc, dri
 
 <template>
   <section v-if="status" class="card" :class="state.tone" aria-labelledby="dial-h">
-    <div class="head"><h2 id="dial-h">Батарея</h2><span v-if="alone" class="side">{{ name }}</span></div>
+    <div class="head"><h2 id="dial-h">{{ tr`Батарея` }}</h2><span v-if="alone" class="side">{{ name }}</span></div>
     <div class="in">
       <div class="dial" data-grows>
         <svg viewBox="0 0 240 240" aria-hidden="true">
@@ -44,9 +43,9 @@ const line = computed(() => [time.value, `${num(storedKWh(status.value!.soc, dri
         <div class="mid"><span class="state">{{ state.text }}</span><b>{{ num(status.soc) }} %</b><span>{{ line }}</span></div>
       </div>
       <ul>
-        <li><b>{{ status.inTotal }} W</b><span>Вхід</span></li>
-        <li><b>{{ status.outTotal }} W</b><span>Вихід</span></li>
-        <li><b>{{ limit === undefined ? '—' : `${limit} %` }}</b><span>Межа</span></li>
+        <li><b>{{ status.inTotal }} W</b><span>{{ tr`Вхід` }}</span></li>
+        <li><b>{{ status.outTotal }} W</b><span>{{ tr`Вихід` }}</span></li>
+        <li><b>{{ limit === undefined ? '—' : `${limit} %` }}</b><span>{{ tr`Межа` }}</span></li>
       </ul>
     </div>
     <p v-if="sub.lost">{{ sub.text }}</p>

@@ -7,6 +7,7 @@ import { stationCard, stationLabels, useStationInputs } from '../../devices/core
 import { runwayOf } from '../../devices/core/runway'
 import { useStations } from '../../devices/core/stations'
 import HalcyonIcon from './HalcyonIcon.vue'
+import { tr } from '../../i18n/tr'
 
 defineProps<{ mode: 'simple' | 'detail' }>()
 const { select } = useStations()
@@ -28,11 +29,11 @@ const tiles = computed(() => {
       live,
       kind,
       name: names[i],
-      word: kind === 'warm' && card.tone === 'ok' ? 'Від батареї' : card.word,
+      word: kind === 'warm' && card.tone === 'ok' ? tr`Від батареї` : card.word,
       soc: card.value,
-      power: !s ? null : kind === 'green' ? { v: `+${s.inTotal} W`, k: 'Вхід' } : { v: `${s.outTotal} W`, k: 'Вихід' },
+      power: !s ? null : kind === 'green' ? { v: `+${s.inTotal} W`, k: tr`Вхід` } : { v: `${s.outTotal} W`, k: tr`Вихід` },
       // The power is said above: the note begins after it.
-      sub: [card.rest, live && (st.state.value === 'connected' ? 'Bluetooth' : 'з хмари')].filter(Boolean).join(' · '),
+      sub: [card.rest, live && (st.state.value === 'connected' ? 'Bluetooth' : tr`з хмари`)].filter(Boolean).join(' · '),
     }
   })
 })
@@ -41,24 +42,24 @@ const tiles = computed(() => {
 <template>
   <section class="card" aria-labelledby="dev-h">
     <div class="head">
-      <h2 id="dev-h">Станції і пристрої</h2>
-      <span v-if="tiles.length" class="side">{{ tiles.filter((t) => t.live).length }} з {{ tiles.length }} на зв’язку</span>
+      <h2 id="dev-h">{{ tr`Станції і пристрої` }}</h2>
+      <span v-if="tiles.length" class="side">{{ tr`${tiles.filter((t) => t.live).length} з ${tiles.length} на зв’язку` }}</span>
     </div>
     <div class="tiles">
       <a v-for="(t, i) in tiles" :key="i" class="tile" :class="t.kind" :href="t.card.href" @click="select(t.st)">
         <span class="top"><span class="ic"><HalcyonIcon name="station" :size="18" /></span><span class="word" :class="t.card.tone">{{ t.word }}</span></span>
         <span class="nums">
-          <span><b>{{ t.soc }}</b><small>Заряд</small></span>
+          <span><b>{{ t.soc }}</b><small>{{ tr`Заряд` }}</small></span>
           <span v-if="t.power"><b>{{ t.power.v }}</b><small>{{ t.power.k }}</small></span>
         </span>
         <span class="who"><b>{{ t.name }}</b><small>{{ t.sub }}</small></span>
         <span v-if="mode === 'detail'" class="more">
-          <span v-for="r in t.card.details" :key="r.k"><small>{{ r.k }}</small><small>{{ r.v }}</small></span>
+          <span v-for="(r, i) in t.card.details" :key="i"><small>{{ r.k }}</small><small>{{ r.v }}</small></span>
           <small v-if="t.card.tech" class="tech">{{ t.card.tech }}</small>
         </span>
       </a>
       <button type="button" class="tile dash" :disabled="adding" @click="add">
-        <b><span aria-hidden="true">+ </span>Додати станцію</b><small :class="{ error }" role="status">{{ error || 'виберіть її у списку Bluetooth' }}</small>
+        <b><span aria-hidden="true">+ </span>{{ tr`Додати станцію` }}</b><small :class="{ error }" role="status">{{ error || tr`виберіть її у списку Bluetooth` }}</small>
       </button>
     </div>
   </section>

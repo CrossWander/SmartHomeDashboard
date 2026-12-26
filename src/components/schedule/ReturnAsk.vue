@@ -4,6 +4,7 @@
 // to. The same time as «Світло за графіком о» of the station's page. The slot: what the card has not said itself.
 import { computed } from 'vue'
 import { returnClock, setReturnClock } from '../../devices/core/powerReturn'
+import { tr } from '../../i18n/tr'
 
 const props = defineProps<{ offPlan: boolean; now: number }>()
 const at = computed({ get: () => returnClock(props.now), set: (v: string) => setReturnClock(v, Date.now()) })
@@ -11,8 +12,8 @@ const at = computed({ get: () => returnClock(props.now), set: (v: string) => set
 
 <template>
   <div class="ask">
-    <p v-if="offPlan"><slot /> <a href="https://www.dtek-dnem.com.ua/ua/shutdowns" target="_blank" rel="noopener">Причина й час — на сайті ДТЕК</a></p>
-    <label>Обіцяють повернути о <input v-model="at" type="time" /></label>
+    <p v-if="offPlan"><slot /> <a href="https://www.dtek-dnem.com.ua/ua/shutdowns" target="_blank" rel="noopener">{{ tr`Причина й час — на сайті ДТЕК` }}</a></p>
+    <label>{{ tr`Обіцяють повернути о` }} <input v-model="at" type="time" /></label>
   </div>
 </template>
 

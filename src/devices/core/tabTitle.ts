@@ -2,8 +2,9 @@
 import { watchEffect } from 'vue'
 import type { Station } from './station'
 import type { Reading } from './types'
+import { tr } from '../../i18n/tr'
 
-const APP = 'Розумний дім'
+const APP = tr`Розумний дім`
 
 /** "91 % · −393 W · Розумний дім": the charge and what the battery gains (+) or loses (−); old numbers are left out. */
 export function titleOf(s: Reading | null, live: boolean): string {

@@ -11,6 +11,7 @@ import HalcyonIcon from '../skins/halcyon/HalcyonIcon.vue'
 import { activeSkin, wallView } from '../skins/skins'
 import ConnectionBar from './ConnectionBar.vue'
 import { useWall } from './wall/useWall'
+import { tr } from '../i18n/tr'
 
 const { live: current } = useStation()
 const { home } = useWall()
@@ -40,7 +41,7 @@ function done() {
   on.value = false
 }
 function reset() {
-  if (!confirm('Повернути стіну як була?')) return
+  if (!confirm(tr`Повернути стіну як була?`)) return
   wallLayout.value = null
   on.value = false
 }
@@ -73,9 +74,9 @@ const goFull = () => void document.documentElement.requestFullscreen().catch(() 
       <header>
         <component :is="parts[0].component" v-if="!shown" />
         <div v-if="!on" class="tools">
-          <button type="button" class="ghost" @click="edit"><HalcyonIcon v-if="icons" name="pen" :size="17" />Змінити</button>
-          <button v-if="canFull && !full" type="button" class="ghost" @click="goFull"><HalcyonIcon v-if="icons" name="expand" :size="17" />На весь екран</button>
-          <a class="secondary" href="#"><HalcyonIcon v-if="icons" name="exit" :size="17" />Вийти</a>
+          <button type="button" class="ghost" @click="edit"><HalcyonIcon v-if="icons" name="pen" :size="17" />{{ tr`Змінити` }}</button>
+          <button v-if="canFull && !full" type="button" class="ghost" @click="goFull"><HalcyonIcon v-if="icons" name="expand" :size="17" />{{ tr`На весь екран` }}</button>
+          <a class="secondary" href="#"><HalcyonIcon v-if="icons" name="exit" :size="17" />{{ tr`Вийти` }}</a>
         </div>
       </header>
 
@@ -86,19 +87,21 @@ const goFull = () => void document.documentElement.requestFullscreen().catch(() 
       </main>
 
       <!-- At the bottom, where today's wall has only its note; ⇅ takes it up when a block is under it. -->
-      <div v-if="on" class="edit" :class="{ up }" role="toolbar" aria-label="Розкладка стіни">
-        <button type="button" @click="done">Готово</button>
-        <button type="button" class="ghost" @click="on = false">Скасувати</button>
-        <button type="button" class="ghost" @click="reset">Повернути як було</button>
-        <button type="button" class="ghost" :aria-label="up ? 'Панель униз' : 'Панель нагору'" @click="up = !up">⇅</button>
+      <div v-if="on" class="edit" :class="{ up }" role="toolbar" :aria-label="tr`Розкладка стіни`">
+        <button type="button" @click="done">{{ tr`Готово` }}</button>
+        <button type="button" class="ghost" @click="on = false">{{ tr`Скасувати` }}</button>
+        <button type="button" class="ghost" @click="reset">{{ tr`Повернути як було` }}</button>
+        <button type="button" class="ghost" :aria-label="up ? tr`Панель униз` : tr`Панель нагору`" @click="up = !up">⇅</button>
         <AddBlock :on="draft.map((p) => p.block)" @add="addBlock" />
       </div>
 
       <footer v-else class="note">
         {{
           awake === 'on'
-            ? 'Екран не гасне, і сценарії працюють, поки ця сторінка відкрита.'
-            : `${awake === 'off' ? 'Торкніться екрана, щоб він не гас.' : 'Цей браузер не тримає екран увімкненим — вимкніть автоблокування в налаштуваннях пристрою.'} Сценарії працюють, поки сторінка відкрита.`
+            ? tr`Екран не гасне, і сценарії працюють, поки ця сторінка відкрита.`
+            : awake === 'off'
+              ? tr`Торкніться екрана, щоб він не гас. Сценарії працюють, поки сторінка відкрита.`
+              : tr`Цей браузер не тримає екран увімкненим — вимкніть автоблокування в налаштуваннях пристрою. Сценарії працюють, поки сторінка відкрита.`
         }}
       </footer>
     </div>

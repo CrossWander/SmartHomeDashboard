@@ -13,6 +13,7 @@ import HalcyonWallCharge from './halcyon/HalcyonWallCharge.vue'
 import HalcyonWallFlow from './halcyon/HalcyonWallFlow.vue'
 import HalcyonWallHead from './halcyon/HalcyonWallHead.vue'
 import { look, type SkinId } from './look'
+import { tr } from '../i18n/tr'
 
 /**
  * component: the skin's own card; widths: how narrow it holds; none — as the site's own. choice: how the skin shows a
@@ -77,7 +78,7 @@ export const SKINS: Record<SkinId, Skin> = {
       ],
     },
   },
-  classic: { id: 'classic', title: 'Класичний', blocks: {}, defaults: {}, wall: WALL },
+  classic: { id: 'classic', title: tr`Класичний`, blocks: {}, defaults: {}, wall: WALL },
 }
 export const activeSkin = computed(() => SKINS[look.value.skin])
 
@@ -94,7 +95,7 @@ export function blockView(skin: Skin, id: string, picked: Choice = {}): { compon
   for (const o of def.options ?? []) if (o.values.some((v) => v.id === picked[o.key])) choice[o.key] = picked[o.key]
   return { component: own?.component ?? def.component, widths: def.widthsAt?.(choice) ?? own?.widths ?? widths, choice }
 }
-const TITLES = ['Малий', 'Середній', 'Великий']
+const TITLES = [tr`Малий`, tr`Середній`, tr`Великий`]
 /** The ready sizes of a block of the grid: those its card holds in this skin, as tall as its content where nothing grows. */
 export function presets(skin: Skin, id: string, picked: Choice): (Preset & { title: string })[] {
   const def = BLOCKS[id]

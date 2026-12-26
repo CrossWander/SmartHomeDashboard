@@ -4,6 +4,7 @@
 import { computed } from 'vue'
 import { historyRange } from '../../components/HistoryView.vue'
 import { outageParts, useOutages } from '../../components/OutagesCard.vue'
+import { tr } from '../../i18n/tr'
 
 const { last, now } = useOutages()
 const rows = computed(() => last.value.map((o) => ({ key: o.start, ...outageParts(o, now.value) })))
@@ -11,7 +12,7 @@ const rows = computed(() => last.value.map((o) => ({ key: o.start, ...outagePart
 
 <template>
   <section class="card" aria-labelledby="outages-h">
-    <div class="head"><h2 id="outages-h">Останні відключення</h2><a href="#history" @click="historyRange = 'week'">Уся історія</a></div>
+    <div class="head"><h2 id="outages-h">{{ tr`Останні відключення` }}</h2><a href="#history" @click="historyRange = 'week'">{{ tr`Уся історія` }}</a></div>
     <ul v-if="rows.length">
       <li v-for="r in rows" :key="r.key" :class="{ going: r.going }">
         <i aria-hidden="true"></i>
@@ -20,7 +21,7 @@ const rows = computed(() => last.value.map((o) => ({ key: o.start, ...outagePart
         <span class="split">{{ r.split }}</span>
       </li>
     </ul>
-    <p v-else>Відключень за тиждень не було (або сайт тоді був закритий).</p>
+    <p v-else>{{ tr`Відключень за тиждень не було (або сайт тоді був закритий).` }}</p>
   </section>
 </template>
 

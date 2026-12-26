@@ -9,6 +9,7 @@ import { hourCells } from '../../scheduleCompact'
 import { sunTimes, type Calm } from './calm'
 import { box, clamp, ease, el, H24, set, type Rect, type Stage } from './draw'
 import { PICTURES } from './scenes'
+import { tr } from '../../../i18n/tr'
 
 const props = defineProps<{
   /** Which picture; none — the chart alone, as if this was not here. */
@@ -247,7 +248,7 @@ const SPOTS = [['halo', '#ffe3a0', 0.85, 0.3], ['mist', '#fff', 0.6, 0.35], ['po
     </div>
     <div v-if="calm && !other" class="foot">
       <span :class="{ soon: calm.soon }">{{ calm.note }}</span>
-      <button type="button" @click="toggle">{{ goal ? 'Сховати графік' : 'Графік' }}</button>
+      <button type="button" @click="toggle">{{ goal ? tr`Сховати графік` : tr`Графік` }}</button>
     </div>
   </template>
 </template>

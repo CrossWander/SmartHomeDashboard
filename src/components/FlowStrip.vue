@@ -2,6 +2,7 @@
 // «Стрічка»: sources → the station's ring → what the house takes, in one row; on a phone in three.
 import { computed } from 'vue'
 import type { Flow } from '../devices/fossibot/flow'
+import { tr } from '../i18n/tr'
 
 const props = defineProps<{ flow: Flow; still?: boolean }>()
 const CIRC = 2 * Math.PI * 44
@@ -13,18 +14,18 @@ const gaining = computed(() => props.flow.net > 4)
 <template>
   <div class="strip" :class="{ still }">
     <div class="src">
-      <div v-for="p in [flow.grid, flow.solar]" :key="p.label" class="chip" :class="{ live: p.live }">
+      <div v-for="(p, i) in [flow.grid, flow.solar]" :key="i" class="chip" :class="{ live: p.live }">
         <svg v-if="p === flow.grid" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 3v5M16 3v5M5 8h14v4a7 7 0 0 1-14 0zM12 19v3" /></svg>
         <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5" /></svg>
         <span class="grow">{{ p.label }}</span><b>{{ p.text }}</b>
       </div>
     </div>
     <div class="arrow in" :class="{ on: flow.inW > 0 }">
-      <span>{{ gaining ? `+${flow.net} W у батарею` : `${flow.inW} W` }}</span>
+      <span>{{ gaining ? tr`+${flow.net} W у батарею` : `${flow.inW} W` }}</span>
       <div class="dash"></div>
     </div>
     <div class="station">
-      <svg width="112" height="112" viewBox="0 0 112 112" role="img" :aria-label="`Заряд ${flow.soc} %`">
+      <svg width="112" height="112" viewBox="0 0 112 112" role="img" :aria-label="tr`Заряд ${flow.soc} %`">
         <circle cx="56" cy="56" r="44" stroke="var(--line)" stroke-width="10" fill="none" />
         <circle cx="56" cy="56" r="44" :stroke="ringColor" stroke-width="10" fill="none" stroke-linecap="round" :stroke-dasharray="dash" transform="rotate(-90 56 56)" />
         <text x="56" y="62" text-anchor="middle" class="pct">{{ flow.soc }} %</text>
@@ -36,9 +37,9 @@ const gaining = computed(() => props.flow.net > 4)
       <div class="dash"></div>
     </div>
     <div class="home">
-      <div><span class="k">Дім бере</span> <b class="big">{{ flow.outW }} W</b></div>
+      <div><span class="k">{{ tr`Дім бере` }}</span> <b class="big">{{ flow.outW }} W</b></div>
       <div class="chips">
-        <span v-for="o in flow.outputs" :key="o.short" :class="{ live: o.live }">{{ o.short }} <b>{{ o.text }}</b></span>
+        <span v-for="(o, i) in flow.outputs" :key="i" :class="{ live: o.live }">{{ o.short }} <b>{{ o.text }}</b></span>
       </div>
     </div>
   </div>

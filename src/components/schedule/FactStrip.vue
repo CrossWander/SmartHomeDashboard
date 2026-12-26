@@ -2,6 +2,7 @@
 // Today as the stations saw it, on the same 24 hours as the picture above. The words are the frame's («Фактично…»).
 import type { FactSegment } from '../../devices/core/actual'
 import { dayPos } from '../scheduleCompact'
+import { tr } from '../../i18n/tr'
 
 /** bare: the show has a name for it of its own. */
 const props = defineProps<{ segments: FactSegment[]; start: number; bare?: boolean }>()
@@ -10,7 +11,7 @@ const pos = (t: number) => dayPos(t, props.start)
 
 <template>
   <div class="fact" :class="{ bare }" aria-hidden="true">
-    <span v-if="!bare">факт</span>
+    <span v-if="!bare">{{ tr`факт` }}</span>
     <i v-for="g in segments" :key="g.from" :class="`k-${g.kind}`" :style="{ left: `${pos(g.from)}%`, width: `${pos(g.to) - pos(g.from)}%` }" />
   </div>
 </template>

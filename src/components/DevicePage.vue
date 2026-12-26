@@ -20,6 +20,7 @@ import HistoryView from './HistoryView.vue'
 import MetricsTable, { count, metricGroups } from './MetricsTable.vue'
 import SettingsView from './SettingsView.vue'
 import StationView from './StationView.vue'
+import { tr } from '../i18n/tr'
 
 const mode = defineModel<'simple' | 'detail'>('mode', { required: true })
 const tab = defineModel<Tab>('tab', { required: true })
@@ -30,14 +31,14 @@ const { live } = useStation()
 // The device's sections, as in the mockups; the detail mode adds the full table and diagnostics.
 const TOTAL = count(metricGroups(null, null))
 const tabs = computed<{ id: Tab; label: string; lock?: boolean }[]>(() => [
-  { id: 'station', label: 'Огляд' },
-  { id: 'control', label: 'Керування', lock: true },
-  { id: 'settings', label: 'Налаштування' },
-  { id: 'history', label: 'Історія' },
+  { id: 'station', label: tr`Огляд` },
+  { id: 'control', label: tr`Керування`, lock: true },
+  { id: 'settings', label: tr`Налаштування` },
+  { id: 'history', label: tr`Історія` },
   ...(mode.value === 'detail'
     ? [
-        { id: 'all' as const, label: `Усі показники · ${TOTAL}` },
-        { id: 'diag' as const, label: 'Діагностика' },
+        { id: 'all' as const, label: tr`Усі показники · ${TOTAL}` },
+        { id: 'diag' as const, label: tr`Діагностика` },
       ]
     : []),
 ])
@@ -46,16 +47,16 @@ const tabs = computed<{ id: Tab; label: string; lock?: boolean }[]>(() => [
 <template>
   <HalcyonStationHead v-if="look.skin === 'halcyon'" v-model:tab="tab" :mode="mode" :metrics="TOTAL" />
   <template v-else>
-    <a class="back" :href="back.href" :aria-label="`Назад — ${back.label}`">
+    <a class="back" :href="back.href" :aria-label="tr`Назад — ${back.label}`">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>{{ back.label }}
     </a>
 
     <DeviceHeader v-model:mode="mode" />
 
-    <nav class="tabs" aria-label="Розділи пристрою">
+    <nav class="tabs" :aria-label="tr`Розділи пристрою`">
       <button v-for="t in tabs" :key="t.id" :aria-current="tab === t.id ? 'page' : undefined" @click="tab = t.id">
         {{ t.label }}
-        <svg v-if="t.lock" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="лише перегляд"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+        <svg v-if="t.lock" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" :aria-label="tr`лише перегляд`"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
       </button>
     </nav>
   </template>

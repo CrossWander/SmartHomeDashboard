@@ -7,6 +7,7 @@ import { askPermission, notify, permission, useScenarios } from '../devices/core
 import { useStation } from '../devices/core/stations'
 import ScenarioList from './ScenarioList.vue'
 import TelegramCard from './TelegramCard.vue'
+import { tr } from '../i18n/tr'
 
 defineProps<{ mode: 'simple' | 'detail' }>()
 const { rules } = useScenarios()
@@ -22,15 +23,15 @@ const everyOk = computed(() => typeof every.value === 'number' && every.value >=
 const tested = ref('')
 async function test() {
   if (permission.value !== 'granted') {
-    tested.value = 'Спершу дозвольте сповіщення.'
+    tested.value = tr`Спершу дозвольте сповіщення.`
     return
   }
   // The browser may refuse (Android Chrome with no service worker yet): say why instead of «Надіслано».
   try {
-    await notify(name.value, 'Пробне сповіщення — так виглядатимуть сповіщення сценаріїв', 'test')
-    tested.value = 'Надіслано — перевірте, чи воно з’явилося.'
+    await notify(name.value, tr`Пробне сповіщення — так виглядатимуть сповіщення сценаріїв`, 'test')
+    tested.value = tr`Надіслано — перевірте, чи воно з’явилося.`
   } catch (e) {
-    tested.value = `Браузер не показав сповіщення: ${(e as Error)?.message || e}`
+    tested.value = tr`Браузер не показав сповіщення: ${(e as Error)?.message || e}`
   }
 }
 </script>
@@ -39,20 +40,20 @@ async function test() {
   <section class="block" aria-labelledby="scn-h">
     <div class="head">
       <div>
-        <h2 id="scn-h">Сценарії · {{ onCount }} з {{ rules.length }} увімкнено</h2>
-        <p class="sub">Сповіщення, які сайт надсилає сам, коли щось змінюється. Працюють, поки сайт відкритий і станцію підключено.</p>
+        <h2 id="scn-h">{{ tr`Сценарії · ${onCount} з ${rules.length} увімкнено` }}</h2>
+        <p class="sub">{{ tr`Сповіщення, які сайт надсилає сам, коли щось змінюється. Працюють, поки сайт відкритий і станцію підключено.` }}</p>
       </div>
-      <button type="button" class="ghost" @click="test">Надіслати пробне</button>
+      <button type="button" class="ghost" @click="test">{{ tr`Надіслати пробне` }}</button>
     </div>
     <p v-if="tested" class="sub" role="status">{{ tested }}</p>
 
     <!-- Without the permission nothing would arrive. -->
     <div v-if="permission !== 'granted'" class="card ask" role="status">
-      <template v-if="permission === 'unsupported'">Цей браузер не показує сповіщень — сценарії нічого не зможуть надіслати.</template>
-      <template v-else-if="permission === 'denied'">Сповіщення заборонені — дозвольте їх у налаштуваннях сайту в браузері, інакше сценарії нічого не надішлють.</template>
+      <template v-if="permission === 'unsupported'">{{ tr`Цей браузер не показує сповіщень — сценарії нічого не зможуть надіслати.` }}</template>
+      <template v-else-if="permission === 'denied'">{{ tr`Сповіщення заборонені — дозвольте їх у налаштуваннях сайту в браузері, інакше сценарії нічого не надішлють.` }}</template>
       <template v-else>
-        <span>Дозвольте сповіщення, щоб сценарії могли їх надсилати.</span>
-        <button type="button" @click="askPermission">Дозволити сповіщення</button>
+        <span>{{ tr`Дозвольте сповіщення, щоб сценарії могли їх надсилати.` }}</span>
+        <button type="button" @click="askPermission">{{ tr`Дозволити сповіщення` }}</button>
       </template>
     </div>
 
@@ -60,11 +61,11 @@ async function test() {
       <div class="scn">
         <div class="every">
           <div class="t">
-            <label for="scn-every">Не частіше ніж раз на</label>
-            <span class="val"><input id="scn-every" v-model.number="every" type="number" min="0" max="1440" class="num" :aria-invalid="!everyOk" />хв</span>
+            <label for="scn-every">{{ tr`Не частіше ніж раз на` }}</label>
+            <span class="val"><input id="scn-every" v-model.number="every" type="number" min="0" max="1440" class="num" :aria-invalid="!everyOk" />{{ tr`хв` }}</span>
           </div>
           <div class="st" :class="{ bad: !everyOk }">
-            {{ everyOk ? 'Для кожного сповіщення окремо — щоб не сипались, коли світло мигає. 0 — без обмежень.' : 'Вкажіть число від 0 до 1440.' }}
+            {{ everyOk ? tr`Для кожного сповіщення окремо — щоб не сипались, коли світло мигає. 0 — без обмежень.` : tr`Вкажіть число від 0 до 1440.` }}
           </div>
         </div>
       </div>
@@ -72,7 +73,7 @@ async function test() {
 
     <TelegramCard />
 
-    <p class="sub">Вимкнути чи увімкнути бойлер, обігрівач, розетку — з’явиться з Home Assistant.</p>
+    <p class="sub">{{ tr`Вимкнути чи увімкнути бойлер, обігрівач, розетку — з’явиться з Home Assistant.` }}</p>
   </section>
 </template>
 

@@ -3,6 +3,7 @@
 // same field with the queue in it, closed by saving or cancelling.
 import { ref, useId } from 'vue'
 import { useSchedule, validQueue } from '../../devices/core/schedule'
+import { tr } from '../../i18n/tr'
 
 const emit = defineEmits<{ close: [] }>()
 const { queue } = useSchedule()
@@ -19,16 +20,16 @@ function save() {
 </script>
 
 <template>
-  <p v-if="!queue" class="ask">Вкажіть свою чергу — тут з’явиться світло по годинах на сьогодні й завтра, а сайт сам підставлятиме, коли повернеться світло і чи вистачить заряду станції.</p>
+  <p v-if="!queue" class="ask">{{ tr`Вкажіть свою чергу — тут з’явиться світло по годинах на сьогодні й завтра, а сайт сам підставлятиме, коли повернеться світло і чи вистачить заряду станції.` }}</p>
   <form class="row" @submit.prevent="save">
-    <label :for="id" class="muted">Черга</label>
-    <input :id="id" v-model="typed" type="text" inputmode="decimal" maxlength="5" placeholder="напр. 14.1" :aria-invalid="wrong" />
-    <button type="submit">{{ queue ? 'Зберегти' : 'Показати графік' }}</button>
-    <button v-if="queue" type="button" class="ghost" @click="emit('close')">Скасувати</button>
-    <a href="https://www.dtek-dnem.com.ua/ua/shutdowns" target="_blank" rel="noopener">Як дізнатися свою чергу</a>
+    <label :for="id" class="muted">{{ tr`Черга` }}</label>
+    <input :id="id" v-model="typed" type="text" inputmode="decimal" maxlength="5" :placeholder="tr`напр. 14.1`" :aria-invalid="wrong" />
+    <button type="submit">{{ queue ? tr`Зберегти` : tr`Показати графік` }}</button>
+    <button v-if="queue" type="button" class="ghost" @click="emit('close')">{{ tr`Скасувати` }}</button>
+    <a href="https://www.dtek-dnem.com.ua/ua/shutdowns" target="_blank" rel="noopener">{{ tr`Як дізнатися свою чергу` }}</a>
   </form>
-  <p v-if="wrong" class="foot warn">Черга записується так: 14.1 — номер, крапка, підчерга.</p>
-  <p v-if="!queue" class="foot">Дніпро, ДнЕМ. Графік береться з відкритого джерела, ваша черга лишається в цьому браузері.</p>
+  <p v-if="wrong" class="foot warn">{{ tr`Черга записується так: 14.1 — номер, крапка, підчерга.` }}</p>
+  <p v-if="!queue" class="foot">{{ tr`Дніпро, ДнЕМ. Графік береться з відкритого джерела, ваша черга лишається в цьому браузері.` }}</p>
 </template>
 
 <style scoped>

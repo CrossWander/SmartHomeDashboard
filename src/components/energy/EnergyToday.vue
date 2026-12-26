@@ -6,6 +6,7 @@ import { stationLabels, useStationInputs } from '../../devices/core/overview'
 import { formatDuration } from '../../devices/core/runway'
 import { useStation } from '../../devices/core/stations'
 import { kwh, useMinute } from './shared'
+import { tr } from '../../i18n/tr'
 
 const st = useStation()
 const { history } = st
@@ -21,14 +22,14 @@ const who = computed(() => {
 
 <template>
   <section class="card en" aria-labelledby="en-h">
-    <h2 id="en-h">Енергія сьогодні{{ who ? ` · ${who}` : '' }}</h2>
+    <h2 id="en-h">{{ tr`Енергія сьогодні${who ? ` · ${who}` : ''}` }}</h2>
     <div class="stats">
-      <div><div class="k">Віддала станція</div><div class="v">{{ kwh(today.outKWh) }}</div><div class="n">приладам, що від неї живляться</div></div>
-      <div><div class="k">Прийняла</div><div class="v">{{ kwh(today.inKWh) }}</div><div class="n">від мережі й сонця</div></div>
-      <div><div class="k">Без світла</div><div class="v">{{ formatDuration(today.offMin) }}</div><div class="n">за даними станції</div></div>
+      <div><div class="k">{{ tr`Віддала станція` }}</div><div class="v">{{ kwh(today.outKWh) }}</div><div class="n">{{ tr`приладам, що від неї живляться` }}</div></div>
+      <div><div class="k">{{ tr`Прийняла` }}</div><div class="v">{{ kwh(today.inKWh) }}</div><div class="n">{{ tr`від мережі й сонця` }}</div></div>
+      <div><div class="k">{{ tr`Без світла` }}</div><div class="v">{{ formatDuration(today.offMin) }}</div><div class="n">{{ tr`за даними станції` }}</div></div>
     </div>
     <p class="note">
-      Пораховано за {{ formatDuration(today.recordedMin) }} — лише поки сайт був відкритий і станцію підключено.
+      {{ tr`Пораховано за ${formatDuration(today.recordedMin)} — лише поки сайт був відкритий і станцію підключено.` }}
     </p>
   </section>
 </template>

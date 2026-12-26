@@ -15,6 +15,7 @@ import './skins/halcyon/halcyon.css'
 import './skins/halcyon/station.css'
 import './skins/halcyon/wall.css'
 import './components/theme'
+import { tr } from './i18n/tr'
 
 document.documentElement.lang = lang
 
@@ -28,7 +29,7 @@ async function free() {
 // A settings link from another device: asked, put in place, and the site opens afresh on its «Налаштування».
 async function takeSettings() {
   const s = await readSettingsLink(location.hash)
-  if (!s) alert('Посилання з налаштуваннями пошкоджене — нічого не змінено.')
+  if (!s) alert(tr`Посилання з налаштуваннями пошкоджене — нічого не змінено.`)
   else if (confirm(settingsQuestion(s, (k) => localStorage.getItem(k))))
     applySettings(s)
   history.replaceState(null, '', `${location.pathname}${location.search}#site`)

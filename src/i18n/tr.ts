@@ -2,13 +2,12 @@
 // ru.ts); i18n.test.ts tells which are missing.
 import { dict, lang, locale } from './lang'
 
-const keys = new WeakMap<TemplateStringsArray, string>()
 /** The key of a text: its inserts as {0}, {1}…; a template broken over lines is one line. */
+export const keyFrom = (parts: readonly string[]) => parts.reduce((a, p, i) => `${a}{${i - 1}}${p}`).replace(/[ \t\r\n]+/g, ' ')
+const keys = new WeakMap<TemplateStringsArray, string>()
 function keyOf(parts: TemplateStringsArray): string {
-  const kept = keys.get(parts)
-  if (kept !== undefined) return kept
-  const key = parts.reduce((a, p, i) => `${a}{${i - 1}}${p}`).replace(/[ \t\r\n]+/g, ' ')
-  keys.set(parts, key)
+  let key = keys.get(parts)
+  if (key === undefined) keys.set(parts, (key = keyFrom(parts)))
   return key
 }
 

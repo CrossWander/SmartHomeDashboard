@@ -1,13 +1,13 @@
 <script lang="ts">
 import type { Settings, Status } from '../devices/fossibot/protocol'
-import { num } from '../i18n/tr'
+import { num, tr } from '../i18n/tr'
 
 type Row = { name: string; reg: string; value: string; on?: boolean; key?: boolean }
 export type Group = { title: string; settings: boolean; rows: Row[] }
 
 const trim = (v: number) => num(Math.round(v * 10) / 10)
-const yesNo = (b: boolean) => (b ? 'увімкнено' : 'вимкнено')
-const LIGHT = { off: 'вимкнено', on: 'увімкнено', sos: 'SOS', flash: 'мигання' } as const
+const yesNo = (b: boolean) => (b ? tr`увімкнено` : tr`вимкнено`)
+const LIGHT = { off: tr`вимкнено`, on: tr`увімкнено`, sos: 'SOS', flash: tr`мигання` } as const
 
 /** Every value the station reports, by group; `key` rows are the short list on the overview. */
 export function metricGroups(s: Status | null, st: Settings | null): Group[] {
@@ -16,70 +16,70 @@ export function metricGroups(s: Status | null, st: Settings | null): Group[] {
   const extra = (i: 0 | 1) =>
     v((x) => {
       const e = x.extra[i]
-      return e === null ? 'не підключена' : `${trim(e)} %`
+      return e === null ? tr`не підключена` : `${trim(e)} %`
     })
   const bit = (name: string, b: number, key: keyof Status['outputs']): Row => ({
     name,
-    reg: `41 · біт ${b}`,
+    reg: tr`41 · біт ${b}`,
     key: true,
-    ...(s ? { value: s.outputs[key] ? 'увімк.' : 'вимк.', on: s.outputs[key] } : { value: '—' }),
+    ...(s ? { value: s.outputs[key] ? tr`увімк.` : tr`вимк.`, on: s.outputs[key] } : { value: '—' }),
   })
 
   return [
     {
-      title: 'Батарея',
+      title: tr`Батарея`,
       settings: false,
       rows: [
-        { name: 'Заряд', reg: '56', key: true, value: v((x) => `${trim(x.soc)} %`) },
+        { name: tr`Заряд`, reg: '56', key: true, value: v((x) => `${trim(x.soc)} %`) },
         // The station's own readings, as received; the pages show them smoothed over 3 minutes (eta.ts).
-        { name: 'Залишок часу', reg: '59', key: true, value: v((x) => `${x.raw[59]} хв`) },
-        { name: 'До повного заряду', reg: '58', key: true, value: v((x) => `${x.raw[58]} хв`) },
-        { name: 'Дод. батарея 1', reg: '53', key: true, value: extra(0) },
-        { name: 'Дод. батарея 2', reg: '55', value: extra(1) },
+        { name: tr`Залишок часу`, reg: '59', key: true, value: v((x) => tr`${x.raw[59]} хв`) },
+        { name: tr`До повного заряду`, reg: '58', key: true, value: v((x) => tr`${x.raw[58]} хв`) },
+        { name: tr`Дод. батарея 1`, reg: '53', key: true, value: extra(0) },
+        { name: tr`Дод. батарея 2`, reg: '55', value: extra(1) },
       ],
     },
     {
-      title: 'Вхід',
+      title: tr`Вхід`,
       settings: false,
       rows: [
-        { name: 'AC (мережа)', reg: '3', key: true, value: v((x) => `${x.acIn} W`) },
-        { name: 'DC (сонце, авто)', reg: '4', key: true, value: v((x) => `${x.dcIn} W`) },
-        { name: 'Разом', reg: '6', value: v((x) => `${x.inTotal} W`) },
-        { name: 'Напруга мережі', reg: '21', key: true, value: v((x) => `${num(x.gridV, 1)} V`) },
-        { name: 'Частота мережі', reg: '22', key: true, value: v((x) => `${num(x.gridHz, 2)} Hz`) },
+        { name: tr`AC (мережа)`, reg: '3', key: true, value: v((x) => `${x.acIn} W`) },
+        { name: tr`DC (сонце, авто)`, reg: '4', key: true, value: v((x) => `${x.dcIn} W`) },
+        { name: tr`Разом`, reg: '6', value: v((x) => `${x.inTotal} W`) },
+        { name: tr`Напруга мережі`, reg: '21', key: true, value: v((x) => `${num(x.gridV, 1)} V`) },
+        { name: tr`Частота мережі`, reg: '22', key: true, value: v((x) => `${num(x.gridHz, 2)} Hz`) },
       ],
     },
     {
-      title: 'Вихід',
+      title: tr`Вихід`,
       settings: false,
       rows: [
-        { name: 'Разом', reg: '39', key: true, value: v((x) => `${x.outTotal} W`) },
-        { name: 'AC напруга', reg: '18', key: true, value: v((x) => `${num(x.acOutV, 1)} V`) },
-        { name: 'AC частота', reg: '19', key: true, value: v((x) => `${num(x.acOutHz, 1)} Hz`) },
+        { name: tr`Разом`, reg: '39', key: true, value: v((x) => `${x.outTotal} W`) },
+        { name: tr`AC напруга`, reg: '18', key: true, value: v((x) => `${num(x.acOutV, 1)} V`) },
+        { name: tr`AC частота`, reg: '19', key: true, value: v((x) => `${num(x.acOutHz, 1)} Hz`) },
       ],
     },
     {
-      title: 'Порти',
+      title: tr`Порти`,
       settings: false,
       rows: [
         ...[0, 1].map((i) => ({ name: `USB-A${i + 1}`, reg: String(30 + i), value: v((x) => `${trim(x.usbA[i])} W`) })),
         ...[0, 1, 2, 3].map((i) => ({ name: `USB-C${i + 1}`, reg: String(34 + i), value: v((x) => `${trim(x.usbC[i])} W`) })),
-        bit('Розетки AC', 11, 'ac'),
+        bit(tr`Розетки AC`, 11, 'ac'),
         bit('USB', 9, 'usb'),
-        bit('Вихід 12 V', 10, 'dc'),
-        bit('Лампа', 12, 'light'),
+        bit(tr`Вихід 12 V`, 10, 'dc'),
+        bit(tr`Лампа`, 12, 'light'),
       ],
     },
     {
-      title: 'Налаштування',
+      title: tr`Налаштування`,
       settings: true,
       rows: [
-        { name: 'Межа заряду', reg: 'н. 67', value: n((x) => `${trim(x.chargeLimit)} %`) },
-        { name: 'Поріг розряду', reg: 'н. 66', value: n((x) => `${trim(x.dischargeLimit)} %`) },
-        { name: 'Заряд від мережі', reg: 'н. 13', value: n((x) => `${x.acChargeW} W (рівень ${x.acChargeLevel})`) },
-        { name: 'Тихий заряд', reg: 'н. 57', value: n((x) => yesNo(x.silentCharge)) },
-        { name: 'Звук кнопок', reg: 'н. 56', value: n((x) => yesNo(x.keySound)) },
-        { name: 'Лампа', reg: 'н. 27', value: n((x) => LIGHT[x.lightMode]) },
+        { name: tr`Межа заряду`, reg: tr`н. 67`, value: n((x) => `${trim(x.chargeLimit)} %`) },
+        { name: tr`Поріг розряду`, reg: tr`н. 66`, value: n((x) => `${trim(x.dischargeLimit)} %`) },
+        { name: tr`Заряд від мережі`, reg: tr`н. 13`, value: n((x) => tr`${x.acChargeW} W (рівень ${x.acChargeLevel})`) },
+        { name: tr`Тихий заряд`, reg: tr`н. 57`, value: n((x) => yesNo(x.silentCharge)) },
+        { name: tr`Звук кнопок`, reg: tr`н. 56`, value: n((x) => yesNo(x.keySound)) },
+        { name: tr`Лампа`, reg: tr`н. 27`, value: n((x) => LIGHT[x.lightMode]) },
       ],
     },
   ]
@@ -110,7 +110,7 @@ watch(settings, () => (settingsAt.value = Date.now()))
 const ago = (t: number | null) => {
   if (t === null) return '—'
   const s = Math.max(0, Math.round((now.value - t) / 1000))
-  return s < 60 ? `${s} с` : `${Math.floor(s / 60)} хв`
+  return s < 60 ? tr`${s} с` : tr`${Math.floor(s / 60)} хв`
 }
 
 const everything = computed(() => metricGroups(status.value, settings.value))
@@ -134,20 +134,20 @@ const shown = computed(() => {
 <template>
   <section class="card metrics" aria-labelledby="metrics-h">
     <div class="head">
-      <h2 id="metrics-h">{{ compact ? 'Показники' : 'Усі показники' }} · {{ query.trim() || compact ? `${count(shown)} з ${count(everything)}` : count(everything) }}</h2>
+      <h2 id="metrics-h">{{ compact ? tr`Показники` : tr`Усі показники` }} · {{ query.trim() || compact ? tr`${count(shown)} з ${count(everything)}` : count(everything) }}</h2>
       <label class="filter">
-        <span>Фільтр</span>
-        <input v-model="query" type="search" placeholder="назва або регістр" />
+        <span>{{ tr`Фільтр` }}</span>
+        <input v-model="query" type="search" :placeholder="tr`назва або регістр`" />
       </label>
     </div>
-    <div class="scroll" tabindex="0" role="region" aria-label="Таблиця показників">
+    <div class="scroll" tabindex="0" role="region" :aria-label="tr`Таблиця показників`">
       <table>
         <thead>
-          <tr><th>Показник</th><th class="num">Значення</th><th>Регістр</th><th class="num upd">Оновлено</th></tr>
+          <tr><th>{{ tr`Показник` }}</th><th class="num">{{ tr`Значення` }}</th><th>{{ tr`Регістр` }}</th><th class="num upd">{{ tr`Оновлено` }}</th></tr>
         </thead>
-        <tbody v-for="g in shown" :key="g.title">
+        <tbody v-for="(g, i) in shown" :key="i">
           <tr class="group"><td colspan="4">{{ g.title }}</td></tr>
-          <tr v-for="r in g.rows" :key="r.reg">
+          <tr v-for="(r, k) in g.rows" :key="k">
             <td>{{ r.name }}</td>
             <td class="num val" :class="{ on: r.on === true, off: r.on === false }">{{ r.value }}</td>
             <td class="reg">{{ r.reg }}</td>
@@ -155,7 +155,7 @@ const shown = computed(() => {
           </tr>
         </tbody>
         <tbody v-if="!shown.length">
-          <tr><td colspan="4" class="muted">Нічого не знайдено.</td></tr>
+          <tr><td colspan="4" class="muted">{{ tr`Нічого не знайдено.` }}</td></tr>
         </tbody>
       </table>
     </div>

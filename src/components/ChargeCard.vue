@@ -5,7 +5,7 @@ import { CAPACITY_WH } from '../devices/fossibot/energy'
 import { attentionOf } from '../devices/core/health'
 import { returnMoment } from '../devices/core/powerReturn'
 import type { Settings, Status } from '../devices/fossibot/protocol'
-import { num } from '../i18n/tr'
+import { num, tr } from '../i18n/tr'
 
 // stale: the link is down — old numbers are not compared with the schedule time, as in the runway panel.
 const props = defineProps<{ status: Status; settings: Settings | null; stale?: boolean }>()
@@ -17,18 +17,18 @@ const pct = computed(() => `${num(props.status.soc)} %`)
 </script>
 
 <template>
-  <section class="card stack" aria-label="Заряд">
-    <div class="label">Заряд</div>
-    <div class="head"><span class="big">{{ pct }}</span><span class="kwh">{{ kwh(status.soc) }} з {{ kwh(100) }} kWh</span></div>
-    <div class="bar" role="img" :aria-label="`Заряд ${pct}${low ? ', низький' : ''}`">
+  <section class="card stack" :aria-label="tr`Заряд`">
+    <div class="label">{{ tr`Заряд` }}</div>
+    <div class="head"><span class="big">{{ pct }}</span><span class="kwh">{{ tr`${kwh(status.soc)} з ${kwh(100)} kWh` }}</span></div>
+    <div class="bar" role="img" :aria-label="low ? tr`Заряд ${pct}, низький` : tr`Заряд ${pct}`">
       <div class="fill" :class="{ warn }" :style="{ width: `${status.soc}%` }"></div>
       <div v-if="settings" class="mark" :style="{ left: `${settings.dischargeLimit}%` }"></div>
     </div>
     <div v-if="settings" class="note">
-      Позначка на {{ settings.dischargeLimit }} % — поріг розряду: на ньому станція сама вимкне розетки, щоб зберегти батарею.
+      {{ tr`Позначка на ${settings.dischargeLimit} % — поріг розряду: на ньому станція сама вимкне розетки, щоб зберегти батарею.` }}
     </div>
     <template v-for="(e, i) in status.extra" :key="i">
-      <div v-if="e !== null" class="row"><span class="muted">Додаткова батарея {{ i + 1 }}</span><b>{{ num(e) }} %</b></div>
+      <div v-if="e !== null" class="row"><span class="muted">{{ tr`Додаткова батарея ${i + 1}` }}</span><b>{{ num(e) }} %</b></div>
     </template>
   </section>
 </template>

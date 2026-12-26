@@ -8,7 +8,7 @@ import { atClock, clock, dayClock, formatDuration, runwayOf, vsPowerReturn } fro
 import type { ConnState, Station } from './station'
 import { sendTelegram } from './telegram'
 import { locale } from '../../i18n/lang'
-import { num } from '../../i18n/tr'
+import { num, tr } from '../../i18n/tr'
 
 // Scenarios: notifications the site sends by itself when something changes — a fixed list of nine, each with
 // its switch and threshold. The engine checks "when all conditions hold"; with Home Assistant the rules can
@@ -78,93 +78,93 @@ export function known(c: Condition): boolean {
  */
 export function checkCondition(c: Condition, x: Ctx): { ok: boolean | null; why: string } {
   const s = x.status
-  if (!known(c)) return { ok: false, why: 'умова, якої ця версія сайту не знає' }
+  if (!known(c)) return { ok: false, why: tr`умова, якої ця версія сайту не знає` }
   if (c.kind === 'linkLost') {
-    if (x.state === 'connected') return { ok: false, why: 'станція на зв’язку' }
-    if (x.state === 'idle') return { ok: false, why: 'станцію відключено вручну' }
-    if (x.lastUpdate === null) return { ok: false, why: 'станцію ще не підключали' }
+    if (x.state === 'connected') return { ok: false, why: tr`станція на зв’язку` }
+    if (x.state === 'idle') return { ok: false, why: tr`станцію відключено вручну` }
+    if (x.lastUpdate === null) return { ok: false, why: tr`станцію ще не підключали` }
     const lost = x.now - x.lastUpdate
     return lost >= c.min * MIN
-      ? { ok: true, why: `немає зв’язку ${mins(lost)}` }
-      : { ok: false, why: `немає зв’язку ${mins(lost)}, спрацює після ${c.min} хв` }
+      ? { ok: true, why: tr`немає зв’язку ${mins(lost)}` }
+      : { ok: false, why: tr`немає зв’язку ${mins(lost)}, спрацює після ${c.min} хв` }
   }
-  if (!s) return { ok: null, why: 'немає даних від станції' }
-  if (x.state !== 'connected') return { ok: null, why: x.state === 'idle' ? 'станцію не підключено' : 'немає зв’язку зі станцією' }
+  if (!s) return { ok: null, why: tr`немає даних від станції` }
+  if (x.state !== 'connected') return { ok: null, why: x.state === 'idle' ? tr`станцію не підключено` : tr`немає зв’язку зі станцією` }
   switch (c.kind) {
     case 'socBelow':
-      return s.soc <= c.pct ? { ok: true, why: `заряд ${num(s.soc)} %` } : { ok: false, why: `заряд ${num(s.soc)} %, спрацює на ${c.pct} %` }
+      return s.soc <= c.pct ? { ok: true, why: tr`заряд ${num(s.soc)} %` } : { ok: false, why: tr`заряд ${num(s.soc)} %, спрацює на ${c.pct} %` }
     case 'socAbove':
-      return s.soc >= c.pct ? { ok: true, why: `заряд ${num(s.soc)} %` } : { ok: false, why: `заряд ${num(s.soc)} %, спрацює на ${c.pct} %` }
+      return s.soc >= c.pct ? { ok: true, why: tr`заряд ${num(s.soc)} %` } : { ok: false, why: tr`заряд ${num(s.soc)} %, спрацює на ${c.pct} %` }
     case 'gridOff': {
-      if (s.gridHz > 0) return { ok: false, why: 'світло є' }
+      if (s.gridHz > 0) return { ok: false, why: tr`світло є` }
       const since = x.gridOffSince
-      if (since === null) return c.min === 0 ? { ok: true, why: 'світла немає' } : { ok: null, why: 'світла немає, але відколи — невідомо' }
+      if (since === null) return c.min === 0 ? { ok: true, why: tr`світла немає` } : { ok: null, why: tr`світла немає, але відколи — невідомо` }
       const ms = x.now - since
-      return ms >= c.min * MIN ? { ok: true, why: `світла немає вже ${mins(ms)}` } : { ok: false, why: `світла немає ${mins(ms)}, спрацює після ${c.min} хв` }
+      return ms >= c.min * MIN ? { ok: true, why: tr`світла немає вже ${mins(ms)}` } : { ok: false, why: tr`світла немає ${mins(ms)}, спрацює після ${c.min} хв` }
     }
     case 'gridOn': {
-      if (s.gridHz === 0) return { ok: false, why: 'світла немає' }
+      if (s.gridHz === 0) return { ok: false, why: tr`світла немає` }
       const since = x.gridOnSince
-      if (since === null) return c.min === 0 ? { ok: true, why: 'світло є' } : { ok: null, why: 'світло є, але відколи — невідомо' }
+      if (since === null) return c.min === 0 ? { ok: true, why: tr`світло є` } : { ok: null, why: tr`світло є, але відколи — невідомо` }
       const ms = x.now - since
-      return ms >= c.min * MIN ? { ok: true, why: `світло є вже ${mins(ms)}` } : { ok: false, why: `світло є ${mins(ms)}, спрацює після ${c.min} хв` }
+      return ms >= c.min * MIN ? { ok: true, why: tr`світло є вже ${mins(ms)}` } : { ok: false, why: tr`світло є ${mins(ms)}, спрацює після ${c.min} хв` }
     }
     case 'shortOfReturn': {
-      if (!x.returnAt) return { ok: false, why: 'не вказано, коли дадуть світло' }
-      if (s.gridHz > 0) return { ok: false, why: 'світло є' }
+      if (!x.returnAt) return { ok: false, why: tr`не вказано, коли дадуть світло` }
+      if (s.gridHz > 0) return { ok: false, why: tr`світло є` }
       const r = runwayOf(s, x.now)
-      if (r.kind !== 'discharging') return { ok: false, why: 'станція не розряджається' }
+      if (r.kind !== 'discharging') return { ok: false, why: tr`станція не розряджається` }
       const vs = vsPowerReturn(r.minutesLeft, s.outTotal, x.now, x.returnAt)
       const light = dayClock(x.returnAt, x.now)
       return vs.reaches
-        ? { ok: false, why: `станція дотягне до світла ~${light} із запасом ${formatDuration(vs.marginMin)}` }
-        : { ok: true, why: `станції вистачить до ${dayClock(r.until, x.now)}, світло ~${light}` }
+        ? { ok: false, why: tr`станція дотягне до світла ~${light} із запасом ${formatDuration(vs.marginMin)}` }
+        : { ok: true, why: tr`станції вистачить до ${dayClock(r.until, x.now)}, світло ~${light}` }
     }
     case 'outageSoon': {
-      if (!x.queue) return { ok: false, why: 'не вказано черги відключень' }
+      if (!x.queue) return { ok: false, why: tr`не вказано черги відключень` }
       const at = x.nextOutage
-      if (!at) return { ok: false, why: 'відключень за графіком попереду немає' }
+      if (!at) return { ok: false, why: tr`відключень за графіком попереду немає` }
       // Fires once per outage: when it starts, the next one is further than N minutes and the condition drops.
       return at.getTime() - x.now <= c.min * MIN
-        ? { ok: true, why: `за графіком світло зникне о ${clock(at)}` }
-        : { ok: false, why: `наступне відключення за графіком ${atClock(at, x.now)}` }
+        ? { ok: true, why: tr`за графіком світло зникне о ${clock(at)}` }
+        : { ok: false, why: tr`наступне відключення за графіком ${atClock(at, x.now)}` }
     }
     case 'socketsIdle': {
-      if (x.acOutW === null) return { ok: false, why: 'розетки вимкнені або не видно, скільки вони беруть' }
-      if (x.socketsIdleSince === null) return { ok: false, why: `розетки беруть ${x.acOutW} W` }
+      if (x.acOutW === null) return { ok: false, why: tr`розетки вимкнені або не видно, скільки вони беруть` }
+      if (x.socketsIdleSince === null) return { ok: false, why: tr`розетки беруть ${x.acOutW} W` }
       const idle = x.now - x.socketsIdleSince
       return idle >= c.min * MIN
-        ? { ok: true, why: `розетки нічого не беруть уже ${mins(idle)}` }
-        : { ok: false, why: `розетки нічого не беруть ${mins(idle)}, спрацює після ${c.min} хв` }
+        ? { ok: true, why: tr`розетки нічого не беруть уже ${mins(idle)}` }
+        : { ok: false, why: tr`розетки нічого не беруть ${mins(idle)}, спрацює після ${c.min} хв` }
     }
     case 'charged': {
       // The limit comes with the settings, read a minute or so after the status: until then it cannot be told, or a
       // station full at its limit would seem below 100 % and «get charged» at every opening.
-      if (!x.settings) return { ok: null, why: `заряд ${num(s.soc)} %, межа ще невідома` }
+      if (!x.settings) return { ok: null, why: tr`заряд ${num(s.soc)} %, межа ще невідома` }
       const limit = x.settings.chargeLimit ?? 100
-      return s.soc >= limit ? { ok: true, why: `заряджено до ${num(limit)} %` } : { ok: false, why: `заряд ${num(s.soc)} %, межа ${num(limit)} %` }
+      return s.soc >= limit ? { ok: true, why: tr`заряджено до ${num(limit)} %` } : { ok: false, why: tr`заряд ${num(s.soc)} %, межа ${num(limit)} %` }
     }
     case 'fault': {
       const f = s.faults ?? []
-      return f.length ? { ok: true, why: f.join('; ') } : { ok: false, why: 'станція не повідомляє про помилки' }
+      return f.length ? { ok: true, why: f.join('; ') } : { ok: false, why: tr`станція не повідомляє про помилки` }
     }
   }
 }
 
 /** The condition as a short chip, as on the mockup: "світла немає 5 хв". */
 export function describeCondition(c: Condition): string {
-  if (!known(c)) return 'невідома умова'
+  if (!known(c)) return tr`невідома умова`
   switch (c.kind) {
-    case 'socBelow': return `заряд станції нижче ${c.pct} %`
-    case 'socAbove': return `заряд станції вище ${c.pct} %`
-    case 'gridOff': return c.min ? `світла немає ${c.min} хв` : 'зникло світло'
-    case 'gridOn': return c.min ? `світло є ${c.min} хв` : 'повернулося світло'
-    case 'shortOfReturn': return 'станція сяде раніше, ніж дадуть світло'
-    case 'charged': return 'станцію заряджено до межі'
-    case 'linkLost': return `немає зв’язку зі станцією ${c.min} хв`
-    case 'outageSoon': return `за ${c.min} хв до відключення за графіком`
-    case 'socketsIdle': return `розетки нічого не беруть ${c.min} хв`
-    case 'fault': return 'станція повідомила про помилку'
+    case 'socBelow': return tr`заряд станції нижче ${c.pct} %`
+    case 'socAbove': return tr`заряд станції вище ${c.pct} %`
+    case 'gridOff': return c.min ? tr`світла немає ${c.min} хв` : tr`зникло світло`
+    case 'gridOn': return c.min ? tr`світло є ${c.min} хв` : tr`повернулося світло`
+    case 'shortOfReturn': return tr`станція сяде раніше, ніж дадуть світло`
+    case 'charged': return tr`станцію заряджено до межі`
+    case 'linkLost': return tr`немає зв’язку зі станцією ${c.min} хв`
+    case 'outageSoon': return tr`за ${c.min} хв до відключення за графіком`
+    case 'socketsIdle': return tr`розетки нічого не беруть ${c.min} хв`
+    case 'fault': return tr`станція повідомила про помилку`
   }
 }
 
@@ -174,23 +174,27 @@ export function describeCondition(c: Condition): string {
  */
 export function messageOf(c: Condition, s: Reading | null = null, last: Outage | null = null, x: Ctx | null = null): string {
   switch (c.kind) {
-    case 'socBelow': return `Заряд станції нижче ${c.pct} %`
-    case 'socAbove': return `Заряд станції вище ${c.pct} %`
+    case 'socBelow': return tr`Заряд станції нижче ${c.pct} %`
+    case 'socAbove': return tr`Заряд станції вище ${c.pct} %`
     case 'gridOff':
       if (x?.planned === false)
-        return `Зникло світло поза графіком${x.nextOutage ? ` — за графіком світло мало бути до ${dayClock(x.nextOutage, x.now)}` : ''}. Станція працює від батареї`
-      if (x?.planned) return `Зникло світло за графіком${x.returnAt ? ` — повернеться ~${dayClock(x.returnAt, x.now)}` : ''}. Станція працює від батареї`
-      return 'Зникло світло — станція працює від батареї'
+        return x.nextOutage
+          ? tr`Зникло світло поза графіком — за графіком світло мало бути до ${dayClock(x.nextOutage, x.now)}. Станція працює від батареї`
+          : tr`Зникло світло поза графіком. Станція працює від батареї`
+      if (x?.planned)
+        return x.returnAt
+          ? tr`Зникло світло за графіком — повернеться ~${dayClock(x.returnAt, x.now)}. Станція працює від батареї`
+          : tr`Зникло світло за графіком. Станція працює від батареї`
+      return tr`Зникло світло — станція працює від батареї`
     case 'gridOn':
-      if (!last) return 'Світло повернулося'
-      return `Світло повернулося. Його не було ${formatDuration(last.minutes)}: витрачено ${num(last.usedKWh, 2)} kWh, ` +
-        `заряд ${Math.round(last.socFrom)} → ${Math.round(last.socTo)} %`
-    case 'shortOfReturn': return 'Станція сяде раніше, ніж дадуть світло — зменште навантаження'
-    case 'charged': return 'Станцію заряджено до межі'
-    case 'linkLost': return `Немає зв’язку зі станцією ${c.min} хв`
-    case 'outageSoon': return `За ${c.min} хв за графіком зникне світло — перевірте заряд станції`
-    case 'socketsIdle': return 'Розетки ввімкнені, але нічого не беруть — інвертор даремно витрачає заряд. Вимкніть розетки.'
-    case 'fault': return `Станція повідомляє про помилку: ${(s?.faults ?? []).join('; ')}`
+      if (!last) return tr`Світло повернулося`
+      return tr`Світло повернулося. Його не було ${formatDuration(last.minutes)}: витрачено ${num(last.usedKWh, 2)} kWh, заряд ${Math.round(last.socFrom)} → ${Math.round(last.socTo)} %`
+    case 'shortOfReturn': return tr`Станція сяде раніше, ніж дадуть світло — зменште навантаження`
+    case 'charged': return tr`Станцію заряджено до межі`
+    case 'linkLost': return tr`Немає зв’язку зі станцією ${c.min} хв`
+    case 'outageSoon': return tr`За ${c.min} хв за графіком зникне світло — перевірте заряд станції`
+    case 'socketsIdle': return tr`Розетки ввімкнені, але нічого не беруть — інвертор даремно витрачає заряд. Вимкніть розетки.`
+    case 'fault': return tr`Станція повідомляє про помилку: ${(s?.faults ?? []).join('; ')}`
   }
 }
 
@@ -226,7 +230,8 @@ const DAY = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' })
 export function when(t: number, nowMs: number): string {
   const midnight = (ms: number) => new Date(new Date(ms).toDateString()).getTime()
   const days = Math.round((midnight(nowMs) - midnight(t)) / 86_400_000)
-  return `${days === 0 ? 'сьогодні' : days === 1 ? 'вчора' : DAY.format(t)} о ${clock(new Date(t))}`
+  const at = clock(new Date(t))
+  return days === 0 ? tr`сьогодні о ${at}` : days === 1 ? tr`вчора о ${at}` : tr`${DAY.format(t)} о ${at}`
 }
 
 /** When each rule's conditions came true, as the page saw it: kept while they hold, dropped when they stop. */
@@ -241,16 +246,16 @@ export function sinceOf(prev: Record<string, number>, was: Record<string, boolea
  * since: when its conditions came true this time (sinceOf), null when they do not hold or it is not known.
  */
 export function ruleState(r: Rule, firedAt: number | null, since: number | null, x: Ctx): { text: string; tone: 'muted' | 'normal' | 'warn' } {
-  if (!r.on) return { text: 'Вимкнено — не спрацює', tone: 'muted' }
-  if (!r.when.length) return { text: 'Немає умов — не спрацює', tone: 'muted' }
+  if (!r.on) return { text: tr`Вимкнено — не спрацює`, tone: 'muted' }
+  if (!r.when.length) return { text: tr`Немає умов — не спрацює`, tone: 'muted' }
   const checks = r.when.map((c) => checkCondition(c, x))
   const failing = checks.find((c) => !c.ok)
   // Amber only for a firing of this time the conditions hold, not for one from an earlier time.
-  if (!failing && firedAt !== null && since !== null && firedAt >= since) return { text: `Спрацював ${when(firedAt, x.now)}`, tone: 'warn' }
+  if (!failing && firedAt !== null && since !== null && firedAt >= since) return { text: tr`Спрацював ${when(firedAt, x.now)}`, tone: 'warn' }
+  const last = firedAt !== null ? ` · ${tr`востаннє ${when(firedAt, x.now)}`}` : ''
   // True already when the site opened, or held back: it fires on the next change, not now.
-  if (!failing)
-    return { text: `Зараз ${checks.map((c) => c.why).join(', ')} — спрацює наступного разу${firedAt !== null ? ` · востаннє ${when(firedAt, x.now)}` : ''}`, tone: 'normal' }
-  return { text: `Чекає: ${failing.why}${firedAt !== null ? ` · востаннє ${when(firedAt, x.now)}` : ''}`, tone: 'normal' }
+  if (!failing) return { text: tr`Зараз ${checks.map((c) => c.why).join(', ')} — спрацює наступного разу` + last, tone: 'normal' }
+  return { text: tr`Чекає: ${failing.why}` + last, tone: 'normal' }
 }
 
 // Under this the sockets count as taking nothing: a charger left plugged in without a laptop draws a watt or two.

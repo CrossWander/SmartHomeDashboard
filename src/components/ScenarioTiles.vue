@@ -5,12 +5,13 @@ import { computed } from 'vue'
 import { known, permission, useScenarios } from '../devices/core/scenarios'
 import { telegram } from '../devices/core/telegram'
 import HalcyonIcon from '../skins/halcyon/HalcyonIcon.vue'
+import { tr } from '../i18n/tr'
 
 const TILES = [
-  { id: 'grid-lost', title: 'Світло зникло', icon: 'bulboff' },
-  { id: 'grid-back', title: 'Світло є', icon: 'bulb' },
-  { id: 'low', title: 'Мало заряду', icon: 'batt' },
-  { id: 'charged', title: 'Повний заряд', icon: 'bolt' },
+  { id: 'grid-lost', title: tr`Світло зникло`, icon: 'bulboff' },
+  { id: 'grid-back', title: tr`Світло є`, icon: 'bulb' },
+  { id: 'low', title: tr`Мало заряду`, icon: 'batt' },
+  { id: 'charged', title: tr`Повний заряд`, icon: 'bolt' },
 ] as const
 const { rules } = useScenarios()
 const tiles = computed(() =>
@@ -18,8 +19,8 @@ const tiles = computed(() =>
     const rule = rules.value.find((r) => r.id === t.id)!
     const c = rule.when[0]
     // An emptied field in «Налаштування»: the rule is on, and never fires.
-    const on = !known(c) ? 'вкажіть поріг' : c.kind === 'socBelow' ? `нижче ${c.pct}\u00a0%` : 'увімкнено'
-    return { ...t, rule, sub: rule.on ? on : 'вимкнено' }
+    const on = !known(c) ? tr`вкажіть поріг` : c.kind === 'socBelow' ? tr`нижче ${c.pct}\u00a0%` : tr`увімкнено`
+    return { ...t, rule, sub: rule.on ? on : tr`вимкнено` }
   }),
 )
 const mute = computed(() => permission.value !== 'granted' && !telegram.value.chat)
@@ -28,8 +29,8 @@ const mute = computed(() => permission.value !== 'granted' && !telegram.value.ch
 <template>
   <section class="card" aria-labelledby="tiles-h">
     <div class="head">
-      <h2 id="tiles-h">Сценарії</h2>
-      <span class="side">{{ tiles.filter((t) => t.rule.on).length }} з {{ tiles.length }} увімкнено · <a href="#site" aria-label="Усі сценарії">усі</a></span>
+      <h2 id="tiles-h">{{ tr`Сценарії` }}</h2>
+      <span class="side">{{ tr`${tiles.filter((t) => t.rule.on).length} з ${tiles.length} увімкнено ·` }} <a href="#site" :aria-label="tr`Усі сценарії`">{{ tr`усі` }}</a></span>
     </div>
     <div class="tiles">
       <button v-for="t in tiles" :key="t.id" type="button" :aria-pressed="t.rule.on" @click="t.rule.on = !t.rule.on">
@@ -37,7 +38,7 @@ const mute = computed(() => permission.value !== 'granted' && !telegram.value.ch
         <span><b>{{ t.title }}</b>{{ ' ' }}<small>{{ t.sub }}</small></span>
       </button>
     </div>
-    <p v-if="mute" class="mute">Сповіщення ще не дозволені — нічого не прийде. <a href="#site">Дозволити</a></p>
+    <p v-if="mute" class="mute">{{ tr`Сповіщення ще не дозволені — нічого не прийде.` }} <a href="#site">{{ tr`Дозволити` }}</a></p>
   </section>
 </template>
 

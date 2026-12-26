@@ -1,7 +1,7 @@
 // Web Bluetooth link to a FOSSiBOT station: it sends only the two read commands.
 import type { Resumed, Support, Transport } from '../core/driver'
 import { NOTIFY_UUID, SERVICE_UUID, WRITE_UUID, readCommand } from './protocol'
-import { plural } from '../../i18n/tr'
+import { plural, tr } from '../../i18n/tr'
 
 // TypeScript's DOM lib has no Web Bluetooth types; only what we use.
 declare global {
@@ -51,7 +51,7 @@ const errText = (e: unknown) => (e as Error)?.message || String(e)
 // Known by its name: its words are for the user.
 const timedOut = (e: unknown) => (e as Error)?.name === 'TimeoutError'
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
-  return Promise.race([p, new Promise<never>((_, reject) => setTimeout(() => reject(Object.assign(new Error(`Тайм-аут ${ms / 1000} с`), { name: 'TimeoutError' })), ms))])
+  return Promise.race([p, new Promise<never>((_, reject) => setTimeout(() => reject(Object.assign(new Error(tr`Тайм-аут ${ms / 1000} с`), { name: 'TimeoutError' })), ms))])
 }
 // Every F2400 is «POWER-0084», but each advertises its MAC: manufacturer data 0x99, the six bytes, 0. Chrome reads the
 // first two as the «company» id, so it is 0x99 with the MAC's first byte; it hands over only the ids asked for, so all 256.
@@ -120,7 +120,7 @@ export function createWebBluetoothTransport(): Transport {
     const v = (e.target as BluetoothRemoteGATTCharacteristic).value
     if (!v) return
     const bytes = new Uint8Array(v.buffer, v.byteOffset, v.byteLength)
-    if (firstPacket) logCb(`Перша відповідь: ${bytes.length} байт, початок ${hex(bytes)}`)
+    if (firstPacket) logCb(tr`Перша відповідь: ${bytes.length} байт, початок ${hex(bytes)}`)
     firstPacket = false
     dataCb(bytes)
   }
@@ -138,9 +138,10 @@ export function createWebBluetoothTransport(): Transport {
   // signal: a resume's; once it is aborted no further try starts, and a link it got is let go (unless for the picker).
   async function open(d: BluetoothDevice, attempts: number, signal?: AbortSignal) {
     for (let attempt = 1; ; attempt++) {
-      if (signal?.aborted) throw new Error('скасовано')
+      if (signal?.aborted) throw new Error(tr`скасовано`)
       try {
-        logCb(`Підключаюсь до ${d.name ?? 'пристрою'}${attempt > 1 ? ` (спроба ${attempt})` : ''}…`)
+        const to = d.name ?? tr`пристрою`
+        logCb(attempt > 1 ? tr`Підключаюсь до ${to} (спроба ${attempt})…` : tr`Підключаюсь до ${to}…`)
         const server = await withTimeout(d.gatt!.connect(), 15_000)
         await sleep(500)
         let service: BluetoothRemoteGATTService | undefined
@@ -149,7 +150,7 @@ export function createWebBluetoothTransport(): Transport {
             service = await withTimeout(server.getPrimaryService(SERVICE_UUID), STEP_MS)
           } catch (e) {
             if (i >= 3 || !d.gatt?.connected || timedOut(e)) throw e
-            logCb(`Сервіс станції не знайдено (${errText(e)}), повтор…`)
+            logCb(tr`Сервіс станції не знайдено (${errText(e)}), повтор…`)
             await sleep(800)
           }
         }
@@ -162,17 +163,17 @@ export function createWebBluetoothTransport(): Transport {
         d.gatt?.disconnect() // drop the half-open try: it frees the station's only Bluetooth slot
         if (attempt >= attempts || timedOut(e)) throw e
         const wait = CONNECT_WAIT_MS[Math.min(attempt, CONNECT_WAIT_MS.length) - 1]
-        logCb(`Не вдалося: ${errText(e)}. Повтор через ${wait / 1000} с`)
+        logCb(tr`Не вдалося: ${errText(e)}. Повтор через ${wait / 1000} с`)
         await sleep(wait)
       }
     }
     if (signal?.aborted && signal.reason !== 'pick') {
       d.gatt?.disconnect()
-      throw new Error('скасовано')
+      throw new Error(tr`скасовано`)
     }
     queue = Promise.resolve() // a write left pending on the old link must not block the new one
     firstPacket = true
-    logCb('Підключено, запитую дані')
+    logCb(tr`Підключено, запитую дані`)
   }
 
   return {
@@ -186,11 +187,12 @@ export function createWebBluetoothTransport(): Transport {
       })
       take(picked)
       mac = await hearMac(picked)
-      logCb(`Вибрано: ${picked.name ?? 'пристрій без імені'}${mac ? `, MAC ${mac}` : ' (MAC не почуто)'}`)
+      const named = picked.name ?? tr`пристрій без імені`
+      logCb(mac ? tr`Вибрано: ${named}, MAC ${mac}` : tr`Вибрано: ${named} (MAC не почуто)`)
       try {
         await open(picked, 5)
       } catch (e) {
-        logCb(`Помилка: ${errText(e)}`)
+        logCb(tr`Помилка: ${errText(e)}`)
         throw e
       }
       return picked.name ?? 'FOSSiBOT'
@@ -202,12 +204,16 @@ export function createWebBluetoothTransport(): Transport {
       // By the device, not the name: every F2400 is «POWER-0084», and the browser may keep a neighbour's from the list.
       const same = kept.filter((x) => x.name === name).length
       if (!deviceId && same) {
-        logCb(`Браузер пам’ятає ${same > 1 ? `${same} ${plural(same, 'станцію|станції|станцій')} ${name}` : `станцію ${name}`}, а котра ваша — ще не сказано: виберіть її у списку`)
+        logCb(
+          same > 1
+            ? tr`Браузер пам’ятає ${same} ${plural(same, 'станцію|станції|станцій')} ${name}, а котра ваша — ще не сказано: виберіть її у списку`
+            : tr`Браузер пам’ятає станцію ${name}, а котра ваша — ще не сказано: виберіть її у списку`,
+        )
         return 'unbound'
       }
       const d = kept.find((x) => x.id === deviceId)
       if (!d) {
-        logCb(`Браузер не пам’ятає станцію ${name}${kept.length ? ` (пам’ятає: ${kept.map((x) => x.name ?? '?').join(', ')})` : ''}`)
+        logCb(kept.length ? tr`Браузер не пам’ятає станцію ${name} (пам’ятає: ${kept.map((x) => x.name ?? '?').join(', ')})` : tr`Браузер не пам’ятає станцію ${name}`)
         return 'unknown'
       }
       cancelWait()
@@ -221,25 +227,25 @@ export function createWebBluetoothTransport(): Transport {
         return 'connected'
       } catch (e) {
         if (stop.signal.aborted) return 'cancelled'
-        logCb(`Одразу не вдалося: ${errText(e)}`)
+        logCb(tr`Одразу не вдалося: ${errText(e)}`)
       }
       // Otherwise when it turns up: switched on, or brought near.
-      logCb(`Чекаю станцію ${name}: підключусь, щойно вона з’явиться`)
+      logCb(tr`Чекаю станцію ${name}: підключусь, щойно вона з’явиться`)
       const watch = new AbortController()
       const heard = await new Promise<'yes' | 'cancelled' | 'failed'>((resolve) => {
         stop.signal.addEventListener('abort', () => (watch.abort(), resolve('cancelled')), { once: true })
         d.addEventListener('advertisementreceived', () => resolve('yes'), { once: true })
         const failed = (why: string) => {
-          logCb(`Браузер не чекає станцію: ${why}`)
+          logCb(tr`Браузер не чекає станцію: ${why}`)
           resolve('failed')
         }
-        if (!d.watchAdvertisements) return failed('немає watchAdvertisements')
+        if (!d.watchAdvertisements) return failed(tr`немає watchAdvertisements`)
         d.watchAdvertisements({ signal: watch.signal }).catch((e) => failed(errText(e)))
       })
       if (heard === 'cancelled') return 'cancelled'
       watch.abort() // stops watching
       try {
-        if (heard === 'failed') throw new Error('браузер не стежить за станцією')
+        if (heard === 'failed') throw new Error(tr`браузер не стежить за станцією`)
         await open(d, 5, stop.signal)
         return 'connected'
       } catch (e) {
@@ -261,7 +267,7 @@ export function createWebBluetoothTransport(): Transport {
         // until it is heard afresh — the picker's scan is what cleared it. So listen for it, as the picker does.
         // Only a refused connect: a lookup that failed on a link that came up says the station is there.
         if (!d.watchAdvertisements || !/Connection attempt failed|no longer in range/i.test(errText(e))) throw e
-        logCb(`Не вдалося (${errText(e)}) — слухаю станцію в ефірі…`)
+        logCb(tr`Не вдалося (${errText(e)}) — слухаю станцію в ефірі…`)
       }
       cancelWait()
       const stop = (waiting = new AbortController()) // letting go meanwhile stops it
@@ -269,12 +275,12 @@ export function createWebBluetoothTransport(): Transport {
       try {
         const rssi = await new Promise<number | null>((resolve, reject) => {
           const timer = setTimeout(() => resolve(null), HEAR_MS)
-          stop.signal.addEventListener('abort', () => (clearTimeout(timer), reject(new Error('скасовано'))), { once: true })
+          stop.signal.addEventListener('abort', () => (clearTimeout(timer), reject(new Error(tr`скасовано`))), { once: true })
           d.addEventListener('advertisementreceived', (ev) => (clearTimeout(timer), resolve((ev as (Event & { rssi?: number }) | undefined)?.rssi ?? NaN)), { once: true })
           d.watchAdvertisements!({ signal: watch.signal }).catch((err) => (clearTimeout(timer), reject(err)))
         })
-        if (rssi === null) throw new Error(`станцію не чути ${HEAR_MS / 1000} с`)
-        logCb(`Чую станцію${Number.isFinite(rssi) ? ` (сигнал ${rssi} dBm)` : ''}, підключаюсь`)
+        if (rssi === null) throw new Error(tr`станцію не чути ${HEAR_MS / 1000} с`)
+        logCb(Number.isFinite(rssi) ? tr`Чую станцію (сигнал ${rssi} dBm), підключаюсь` : tr`Чую станцію, підключаюсь`)
         watch.abort()
         await open(d, 1, stop.signal)
       } finally {

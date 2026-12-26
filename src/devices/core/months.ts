@@ -6,7 +6,7 @@ import { dailyEnergy, stamp, type Point } from './history'
 import { formatDuration } from './runway'
 import type { Station } from './station'
 import { locale } from '../../i18n/lang'
-import { num, plural } from '../../i18n/tr'
+import { num, plural, tr } from '../../i18n/tr'
 
 /**
  * off and rec: minutes without the grid and recorded; out, in and grid (taken from the grid): kWh; hours: the grid kWh by
@@ -113,11 +113,11 @@ export function monthRows(days: Record<string, DayTotals>, base: number | null, 
       return {
         key,
         month: `${name[0].toUpperCase()}${name.slice(1)}${y === new Date(nowMs).getFullYear() ? '' : ` ${y}`}`,
-        days: `записано ${m.n} ${plural(m.n, 'день|дні|днів')}`,
+        days: tr`записано ${m.n} ${plural(m.n, 'день|дні|днів')}`,
         off: formatDuration(m.off),
         out: num(m.out, 2),
         in: num(m.in, 2),
-        cost: base === null ? '—' : `≈ ${num(costOf(m.hours, hourPrices(base, zs)) + m.flat * base, 2)} грн`,
+        cost: base === null ? '—' : tr`≈ ${num(costOf(m.hours, hourPrices(base, zs)) + m.flat * base, 2)} грн`,
       }
     })
 }

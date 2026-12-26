@@ -4,7 +4,7 @@ import { watch } from 'vue'
 import { stamp } from './history'
 import type { Station } from './station'
 import { locale } from '../../i18n/lang'
-import { num } from '../../i18n/tr'
+import { num, tr } from '../../i18n/tr'
 
 /** rated: the capacity on the label, Ah (null until the settings were read); days in time order. */
 export type CapacityLog = { rated: number | null; days: { day: string; ah: number }[] }
@@ -64,6 +64,6 @@ export function capacityTile(log: CapacityLog): { v: string; n: string } | null 
   const first = log.days[0]
   const last = log.days.at(-1)
   if (!first || !last) return null
-  const since = first.ah === last.ah ? `записується з ${date(first.day)}` : `${date(first.day)} було ${num(first.ah)}`
-  return { v: `${num(last.ah)} А·год`, n: [log.rated && `${Math.round((last.ah / log.rated) * 100)} % паспортної`, since].filter(Boolean).join(' · ') }
+  const since = first.ah === last.ah ? tr`записується з ${date(first.day)}` : tr`${date(first.day)} було ${num(first.ah)}`
+  return { v: tr`${num(last.ah)} А·год`, n: [log.rated && tr`${Math.round((last.ah / log.rated) * 100)} % паспортної`, since].filter(Boolean).join(' · ') }
 }

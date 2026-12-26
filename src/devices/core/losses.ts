@@ -2,7 +2,7 @@
 // stretches the site recorded whole (while it is closed nothing is recorded, and nothing is guessed).
 import type { Point } from './history'
 import { formatDuration } from './runway'
-import { num } from '../../i18n/tr'
+import { num, tr } from '../../i18n/tr'
 
 const GAP = 2 * 60_000
 /** Below this a step of the charge (0,1 % is 2 Wh) or a single minute weighs too much to tell a percentage. */
@@ -78,29 +78,32 @@ export const overall = ({ charge, discharge }: Losses) => (told(charge) && told(
 
 /** The card: a tile for each side and for both together, and a note on what it is counted from. */
 export function lossCard({ charge, discharge }: Losses): { stats: { k: string; v: string; n: string }[]; note: string } {
-  const tile = (k: string, s: Side, from: string, to: string, what: [string, string]) =>
+  const tile = (k: string, s: Side, way: (from: string, to: string) => string, few: (seen: string) => string, none: string) =>
     told(s)
-      ? { k, v: `${Math.round(share(s) * 100)} %`, n: `${from} ${kwh(s.inWh)} kWh → ${to} ${kwh(s.outWh)} kWh` }
-      : { k, v: '—', n: s.seen ? `мало даних: сайт бачив ${what[0]} лише ${formatDuration(s.seen)}` : `мало даних: сайт ще не бачив ${what[1]}` }
+      ? { k, v: `${Math.round(share(s) * 100)} %`, n: way(kwh(s.inWh), kwh(s.outWh)) }
+      : { k, v: '—', n: s.seen ? few(formatDuration(s.seen)) : none }
   const both = told(charge) && told(discharge)
   const total = share(charge) * share(discharge)
-  const missing = [!told(charge) && 'зарядку', !told(discharge) && 'відключення'].filter(Boolean).join(' й ')
-  const counted = [told(charge) && `зарядка — ${formatDuration(charge.minutes)}`, told(discharge) && `розряд — ${formatDuration(discharge.minutes)}`].filter(Boolean)
+  const missing =
+    told(charge) ? tr`з’явиться, коли сайт побачить відключення від початку до кінця`
+    : told(discharge) ? tr`з’явиться, коли сайт побачить зарядку від початку до кінця`
+    : tr`з’явиться, коли сайт побачить зарядку й відключення від початку до кінця`
+  const counted = [told(charge) && tr`зарядка — ${formatDuration(charge.minutes)}`, told(discharge) && tr`розряд — ${formatDuration(discharge.minutes)}`].filter(Boolean)
   const how = [
-    !told(charge) && 'Зарядка рахується, коли сайт відкритий і станція підключена, поки вона заряджається.',
-    !told(discharge) && `Розряд${told(charge) ? ' рахується,' : ' —'} коли сайт відкритий під час відключення.`,
+    !told(charge) && tr`Зарядка рахується, коли сайт відкритий і станція підключена, поки вона заряджається.`,
+    !told(discharge) && (told(charge) ? tr`Розряд рахується, коли сайт відкритий під час відключення.` : tr`Розряд — коли сайт відкритий під час відключення.`),
   ].filter(Boolean)
   return {
     stats: [
-      tile('Зарядка', charge, 'з мережі', 'у батарею', ['зарядку', 'зарядки']),
-      tile('Розряд', discharge, 'з батареї', 'приладам', ['відключення', 'відключення']),
+      tile(tr`Зарядка`, charge, (a, b) => tr`з мережі ${a} kWh → у батарею ${b} kWh`, (t) => tr`мало даних: сайт бачив зарядку лише ${t}`, tr`мало даних: сайт ще не бачив зарядки`),
+      tile(tr`Розряд`, discharge, (a, b) => tr`з батареї ${a} kWh → приладам ${b} kWh`, (t) => tr`мало даних: сайт бачив відключення лише ${t}`, tr`мало даних: сайт ще не бачив відключення`),
       both
-        ? { k: 'З мережі до приладів', v: `≈${Math.round(total * 100)} %`, n: `з кожного 1 kWh доходить ~${num(total, 2)} kWh` }
-        : { k: 'З мережі до приладів', v: '—', n: `з’явиться, коли сайт побачить ${missing} від початку до кінця` },
+        ? { k: tr`З мережі до приладів`, v: `≈${Math.round(total * 100)} %`, n: tr`з кожного 1 kWh доходить ~${num(total, 2)} kWh` }
+        : { k: tr`З мережі до приладів`, v: '—', n: missing },
     ],
     note: [
-      `За 7 днів, лише відрізки, які сайт бачив від початку до кінця${counted.length ? `: ${counted.join(', ')}` : ''}.`,
-      ...(both ? ['Чим менше навантаження, тим більша частка йде на саму станцію.'] : how),
+      counted.length ? tr`За 7 днів, лише відрізки, які сайт бачив від початку до кінця: ${counted.join(', ')}.` : tr`За 7 днів, лише відрізки, які сайт бачив від початку до кінця.`,
+      ...(both ? [tr`Чим менше навантаження, тим більша частка йде на саму станцію.`] : how),
     ].join(' '),
   }
 }

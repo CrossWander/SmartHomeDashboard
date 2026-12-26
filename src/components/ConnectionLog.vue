@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useStation } from '../devices/core/stations'
+import { tr } from '../i18n/tr'
 
 defineProps<{ open?: boolean }>()
 const { log } = useStation()
@@ -7,7 +8,7 @@ const { log } = useStation()
 
 <template>
   <details v-if="log.length" class="log" :open="open">
-    <summary>Журнал підключення</summary>
+    <summary>{{ tr`Журнал підключення` }}</summary>
     <ol>
       <li v-for="(line, i) in log" :key="i">{{ line }}</li>
     </ol>

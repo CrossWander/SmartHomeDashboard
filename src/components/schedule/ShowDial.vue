@@ -7,6 +7,7 @@ import { clock, formatDuration } from '../../devices/core/runway'
 import { dayPos, hourCells } from '../scheduleCompact'
 import ShowList from './ShowList.vue'
 import type { ShowProps } from './types'
+import { tr } from '../../i18n/tr'
 
 const props = defineProps<ShowProps>()
 const compact = computed(() => props.size === 'compact')
@@ -40,12 +41,12 @@ const HOURS = [0, 6, 12, 18].map((h) => {
 const say = computed(() => {
   const { day, f, status } = props
   if (tomorrow.value) {
-    if (day.unknown) return { what: 'Завтра', light: '', big: '', then: 'коли повернеться світло — невідомо', tone: '' }
+    if (day.unknown) return { what: tr`Завтра`, light: '', big: '', then: tr`коли повернеться світло — невідомо`, tone: '' }
     const ms = day.outages.reduce((a, o) => a + o.to - o.from, 0)
-    return { what: 'Завтра', light: '', big: ms ? formatDuration(ms / 60_000) : '', then: ms ? 'без світла' : 'без відключень', tone: '' }
+    return { what: tr`Завтра`, light: '', big: ms ? formatDuration(ms / 60_000) : '', then: ms ? tr`без світла` : tr`без відключень`, tone: '' }
   }
   const ok = status.pill?.ok ?? null
-  const then = f.socNow === null ? '' : `${f.socNow} %${ok === null ? '' : ok ? ' · вистачить ✓' : ' · замало ✗'}` // «не вистачить» would not fit inside the ring
+  const then = f.socNow === null ? '' : `${f.socNow} %${ok === null ? '' : ` · ${ok ? tr`вистачить ✓` : tr`замало ✗`}`}` // «не вистачить» would not fit inside the ring
   return { what: status.what, light: status.dark ? 'off' : 'on', big: status.till, then, tone: ok === null ? '' : ok ? 'ok' : 'bad' }
 })
 </script>
@@ -56,13 +57,13 @@ const say = computed(() => {
       <svg :viewBox="compact ? '10 10 280 280' : '0 0 300 300'" aria-hidden="true">
         <path v-for="(p, i) in halves" :key="i" class="half" :class="{ off: p.off, unknown: p.unknown, past: p.past }" :d="p.d"><title>{{ p.title }}</title></path>
         <path v-for="(g, i) in fact" :key="i" class="fact" :class="g.kind" :d="g.d" />
-        <template v-if="!compact"><text v-for="h in HOURS" :key="h.text" :x="h.x" :y="h.y">{{ h.text }}</text></template>
+        <template v-if="!compact"><text v-for="(h, i) in HOURS" :key="i" :x="h.x" :y="h.y">{{ h.text }}</text></template>
         <g v-if="!tomorrow" class="hand" :style="`transform:rotate(${+((dayPos(now, day.start) / 100) * 360).toFixed(2)}deg)`">
           <line x1="150" x2="150" :y1="150 + ring.hand[0]" :y2="150 + ring.hand[1]" />
           <circle v-if="!compact" cx="150" :cy="150 + ring.hand[1]" r="4.5" />
         </g>
       </svg>
-      <div v-if="compact" class="mid"><span>зараз</span><b>{{ clock(new Date(now)) }}</b></div>
+      <div v-if="compact" class="mid"><span>{{ tr`зараз` }}</span><b>{{ clock(new Date(now)) }}</b></div>
       <div v-else class="mid">
         <span class="what" :class="say.light">{{ say.what }}</span> <b v-if="say.big" :class="{ long: say.big.length > 8 }">{{ say.big }}</b> <span class="then" :class="say.tone">{{ say.then }}</span>
       </div>

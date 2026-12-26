@@ -6,6 +6,7 @@ import { useStations } from '../devices/core/stations'
 import { arcPath } from '../devices/fossibot/flow'
 import { flowView } from './flowView'
 import { useAddStation } from './useAddStation'
+import { tr } from '../i18n/tr'
 
 defineProps<{ mode: 'simple' | 'detail' }>()
 const stations = useStations()
@@ -42,16 +43,16 @@ const ICON = {
 <template>
   <section class="devices" aria-labelledby="dev-h">
     <div>
-      <h2 id="dev-h">Пристрої · {{ cards.length }}</h2>
+      <h2 id="dev-h">{{ tr`Пристрої · ${cards.length}` }}</h2>
       <!-- Both texts in one cell, the other mode's hidden: the line keeps its height, so switching the mode does not move the cards. -->
       <div class="hint">
-        <span :class="{ off: mode !== 'simple' }">Потрібні всі цифри? Увімкніть «Деталі» угорі.</span>
-        <span :class="{ off: mode !== 'detail' }">Показано всі цифри. Менше — вимкніть «Деталі» угорі.</span>
+        <span :class="{ off: mode !== 'simple' }">{{ tr`Потрібні всі цифри? Увімкніть «Деталі» угорі.` }}</span>
+        <span :class="{ off: mode !== 'detail' }">{{ tr`Показано всі цифри. Менше — вимкніть «Деталі» угорі.` }}</span>
       </div>
     </div>
 
     <div class="group">
-      <h3>Енергія <span>{{ cards.length }}</span></h3>
+      <h3>{{ tr`Енергія` }} <span>{{ cards.length }}</span></h3>
       <div class="cards">
         <a v-for="d in cards" :key="stations.list.value.indexOf(d.st)" class="device" :href="d.href" @click="stations.select(d.st)">
           <div class="who">
@@ -65,7 +66,7 @@ const ICON = {
           <div>
             <div v-if="d.status" class="mini" :class="{ faded: !d.live }">
               <!-- «Дуги впритул»: the arcs hug the ring, no track behind them — an empty track read as a second ring. -->
-              <svg viewBox="0 0 96 96" role="img" :aria-label="`Заряд ${Math.round(d.status.soc)} %; вхід ${d.status.inTotal} W; вихід ${d.status.outTotal} W`">
+              <svg viewBox="0 0 96 96" role="img" :aria-label="tr`Заряд ${Math.round(d.status.soc)} %; вхід ${d.status.inTotal} W; вихід ${d.status.outTotal} W`">
                 <circle cx="48" cy="48" r="34" stroke="var(--line)" stroke-width="9" fill="none" />
                 <circle cx="48" cy="48" r="34" :stroke="ringColor(d.status.soc)" stroke-width="9" fill="none" stroke-linecap="round" :stroke-dasharray="dash(d.status.soc)" transform="rotate(-90 48 48)" />
                 <path v-if="d.status.inTotal > 0" :d="arcPath(d.status.inTotal, 'in', ARC)!" stroke="var(--info-fill)" stroke-width="5" stroke-linecap="round" fill="none" />
@@ -73,29 +74,29 @@ const ICON = {
                 <text x="48" y="54.5" text-anchor="middle" class="pct">{{ Math.round(d.status.soc) }}%</text>
               </svg>
               <div class="flows">
-                <span :class="{ in: d.status.inTotal > 0 }">Вхід <b>{{ d.status.inTotal }} W</b></span>
-                <span :class="{ out: d.status.outTotal > 0 }">Вихід <b>{{ d.status.outTotal }} W</b></span>
+                <span :class="{ in: d.status.inTotal > 0 }">{{ tr`Вхід` }} <b>{{ d.status.inTotal }} W</b></span>
+                <span :class="{ out: d.status.outTotal > 0 }">{{ tr`Вихід` }} <b>{{ d.status.outTotal }} W</b></span>
               </div>
             </div>
             <div v-else class="value">{{ d.value }}</div>
             <div class="note">{{ d.note }}</div>
           </div>
           <div v-if="mode === 'detail' && (d.details.length || d.tech)" class="details">
-            <div v-for="r in d.details" :key="r.k"><span>{{ r.k }}</span><span>{{ r.v }}</span></div>
+            <div v-for="(r, i) in d.details" :key="i"><span>{{ r.k }}</span><span>{{ r.v }}</span></div>
             <div v-if="d.tech" class="tech">{{ d.tech }}</div>
           </div>
           <div class="foot">
-            <span v-if="d.lock" class="lock"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>Лише перегляд</span>
+            <span v-if="d.lock" class="lock"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>{{ tr`Лише перегляд` }}</span>
             <svg class="go" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
           </div>
         </a>
         <div class="device add">
           <button type="button" class="ghost" :disabled="adding" @click="add">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>Додати станцію
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>{{ tr`Додати станцію` }}
           </button>
-          <p class="note">{{ addError || (cards.length ? 'Ще одна станція поруч — виберіть її у списку Bluetooth. У кожної своя історія.' : 'Станція поруч — виберіть її у списку Bluetooth.') }}</p>
+          <p class="note">{{ addError || (cards.length ? tr`Ще одна станція поруч — виберіть її у списку Bluetooth. У кожної своя історія.` : tr`Станція поруч — виберіть її у списку Bluetooth.`) }}</p>
         </div>
-        <div class="device later">Інвертор, батарея дому, розетки й інші пристрої з’являться тут після підключення Home Assistant — такою самою карткою.</div>
+        <div class="device later">{{ tr`Інвертор, батарея дому, розетки й інші пристрої з’являться тут після підключення Home Assistant — такою самою карткою.` }}</div>
       </div>
     </div>
   </section>

@@ -5,6 +5,7 @@ import { computed } from 'vue'
 import { useScenarioCtx } from '../devices/core/overview'
 import { known, ruleState, useScenarios, type Rule } from '../devices/core/scenarios'
 import { useStation } from '../devices/core/stations'
+import { tr } from '../i18n/tr'
 
 defineProps<{ mode: 'simple' | 'detail' }>()
 const { rules, firedAt, since } = useScenarios()
@@ -13,15 +14,15 @@ const id = useStation().id // when the rules last fired and since when they hold
 
 // The words around the row's number; field: which number it has, if any.
 const ROW: Record<string, { before: string; after?: string; field?: 'pct' | 'min'; max?: number }> = {
-  fault: { before: 'Станція повідомила про помилку' },
-  low: { before: 'Заряд станції нижче', after: '%', field: 'pct', max: 100 },
-  'grid-lost': { before: 'Зникло світло' },
-  'grid-back': { before: 'Повернулося світло — мережа є', after: 'хв поспіль', field: 'min', max: 1440 },
-  charged: { before: 'Станцію заряджено до межі' },
-  short: { before: 'Станція не дотягне до світла за графіком' },
-  'outage-soon': { before: 'За', after: 'хв за графіком зникне світло', field: 'min', max: 1440 },
-  'sockets-idle': { before: 'Розетки ввімкнені, але нічого не беруть', after: 'хв поспіль', field: 'min', max: 1440 },
-  link: { before: 'Немає зв’язку зі станцією', after: 'хв', field: 'min', max: 1440 },
+  fault: { before: tr`Станція повідомила про помилку` },
+  low: { before: tr`Заряд станції нижче`, after: '%', field: 'pct', max: 100 },
+  'grid-lost': { before: tr`Зникло світло` },
+  'grid-back': { before: tr`Повернулося світло — мережа є`, after: tr`хв поспіль`, field: 'min', max: 1440 },
+  charged: { before: tr`Станцію заряджено до межі` },
+  short: { before: tr`Станція не дотягне до світла за графіком` },
+  'outage-soon': { before: tr`За`, after: tr`хв за графіком зникне світло`, field: 'min', max: 1440 },
+  'sockets-idle': { before: tr`Розетки ввімкнені, але нічого не беруть`, after: tr`хв поспіль`, field: 'min', max: 1440 },
+  link: { before: tr`Немає зв’язку зі станцією`, after: tr`хв`, field: 'min', max: 1440 },
 }
 const cond = (r: Rule) => r.when[0] as unknown as Record<string, number | ''>
 const label = (r: Rule) => {
@@ -44,9 +45,9 @@ const rows = computed(() => rules.value.map((r) => ({ r, row: ROW[r.id], ok: kno
           <span v-if="tail(row.after)">{{ tail(row.after) }}</span>
         </div>
         <div v-else class="t">{{ label(r) }}</div>
-        <div v-if="!ok" class="st bad" role="status">Вкажіть число від 0 до {{ row.max }} — інакше не спрацює.</div>
+        <div v-if="!ok" class="st bad" role="status">{{ tr`Вкажіть число від 0 до ${row.max} — інакше не спрацює.` }}</div>
         <div v-else class="st" :class="st.tone">{{ st.text }}</div>
-        <div v-if="mode === 'detail'" class="id">{{ r.id }} · {{ JSON.stringify(r.when[0]) }} · не частіше разу на {{ r.everyMin || 0 }} хв</div>
+        <div v-if="mode === 'detail'" class="id">{{ tr`${r.id} · ${JSON.stringify(r.when[0])} · не частіше разу на ${r.everyMin || 0} хв` }}</div>
       </div>
       <button type="button" class="switch" role="switch" :aria-checked="r.on" :aria-label="label(r)" @click="r.on = !r.on"></button>
     </div>

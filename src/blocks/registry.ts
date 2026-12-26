@@ -33,6 +33,7 @@ import WallFlow from '../components/wall/WallFlow.vue'
 import WallHeadline from '../components/wall/WallHeadline.vue'
 import WallSchedule from '../components/wall/WallSchedule.vue'
 import type { Choice, OptionKey, Width } from './layout'
+import { tr } from '../i18n/tr'
 
 /** A choice edit mode offers over a block: its values, each with a line on what it is. */
 export type BlockOption = { key: OptionKey; title: string; values: { id: string; title: string; about: string }[] }
@@ -85,11 +86,11 @@ const withMode = ({ mode }: { mode: 'simple' | 'detail' }) => ({ mode })
 export const BLOCKS: Record<string, BlockDef> = Object.fromEntries(
   (
     [
-      { id: 'now', title: 'Зараз', about: 'Чи є світло, сонце, споживання й заряд усіх станцій', component: NowCard, station: false, widths: HALF, sizes: sizes(8, 12), props: withMode },
-      { id: 'attention', title: 'Потребує уваги', about: 'Що зі станціями потребує уваги; коли нічого — не видно', component: AttentionCard, station: false, widths: ANY, sizes: sizes(4, 6, 12) },
+      { id: 'now', title: tr`Зараз`, about: tr`Чи є світло, сонце, споживання й заряд усіх станцій`, component: NowCard, station: false, widths: HALF, sizes: sizes(8, 12), props: withMode },
+      { id: 'attention', title: tr`Потребує уваги`, about: tr`Що зі станціями потребує уваги; коли нічого — не видно`, component: AttentionCard, station: false, widths: ANY, sizes: sizes(4, 6, 12) },
       {
-        id: 'schedule', title: 'Графік відключень', about: 'Графік ДТЕК і заряд станцій по годинах', component: ScheduleBlock, station: false, widths: HALF, props: ({ stations }) => ({ stations, askQueue: true }),
-        options: [{ key: 'show', title: 'Показ', values: SHOWS }, { key: 'size', title: 'Вигляд', values: SIZES }, { key: 'calm', title: 'Спокійний день', values: PICTURES }],
+        id: 'schedule', title: tr`Графік відключень`, about: tr`Графік ДТЕК і заряд станцій по годинах`, component: ScheduleBlock, station: false, widths: HALF, props: ({ stations }) => ({ stations, askQueue: true }),
+        options: [{ key: 'show', title: tr`Показ`, values: SHOWS }, { key: 'size', title: tr`Вигляд`, values: SIZES }, { key: 'calm', title: tr`Спокійний день`, values: PICTURES }],
         choice: { show: 'rows', size: 'full', calm: 'none' },
         // Folded, as it is until the user unfolds it, it would look the same whatever they pick.
         picked: () => (scheduleFolded.value = false),
@@ -99,31 +100,31 @@ export const BLOCKS: Record<string, BlockDef> = Object.fromEntries(
         grows: (c) => c.show !== 'list' && c.show !== 'strip',
         folded: (c) => c.size !== 'compact' && scheduleFolded.value,
       },
-      { id: 'devices', title: 'Пристрої', about: 'Картки всіх станцій', component: DevicesSection, station: false, widths: ANY, sizes: sizes(6, 8, 12), props: withMode },
-      { id: 'scenarios', title: 'Сценарії', about: 'Головні сповіщення плитками: увімкнути чи вимкнути дотиком', component: ScenarioTiles, station: false, widths: THIRD, sizes: sizes(4, 6, 12) },
-      { id: 'battery', title: 'Заряд батареї', about: 'Заряд шкалою, на скільки вистачить, вхід, вихід і межа', component: BatteryDial, station: true, needsReading: true, widths: ANY, sizes: [{ w: 3 }, { w: 4, h: 13 }, { w: 6, h: 14 }], grows: () => true },
-      { id: 'flow', title: 'Потоки енергії', about: 'Схема потоків енергії станції', component: StationFlowBlock, station: true, needsReading: true, widths: ANY, sizes: sizes(4, 8, 12) },
-      { id: 'ports', title: 'Виходи', about: 'Розетки, USB, 12 V і лампа: що увімкнено і скільки бере', component: PortsCard, station: true, needsReading: true, widths: ANY, sizes: sizes(3, 4, 6) },
-      { id: 'outages', title: 'Відключення', about: 'Останні відключення, які бачила станція', component: OutagesCard, station: true, widths: ANY, sizes: sizes(3, 4, 6) },
-      { id: 'glossary', title: 'Словничок', about: 'Що означають слова на сторінці станції', component: Glossary, station: false, widths: ANY, sizes: sizes(4, 8, 12) },
-      { id: 'detailPanel', title: 'Панель показників', about: 'Заряд, вхід, вихід, напруга — плитками', component: DetailPanelBlock, station: true, needsReading: true, widths: WIDE, sizes: sizes(4, 8, 12) },
-      { id: 'stationChart', title: 'Графік станції', about: 'Графік заряду й потужності', component: StationChart, station: true, widths: ANY, sizes: [{ w: 6 }, { w: 8, h: 16 }, { w: 12, h: 20 }], grows: () => true },
-      { id: 'metrics', title: 'Показники', about: 'Таблиця показників станції', component: MetricsTable, station: true, needsReading: true, widths: HALF, sizes: sizes(6, 8, 12), props: () => ({ compact: true }) },
-      { id: 'connection', title: 'Підключення', about: 'Стан Bluetooth-зв’язку зі станцією', component: ConnectionInfo, station: true, widths: ANY, sizes: sizes(3, 4, 6) },
-      { id: 'stationSettings', title: 'Налаштування станції', about: 'Межа заряду, таймери — лише читання', component: StationSettingsCard, station: true, widths: ANY, sizes: sizes(3, 4, 6) },
-      { id: 'events', title: 'Події', about: 'Події станції за добу', component: EventsCard, station: true, widths: ANY, sizes: sizes(3, 4, 6) },
-      { id: 'energyToday', title: 'Енергія сьогодні', about: 'Скільки станція віддала й прийняла сьогодні', component: EnergyToday, station: true, widths: ANY, sizes: sizes(3, 4, 6) },
-      { id: 'energyWeek', title: 'Енергія за тиждень', about: 'Енергія станції по днях тижня', component: EnergyWeek, station: true, widths: THIRD, sizes: [{ w: 4 }, { w: 8, h: 16 }, { w: 12, h: 18 }] },
-      { id: 'energyMonths', title: 'Енергія по місяцях', about: 'Підсумки станції по місяцях', component: EnergyMonths, station: true, widths: THIRD, sizes: sizes(6, 8, 12) },
-      { id: 'energyLosses', title: 'Втрати за тиждень', about: 'Що станція витратила сама на себе', component: EnergyLosses, station: true, widths: HALF, sizes: sizes(6, 8, 12) },
-      { id: 'energyCost', title: 'Вартість зарядки', about: 'Ціна зарядки від мережі, тариф і зони', component: EnergyCost, station: true, widths: ANY, sizes: sizes(3, 4, 6) },
-      { id: 'energyBattery', title: 'Батарея', about: 'Цикли й ємність батареї станції', component: EnergyBattery, station: true, widths: HALF, sizes: sizes(6, 8, 12) },
+      { id: 'devices', title: tr`Пристрої`, about: tr`Картки всіх станцій`, component: DevicesSection, station: false, widths: ANY, sizes: sizes(6, 8, 12), props: withMode },
+      { id: 'scenarios', title: tr`Сценарії`, about: tr`Головні сповіщення плитками: увімкнути чи вимкнути дотиком`, component: ScenarioTiles, station: false, widths: THIRD, sizes: sizes(4, 6, 12) },
+      { id: 'battery', title: tr`Заряд батареї`, about: tr`Заряд шкалою, на скільки вистачить, вхід, вихід і межа`, component: BatteryDial, station: true, needsReading: true, widths: ANY, sizes: [{ w: 3 }, { w: 4, h: 13 }, { w: 6, h: 14 }], grows: () => true },
+      { id: 'flow', title: tr`Потоки енергії`, about: tr`Схема потоків енергії станції`, component: StationFlowBlock, station: true, needsReading: true, widths: ANY, sizes: sizes(4, 8, 12) },
+      { id: 'ports', title: tr`Виходи`, about: tr`Розетки, USB, 12 V і лампа: що увімкнено і скільки бере`, component: PortsCard, station: true, needsReading: true, widths: ANY, sizes: sizes(3, 4, 6) },
+      { id: 'outages', title: tr`Відключення`, about: tr`Останні відключення, які бачила станція`, component: OutagesCard, station: true, widths: ANY, sizes: sizes(3, 4, 6) },
+      { id: 'glossary', title: tr`Словничок`, about: tr`Що означають слова на сторінці станції`, component: Glossary, station: false, widths: ANY, sizes: sizes(4, 8, 12) },
+      { id: 'detailPanel', title: tr`Панель показників`, about: tr`Заряд, вхід, вихід, напруга — плитками`, component: DetailPanelBlock, station: true, needsReading: true, widths: WIDE, sizes: sizes(4, 8, 12) },
+      { id: 'stationChart', title: tr`Графік станції`, about: tr`Графік заряду й потужності`, component: StationChart, station: true, widths: ANY, sizes: [{ w: 6 }, { w: 8, h: 16 }, { w: 12, h: 20 }], grows: () => true },
+      { id: 'metrics', title: tr`Показники`, about: tr`Таблиця показників станції`, component: MetricsTable, station: true, needsReading: true, widths: HALF, sizes: sizes(6, 8, 12), props: () => ({ compact: true }) },
+      { id: 'connection', title: tr`Підключення`, about: tr`Стан Bluetooth-зв’язку зі станцією`, component: ConnectionInfo, station: true, widths: ANY, sizes: sizes(3, 4, 6) },
+      { id: 'stationSettings', title: tr`Налаштування станції`, about: tr`Межа заряду, таймери — лише читання`, component: StationSettingsCard, station: true, widths: ANY, sizes: sizes(3, 4, 6) },
+      { id: 'events', title: tr`Події`, about: tr`Події станції за добу`, component: EventsCard, station: true, widths: ANY, sizes: sizes(3, 4, 6) },
+      { id: 'energyToday', title: tr`Енергія сьогодні`, about: tr`Скільки станція віддала й прийняла сьогодні`, component: EnergyToday, station: true, widths: ANY, sizes: sizes(3, 4, 6) },
+      { id: 'energyWeek', title: tr`Енергія за тиждень`, about: tr`Енергія станції по днях тижня`, component: EnergyWeek, station: true, widths: THIRD, sizes: [{ w: 4 }, { w: 8, h: 16 }, { w: 12, h: 18 }] },
+      { id: 'energyMonths', title: tr`Енергія по місяцях`, about: tr`Підсумки станції по місяцях`, component: EnergyMonths, station: true, widths: THIRD, sizes: sizes(6, 8, 12) },
+      { id: 'energyLosses', title: tr`Втрати за тиждень`, about: tr`Що станція витратила сама на себе`, component: EnergyLosses, station: true, widths: HALF, sizes: sizes(6, 8, 12) },
+      { id: 'energyCost', title: tr`Вартість зарядки`, about: tr`Ціна зарядки від мережі, тариф і зони`, component: EnergyCost, station: true, widths: ANY, sizes: sizes(3, 4, 6) },
+      { id: 'energyBattery', title: tr`Батарея`, about: tr`Цикли й ємність батареї станції`, component: EnergyBattery, station: true, widths: HALF, sizes: sizes(6, 8, 12) },
       // The wall's own: their text grows with the block, so they are only for the wall.
-      { id: 'wallClock', title: 'Годинник', about: 'Час і дата великими цифрами', component: WallClock, station: false, widths: ANY, screens: ['wall'] },
-      { id: 'wallHeadline', title: 'Заголовок', about: 'Є світло чи ні — одним рядком', component: WallHeadline, station: false, widths: ANY, screens: ['wall'] },
-      { id: 'wallCharge', title: 'Заряд і час', about: 'Заряд кожної станції і на скільки його вистачить', component: WallCharge, station: false, widths: ANY, screens: ['wall'] },
-      { id: 'wallFlow', title: 'Потоки', about: 'Скільки станції віддають і отримують, коли світло за графіком', component: WallFlow, station: false, widths: ANY, screens: ['wall'] },
-      { id: 'wallSchedule', title: 'Світло по годинах', about: 'Доба стовпчиками: заряд, відключення і найближча проблема', component: WallSchedule, station: false, widths: ANY, screens: ['wall'] },
+      { id: 'wallClock', title: tr`Годинник`, about: tr`Час і дата великими цифрами`, component: WallClock, station: false, widths: ANY, screens: ['wall'] },
+      { id: 'wallHeadline', title: tr`Заголовок`, about: tr`Є світло чи ні — одним рядком`, component: WallHeadline, station: false, widths: ANY, screens: ['wall'] },
+      { id: 'wallCharge', title: tr`Заряд і час`, about: tr`Заряд кожної станції і на скільки його вистачить`, component: WallCharge, station: false, widths: ANY, screens: ['wall'] },
+      { id: 'wallFlow', title: tr`Потоки`, about: tr`Скільки станції віддають і отримують, коли світло за графіком`, component: WallFlow, station: false, widths: ANY, screens: ['wall'] },
+      { id: 'wallSchedule', title: tr`Світло по годинах`, about: tr`Доба стовпчиками: заряд, відключення і найближча проблема`, component: WallSchedule, station: false, widths: ANY, screens: ['wall'] },
     ] satisfies BlockDef[]
   ).map((b) => [b.id, b]),
 )

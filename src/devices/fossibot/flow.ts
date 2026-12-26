@@ -2,7 +2,7 @@
 import { storedKWh } from '../core/energy'
 import { CAPACITY_WH, acOutW, dcOutW } from './energy'
 import type { Status } from './protocol'
-import { num } from '../../i18n/tr'
+import { num, tr } from '../../i18n/tr'
 
 export interface FlowPart {
   label: string
@@ -33,14 +33,14 @@ export function flowOf(s: Status, limit = 100): Flow {
   const gridOn = s.gridHz > 0 || s.acIn > 0
 
   const full = s.gridHz > 0 && s.soc >= limit && !s.balancing
-  const offOn = (v: boolean) => (v ? 'увімкнено' : 'вимкнено')
+  const offOn = (v: boolean) => (v ? tr`увімкнено` : tr`вимкнено`)
   return {
-    grid: { label: 'Мережа', short: 'Мережа', on: gridOn, text: s.acIn > 0 ? `${s.acIn} W` : gridOn ? 'є' : 'немає', live: s.acIn > 0 },
-    solar: { label: 'Сонце', short: 'Сонце', on: s.dcIn > 0, text: s.dcIn > 0 ? `${s.dcIn} W` : 'немає', live: s.dcIn > 0 },
+    grid: { label: tr`Мережа`, short: tr`Мережа`, on: gridOn, text: s.acIn > 0 ? `${s.acIn} W` : gridOn ? tr`є` : tr`немає`, live: s.acIn > 0 },
+    solar: { label: tr`Сонце`, short: tr`Сонце`, on: s.dcIn > 0, text: s.dcIn > 0 ? `${s.dcIn} W` : tr`немає`, live: s.dcIn > 0 },
     outputs: [
-      { label: 'Розетки 230 V', short: 'Розетки', on: s.outputs.ac, text: ac !== null ? `${ac} W` : offOn(s.outputs.ac), live: s.outputs.ac && ac !== 0 },
-      { label: 'USB', short: 'USB', on: s.outputs.usb, text: s.outputs.usb ? `${usb} W` : 'вимкнено', live: s.outputs.usb && usb > 0 },
-      { label: 'Вихід 12 V', short: '12 V', on: s.outputs.dc, text: offOn(s.outputs.dc), live: s.outputs.dc && dcOutW(s) > 2 }, // a couple of W is rounding
+      { label: tr`Розетки 230 V`, short: tr`Розетки`, on: s.outputs.ac, text: ac !== null ? `${ac} W` : offOn(s.outputs.ac), live: s.outputs.ac && ac !== 0 },
+      { label: 'USB', short: 'USB', on: s.outputs.usb, text: s.outputs.usb ? `${usb} W` : tr`вимкнено`, live: s.outputs.usb && usb > 0 },
+      { label: tr`Вихід 12 V`, short: '12 V', on: s.outputs.dc, text: offOn(s.outputs.dc), live: s.outputs.dc && dcOutW(s) > 2 }, // a couple of W is rounding
     ],
     soc: Math.round(s.soc),
     kwh: num(storedKWh(s.soc, CAPACITY_WH), 2),
@@ -52,7 +52,7 @@ export function flowOf(s: Status, limit = 100): Flow {
 
 /** The flows in words, for who does not see the drawing. */
 export const flowSentence = (f: Flow): string =>
-  `Мережа: ${f.grid.text}; сонце: ${f.solar.text}; заряд ${f.soc} %; ` + f.outputs.map((o) => `${o.label}: ${o.text}`).join('; ')
+  [tr`Мережа: ${f.grid.text}; сонце: ${f.solar.text}; заряд ${f.soc} %`, ...f.outputs.map((o) => `${o.label}: ${o.text}`)].join('; ')
 
 // The "Дуги" view: input on the left of the ring, output on the right; a half circle is 2400 W (the F2400's output).
 const MAX_W = 2400

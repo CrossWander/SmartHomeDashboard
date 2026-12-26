@@ -6,6 +6,7 @@ import { computed } from 'vue'
 import { bandsOf, dayEndOf, dayPos } from '../scheduleCompact'
 import FactStrip from './FactStrip.vue'
 import type { ShowProps } from './types'
+import { tr } from '../../i18n/tr'
 
 /**
  * charged: the picture's height is the charge, so it gets the scale and the limit; otherwise it is rows, as tall as they are.
@@ -13,14 +14,14 @@ import type { ShowProps } from './types'
  * gutter: px left of the hours for the names of the rows; say: the picture's numbers, for a screen reader.
  */
 const props = defineProps<ShowProps & { charged?: boolean; thread?: boolean; gutter?: number; say?: string }>()
-const UNKNOWN = 'Коли повернеться світло — невідомо'
+const UNKNOWN = tr`Коли повернеться світло — невідомо`
 const pos = (t: number) => dayPos(t, props.day.start)
 const named = computed(() => props.size !== 'compact')
 const isToday = computed(() => props.now >= props.day.start && props.now < dayEndOf(props.day.start))
 const hour = computed(() => new Date(props.now).getHours())
 const drawn = computed(() => {
-  const outages = [props.day.unknown && UNKNOWN, ...props.day.outages.map((o) => o.title)].filter(Boolean).join(', ') || 'Відключень немає'
-  return [`${props.day.label} по годинах. ${outages}.`, named.value && props.say].filter(Boolean).join(' ')
+  const outages = [props.day.unknown && UNKNOWN, ...props.day.outages.map((o) => o.title)].filter(Boolean).join(', ') || tr`Відключень немає`
+  return [tr`${props.day.label} по годинах. ${outages}.`, named.value && props.say].filter(Boolean).join(' ')
 })
 // A title, in two lines, takes three hours of the narrowest card that has them over the bands.
 const outages = computed(() => bandsOf(props.day))
@@ -30,15 +31,15 @@ const hours = computed(() => (named.value ? Array.from({ length: 24 }, (_, h) =>
 <template>
   <div class="day" :class="{ named, charged, thread, near: outages.near, none: !day.outages.length && !day.unknown, long: nowTag.length > 24 }" :style="{ '--x': pos(now) / 100, '--g': gutter && `${gutter}px` }">
     <p v-if="named && day.unknown" class="line unknown" aria-hidden="true">{{ UNKNOWN }}</p>
-    <p v-if="named && day.outages.length" class="line" aria-hidden="true">Без світла {{ outages.line }}</p>
+    <p v-if="named && day.outages.length" class="line" aria-hidden="true">{{ tr`Без світла ${outages.line}` }}</p>
     <div class="plot" role="img" :aria-label="drawn" :data-grows="charged ? '' : undefined">
       <template v-if="named && charged">
-        <i v-for="v in [0, 50, 100]" :key="v" class="rule" :style="{ bottom: `${v}%` }"><span>{{ v }}</span></i>
+        <i v-for="(v, i) in [0, 50, 100]" :key="i" class="rule" :style="{ bottom: `${v}%` }"><span>{{ v }}</span></i>
       </template>
-      <i v-if="named && day.unknown" class="band unknown" :style="{ left: 0, width: `${pos(day.unknown.to)}%` }"><span class="title">Невідомо</span></i>
+      <i v-if="named && day.unknown" class="band unknown" :style="{ left: 0, width: `${pos(day.unknown.to)}%` }"><span class="title">{{ tr`Невідомо` }}</span></i>
       <template v-if="named || charged">
         <i v-for="b in outages.bands" :key="b.from" class="band" :style="{ left: `${b.from}%`, width: `${b.to - b.from}%` }">
-          <span v-if="named" class="title" :class="{ last: b.last }">{{ b.times ? `Без світла\n${b.times}` : b.title }}</span>
+          <span v-if="named" class="title" :class="{ last: b.last }">{{ b.times ? tr`Без світла\n${b.times}` : b.title }}</span>
         </i>
       </template>
       <slot />

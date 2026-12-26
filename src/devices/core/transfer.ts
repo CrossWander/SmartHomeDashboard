@@ -1,17 +1,18 @@
 // The settings, not the history, from one device to another as a link (or its QR code): the same scenarios, queue,
 // tariff, station names, flow view and mode on the phone as on the computer. The data rides after «#», so it never
 // reaches the server.
+import { tr } from '../../i18n/tr'
 export const LINK = '#settings='
 // Each setting with what the question before applying calls it.
 const WHAT: Record<string, string> = {
-  'smd-scenarios': 'сценарії',
-  'smd-queue': 'чергу',
-  'smd-tariff': 'тариф',
-  'smd-tariff-zones': 'зони тарифу',
-  'smd-station-names': 'назви станцій',
-  'smd-flow-view': 'вигляд схеми',
-  'smd-mode': 'режим',
-  'smd-layout': 'розкладку',
+  'smd-scenarios': tr`сценарії`,
+  'smd-queue': tr`чергу`,
+  'smd-tariff': tr`тариф`,
+  'smd-tariff-zones': tr`зони тарифу`,
+  'smd-station-names': tr`назви станцій`,
+  'smd-flow-view': tr`вигляд схеми`,
+  'smd-mode': tr`режим`,
+  'smd-layout': tr`розкладку`,
 }
 const SETTINGS = Object.keys(WHAT)
 export type Settings = Record<string, string>
@@ -82,10 +83,10 @@ export function settingsQuestion(s: Settings, get: (key: string) => string | nul
   const replaced = SETTINGS.filter((k) => k in s && s[k] !== here(k))
   const unset = SETTINGS.filter((k) => !(k in s) && get(k) !== null)
   const what = [
-    ...(replaced.length ? [`Замінить: ${list(replaced)}.`] : []),
-    ...(unset.length ? [`Скине до початкових, як на тому пристрої: ${list(unset)}.`] : []),
+    ...(replaced.length ? [tr`Замінить: ${list(replaced)}.`] : []),
+    ...(unset.length ? [tr`Скине до початкових, як на тому пристрої: ${list(unset)}.`] : []),
   ]
-  return ['Застосувати налаштування з іншого пристрою?', ...(what.length ? what : ['Тут уже такі самі — нічого не зміниться.']), 'Історія лишиться.'].join('\n')
+  return [tr`Застосувати налаштування з іншого пристрою?`, ...(what.length ? what : [tr`Тут уже такі самі — нічого не зміниться.`]), tr`Історія лишиться.`].join('\n')
 }
 
 /** This device's settings become the link's: one the other device has not set is unset here too. */

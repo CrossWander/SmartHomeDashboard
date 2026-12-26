@@ -8,6 +8,7 @@ import { when } from '../devices/core/scenarios'
 import type { BatteryDraw } from '../devices/core/energy'
 import { flowOf } from '../devices/fossibot/flow'
 import type { Status } from '../devices/fossibot/protocol'
+import { tr } from '../i18n/tr'
 
 const LONG = 48 * 60
 
@@ -50,25 +51,25 @@ export function useRunway(p: { status: Status; stale?: boolean; asOf?: number | 
     const s = p.status
     if (p.stale && p.asOf) {
       const today = new Date(p.asOf).toDateString() === new Date().toDateString()
-      return { lost: true, text: `Зв’язку зі станцією немає — це дані${today ? ` на ${clock(new Date(p.asOf))}` : `, отримані ${when(p.asOf, Date.now())}`}.` }
+      return { lost: true, text: today ? tr`Зв’язку зі станцією немає — це дані на ${clock(new Date(p.asOf))}.` : tr`Зв’язку зі станцією немає — це дані, отримані ${when(p.asOf, Date.now())}.` }
     }
-    if (r.kind === 'discharging') return { lost: false, text: `${r.minutesLeft <= LONG ? `ще ${formatDuration(r.minutesLeft)}, якщо` : 'Якщо'} споживання не зміниться` }
+    if (r.kind === 'discharging') return { lost: false, text: r.minutesLeft <= LONG ? tr`ще ${formatDuration(r.minutesLeft)}, якщо споживання не зміниться` : tr`Якщо споживання не зміниться` }
     if (r.kind === 'charging')
-      return { lost: false, text: r.balancing ? `ще ~${formatDuration(r.minutesToFull)}, бере ${s.inTotal} W` : `ще ${formatDuration(r.minutesToFull)}, заряджання ${s.inTotal} W` }
-    if (grid.value) return { lost: false, text: 'Мережа є — прилади живляться від мережі.' }
-    if (s.outTotal) return { lost: false, text: 'Вхід покриває споживання — батарея не розряджається.' }
-    return { lost: false, text: 'Станція нічого не віддає й не заряджається.' }
+      return { lost: false, text: r.balancing ? tr`ще ~${formatDuration(r.minutesToFull)}, бере ${s.inTotal} W` : tr`ще ${formatDuration(r.minutesToFull)}, заряджання ${s.inTotal} W` }
+    if (grid.value) return { lost: false, text: tr`Мережа є — прилади живляться від мережі.` }
+    if (s.outTotal) return { lost: false, text: tr`Вхід покриває споживання — батарея не розряджається.` }
+    return { lost: false, text: tr`Станція нічого не віддає й не заряджається.` }
   })
   // The queue whose schedule gave the time, while nothing is typed: the field says where it came from.
   const scheduled = computed(() => (returnIsScheduled(clockNow.value) ? useSchedule().queue.value : ''))
   const state = computed(() => {
     const f = flowOf(p.status, p.limit)
-    if (p.stale) return { text: 'Немає зв’язку', tone: 'muted' }
+    if (p.stale) return { text: tr`Немає зв’язку`, tone: 'muted' }
     // Says the same as the heading: a few watts from the battery are still «Від батареї», and the sun carrying the load is not «Без навантаження».
-    if (f.net < -4 || runway.value.kind === 'discharging') return { text: 'Від батареї', tone: 'warn' }
-    if (f.net > 4) return { text: p.status.balancing ? 'Вирівнює комірки' : 'Заряджається', tone: 'info' }
-    if (f.grid.on) return { text: 'Від мережі', tone: 'ok' }
-    return f.solar.on && f.outW > 0 ? { text: 'Від сонця', tone: 'ok' } : { text: 'Без навантаження', tone: 'muted' }
+    if (f.net < -4 || runway.value.kind === 'discharging') return { text: tr`Від батареї`, tone: 'warn' }
+    if (f.net > 4) return { text: p.status.balancing ? tr`Вирівнює комірки` : tr`Заряджається`, tone: 'info' }
+    if (f.grid.on) return { text: tr`Від мережі`, tone: 'ok' }
+    return f.solar.on && f.outW > 0 ? { text: tr`Від сонця`, tone: 'ok' } : { text: tr`Без навантаження`, tone: 'muted' }
   })
   return { returnAt, runway, head, big, grid, vs, sub, scheduled, state }
 }

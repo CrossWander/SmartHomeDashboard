@@ -3,6 +3,7 @@
 import type { Battery, DayView, Forecast, Need } from '../devices/core/hourly'
 import { clock, dayClock } from '../devices/core/runway'
 import { when } from '../devices/core/scenarios'
+import { tr } from '../i18n/tr'
 
 export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
@@ -45,18 +46,23 @@ export function hourCells(day: DayView, now: number): HourCell[] {
     const light: HourCell['light'] = [lit(h.t), lit(h.t + HALF_HOUR)]
     const hour = String(i).padStart(2, '0')
     const fore = h.t > now
-    const till = light[0] === light[1] ? '' : ` до ${clock(new Date(h.t + HALF_HOUR))}`
-    const charge = h.soc === null ? (fore ? 'заряд не рахую' : 'немає даних про заряд') : `${fore ? '≈ ' : ''}${h.soc} %${h.empty ? ', станція розряджена' : ''}`
+    const till = light[0] === light[1] ? null : clock(new Date(h.t + HALF_HOUR))
+    const lamp =
+      light[0] === null ? till ? tr`невідомо, чи буде світло до ${till}` : tr`невідомо, чи буде світло`
+      : light[0] ? till ? tr`світло є до ${till}` : tr`світло є`
+      : till ? tr`без світла до ${till}` : tr`без світла`
+    const pct = `${fore ? '≈ ' : ''}${h.soc} %`
+    const charge = h.soc === null ? (fore ? tr`заряд не рахую` : tr`немає даних про заряд`) : h.empty ? tr`${pct}, станція розряджена` : pct
     return {
       t: h.t, hour, light, soc: h.soc, fore, empty: h.empty,
       label: h.soc === null ? '—' : `${fore ? '≈' : ''}${h.soc}`,
-      title: `${hour}:00 — ${light[0] === null ? 'невідомо, чи буде світло' : light[0] ? 'світло є' : 'без світла'}${till}, ${charge}`,
+      title: `${hour}:00 — ${lamp}, ${charge}`,
     }
   })
 }
 
 /** The charge hour by hour, for who hears the picture and does not see it. */
-export const sayCharge = (cells: HourCell[]) => `Заряд: ${cells.map((c) => `${c.hour}:00 — ${c.soc === null ? 'немає' : `${c.label} %`}`).join(', ')}.`
+export const sayCharge = (cells: HourCell[]) => tr`Заряд: ${cells.map((c) => `${c.hour}:00 — ${c.soc === null ? tr`немає` : `${c.label} %`}`).join(', ')}.`
 
 /** A stretch of light, of an outage or (null) of hours nobody knows; open: what is known ends here, not the light or the outage. */
 export type Run = { from: number; to: number; light: boolean | null; open: boolean }
@@ -117,11 +123,11 @@ export function chargeLine(day: DayView, now: number, f: Forecast): { past: Poin
 
 /** With no hours to show: loading, failed, emergency outages, or no such queue; '' when there are some. */
 export function scheduleProblem(state: string, queue: string, fetched: boolean, hasDays: boolean): string {
-  if (state === 'no-queue') return `У графіку ДнЕМ немає черги ${queue}.`
+  if (state === 'no-queue') return tr`У графіку ДнЕМ немає черги ${queue}.`
   if (hasDays) return ''
-  if (state === 'error') return 'Не вдалося завантажити графік. Спробую знову за 15 хв.'
-  if (state === 'emergency') return 'Діють екстрені відключення — графіка зараз немає, світло можуть вимкнути будь-коли.'
-  return fetched ? 'Графіка на сьогодні ще немає.' : 'Завантажую графік…'
+  if (state === 'error') return tr`Не вдалося завантажити графік. Спробую знову за 15 хв.`
+  if (state === 'emergency') return tr`Діють екстрені відключення — графіка зараз немає, світло можуть вимкнути будь-коли.`
+  return fetched ? tr`Графіка на сьогодні ще немає.` : tr`Завантажую графік…`
 }
 
 /**
@@ -129,19 +135,21 @@ export function scheduleProblem(state: string, queue: string, fetched: boolean, 
  * day shown is one nobody knows the light of.
  */
 export function chargeWhy(charge: Forecast['charge'], known: boolean, many: boolean, lost = false): string {
-  if (charge === 'ok') return lost ? 'Заряд на завтра не рахую, поки невідомо, коли повернеться світло.' : ''
-  if (!known) return 'Підключіть станцію — і тут буде її заряд по годинах.'
+  if (charge === 'ok') return lost ? tr`Заряд на завтра не рахую, поки невідомо, коли повернеться світло.` : ''
+  if (!known) return tr`Підключіть станцію — і тут буде її заряд по годинах.`
   return charge === 'offline'
-    ? `${many ? 'Жодна станція не на зв’язку' : 'Станція не на зв’язку'} з сайтом — тому заряд далі не рахую. Підключіть її, і він з’явиться тут.`
-    : 'Ще не знаю, скільки станція бере сама, — заряд далі порахую після першого відключення, яке побачить сайт.'
+    ? many
+      ? tr`Жодна станція не на зв’язку з сайтом — тому заряд далі не рахую. Підключіть її, і він з’явиться тут.`
+      : tr`Станція не на зв’язку з сайтом — тому заряд далі не рахую. Підключіть її, і він з’явиться тут.`
+    : tr`Ще не знаю, скільки станція бере сама, — заряд далі порахую після першого відключення, яке побачить сайт.`
 }
 
 /** A station switched off keeps the charge the site saw last: when that was, so it is not taken for the charge now. */
 export function seenNote(batteries: Pick<Battery, 'name' | 'seenAt'>[], now: number): string {
   const old = batteries.filter((b) => b.seenAt !== undefined)
   if (!old.length) return ''
-  if (batteries.length === 1) return `Заряд — яким сайт бачив станцію ${when(old[0].seenAt!, now)}.`
-  return `Заряд — яким його бачив сайт: ${old.map((b) => `«${b.name}» ${when(b.seenAt!, now)}`).join(', ')}.`
+  if (batteries.length === 1) return tr`Заряд — яким сайт бачив станцію ${when(old[0].seenAt!, now)}.`
+  return tr`Заряд — яким його бачив сайт: ${old.map((b) => `«${b.name}» ${when(b.seenAt!, now)}`).join(', ')}.`
 }
 
 /** The next outage of «На кожне відключення»: not the one going on. */
@@ -163,11 +171,11 @@ export function compactStatus(f: Forecast, now: number): CompactStatus {
     if (till === dayEndOf(f.days.at(-1)!.start) || f.days.some((d) => d.unknown?.from === till)) till = undefined
   }
   // No station on line sees the grid: the light is only what the schedule says.
-  const planned = f.charge === 'offline' || f.seenAt !== null ? 'за графіком ' : ''
+  const planned = f.charge === 'offline' || f.seenAt !== null
   const short = f.needs.find((n) => !n.ok) ?? null
   const dark = i >= 0
-  const what = cap(`${planned}${dark ? 'без світла' : 'світло є'}`)
-  const until = till === undefined ? '' : `до ${dayClock(new Date(till), now)}`
+  const what = cap(planned ? (dark ? tr`за графіком без світла` : tr`за графіком світло є`) : dark ? tr`без світла` : tr`світло є`)
+  const until = till === undefined ? '' : tr`до ${dayClock(new Date(till), now)}`
   return {
     title: [what, until].filter(Boolean).join(' '), what, till: until, dark, short,
     pill: f.socNow === null ? null

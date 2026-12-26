@@ -13,6 +13,7 @@ import FlowStrip from './FlowStrip.vue'
 import { flowView } from './flowView'
 import { useDrawLines } from './useDrawLines'
 import { useRunway } from './useRunway'
+import { tr } from '../i18n/tr'
 
 // stale: the numbers are old (no link) — the card dims and nothing runs. asOf: when they were read. limit: the charge limit, %.
 // draw: what the battery really gives over the last 30 minutes, when it is counted; instant: the same now, from the station's forecast.
@@ -26,7 +27,7 @@ const battery = computed(() => {
   const n = flow.value.net
   // What the appliances take, not the battery's loss: next to «З батареї йде» the two would read as one number.
   // Draining with nothing plugged in: the station feeds itself, and «не розряджається» would be wrong.
-  return n < -4 || runway.value.kind === 'discharging' ? `Прилади беруть ${props.status.outTotal} W` : n > 4 ? `Батарея отримує ${n} W` : 'Батарея не заряджається й не розряджається'
+  return n < -4 || runway.value.kind === 'discharging' ? tr`Прилади беруть ${props.status.outTotal} W` : n > 4 ? tr`Батарея отримує ${n} W` : tr`Батарея не заряджається й не розряджається`
 })
 </script>
 
@@ -34,9 +35,9 @@ const battery = computed(() => {
   <section class="card stack flows" :class="{ faded: stale }" aria-labelledby="flows-h">
     <div class="head">
       <div class="answer">
-        <h2 id="flows-h" class="label">{{ head ? head.label : 'Батарея' }}</h2>
+        <h2 id="flows-h" class="label">{{ head ? head.label : tr`Батарея` }}</h2>
         <div class="row">
-          <span class="when" :class="stale ? 'stale' : runway.kind === 'discharging' ? 'warn' : 'ok'">{{ head ? head.value : 'Не розряджається' }}</span>
+          <span class="when" :class="stale ? 'stale' : runway.kind === 'discharging' ? 'warn' : 'ok'">{{ head ? head.value : tr`Не розряджається` }}</span>
           <span class="sub" :class="{ lost: sub.lost }">{{ sub.text }}</span>
         </div>
       </div>
@@ -53,17 +54,17 @@ const battery = computed(() => {
       </div>
       <!-- With the grid on the light is already here: nothing to ask. -->
       <label v-if="!grid" class="field">
-        <span>Світло за графіком о</span>
+        <span>{{ tr`Світло за графіком о` }}</span>
         <input v-model="returnAt" type="time" />
-        <span v-if="scheduled" class="src">з графіка черги {{ scheduled }}</span>
+        <span v-if="scheduled" class="src">{{ tr`з графіка черги ${scheduled}` }}</span>
       </label>
     </div>
     <p v-if="idleHint" class="hint">{{ idleHint }}</p>
     <p v-if="vs" class="verdict" :class="vs.reaches ? 'ok' : 'warn'">
-      <template v-if="vs.reaches">Світло ~{{ vs.when }}: дотягне із запасом {{ formatDuration(vs.marginMin) }}.</template>
+      <template v-if="vs.reaches">{{ tr`Світло ~${vs.when}: дотягне із запасом ${formatDuration(vs.marginMin)}.` }}</template>
       <template v-else>
-        Світло ~{{ vs.when }}: не вистачить ~{{ formatDuration(-vs.marginMin) }}.
-        {{ vs.maxLoadW < 10 ? 'Не дотягне навіть без навантаження.' : `Тримайте навантаження до ${vs.maxLoadW} W (зараз ${status.outTotal} W).` }}
+        {{ tr`Світло ~${vs.when}: не вистачить ~${formatDuration(-vs.marginMin)}.` }}
+        {{ vs.maxLoadW < 10 ? tr`Не дотягне навіть без навантаження.` : tr`Тримайте навантаження до ${vs.maxLoadW} W (зараз ${status.outTotal} W).` }}
       </template>
     </p>
   </section>

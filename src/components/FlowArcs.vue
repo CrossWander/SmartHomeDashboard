@@ -2,6 +2,7 @@
 // «Дуги»: the charge ring with an arc on each side — what comes in on the left, what goes out on the right.
 import { computed } from 'vue'
 import { arcPath, type Flow } from '../devices/fossibot/flow'
+import { tr } from '../i18n/tr'
 
 const props = defineProps<{ flow: Flow }>()
 const CIRC = 2 * Math.PI * 90
@@ -14,11 +15,11 @@ const outArc = computed(() => arcPath(props.flow.outW, 'out'))
 <template>
   <div class="arcs">
     <div class="side">
-      <span class="k">Вхід</span>
+      <span class="k">{{ tr`Вхід` }}</span>
       <b class="big" :class="{ in: flow.inW > 0 }">{{ flow.inW }} W</b>
-      <span v-for="p in [flow.grid, flow.solar]" :key="p.label" :class="{ live: p.live }">{{ p.label }} — {{ p.text }}</span>
+      <span v-for="(p, i) in [flow.grid, flow.solar]" :key="i" :class="{ live: p.live }">{{ p.label }} — {{ p.text }}</span>
     </div>
-    <svg viewBox="0 0 300 300" role="img" :aria-label="`Заряд ${flow.soc} %; вхід ${flow.inW} W; вихід ${flow.outW} W`">
+    <svg viewBox="0 0 300 300" role="img" :aria-label="tr`Заряд ${flow.soc} %; вхід ${flow.inW} W; вихід ${flow.outW} W`">
       <circle cx="150" cy="150" r="116" stroke="var(--raised)" stroke-width="8" fill="none" />
       <path v-if="inArc" :d="inArc" stroke="var(--info-fill)" stroke-width="8" stroke-linecap="round" fill="none" />
       <path v-if="outArc" :d="outArc" stroke="var(--warn-fill)" stroke-width="8" stroke-linecap="round" fill="none" />
@@ -28,9 +29,9 @@ const outArc = computed(() => arcPath(props.flow.outW, 'out'))
       <text x="150" y="184" text-anchor="middle" class="kwh">{{ flow.kwh }} kWh</text>
     </svg>
     <div class="side right">
-      <span class="k">Вихід</span>
+      <span class="k">{{ tr`Вихід` }}</span>
       <b class="big" :class="{ out: flow.outW > 0 }">{{ flow.outW }} W</b>
-      <span v-for="o in flow.outputs" :key="o.short" :class="{ live: o.live }">{{ o.short }} — {{ o.text }}</span>
+      <span v-for="(o, i) in flow.outputs" :key="i" :class="{ live: o.live }">{{ o.short }} — {{ o.text }}</span>
     </div>
   </div>
 </template>

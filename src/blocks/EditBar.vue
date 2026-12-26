@@ -3,6 +3,7 @@
 // window's top as the page scrolls. On a phone the words go and «Повернути як було» is under the blocks (BlockGrid).
 import { nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { adding, canReset, canUndo, resetEditing, stopEditing, undo } from './editing'
+import { tr } from '../i18n/tr'
 
 const done = ref<HTMLElement>()
 onMounted(() => {
@@ -27,14 +28,14 @@ function onKey(e: KeyboardEvent) {
 </script>
 
 <template>
-  <div class="ebar" role="toolbar" aria-label="Зміна розкладки">
-    <button type="button" class="plus" @click="adding = true"><span aria-hidden="true">+</span><span class="word">Додати блок</span></button>
+  <div class="ebar" role="toolbar" :aria-label="tr`Зміна розкладки`">
+    <button type="button" class="plus" @click="adding = true"><span aria-hidden="true">+</span><span class="word">{{ tr`Додати блок` }}</span></button>
     <button type="button" :disabled="!canUndo" @click="undo">
-      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5 3.5 9.5 8 14M4 9.5h10a6 6 0 0 1 0 12h-3" /></svg><span class="word">Крок назад</span>
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5 3.5 9.5 8 14M4 9.5h10a6 6 0 0 1 0 12h-3" /></svg><span class="word">{{ tr`Крок назад` }}</span>
     </button>
-    <button type="button" class="reset" :disabled="!canReset" @click="resetEditing">Повернути як було</button>
-    <button type="button" class="off" @click="leave(false)">Скасувати</button>
-    <button ref="done" type="button" class="done" @click="leave(true)">Готово</button>
+    <button type="button" class="reset" :disabled="!canReset" @click="resetEditing">{{ tr`Повернути як було` }}</button>
+    <button type="button" class="off" @click="leave(false)">{{ tr`Скасувати` }}</button>
+    <button ref="done" type="button" class="done" @click="leave(true)">{{ tr`Готово` }}</button>
   </div>
 </template>
 

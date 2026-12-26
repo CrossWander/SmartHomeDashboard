@@ -1,5 +1,6 @@
 import { gapKind, gapNote, outages, type Point } from './history'
 import { formatDuration } from './runway'
+import { tr } from '../../i18n/tr'
 
 /** off, on: the grid; low, empty, full: the charge under a mark, at the discharge limit, at the charge limit; gap: no data. */
 export type EventTone = 'off' | 'on' | 'low' | 'empty' | 'full' | 'gap'
@@ -30,15 +31,15 @@ export function stationEvents(
   const seenOn = (p: Point | undefined, near: number) => p?.grid === true && Math.abs(p.t - near) <= NEXT
   for (const x of outages(points, nowMs)) {
     const first = index.get(x.start)!
-    if (seenOn(points[first - 1], x.start)) out.push({ t: x.start, text: 'Зникла мережа, живлення від батареї', tone: 'off' })
+    if (seenOn(points[first - 1], x.start)) out.push({ t: x.start, text: tr`Зникла мережа, живлення від батареї`, tone: 'off' })
     if (x.end !== null && seenOn(points[index.get(x.end - MINUTE)! + 1], x.end))
-      out.push({ t: x.end, text: `Світло повернулося · не було ${formatDuration(x.minutes)}`, tone: 'on' })
+      out.push({ t: x.end, text: tr`Світло повернулося · не було ${formatDuration(x.minutes)}`, tone: 'on' })
   }
 
   const thresholds = dischargeLimit === undefined ? [50, 20] : [...new Set([50, 20, dischargeLimit])]
   const low = thresholds.map((th) => ({
     th,
-    text: th === dischargeLimit ? `Заряд дійшов до порогу розряду ${th} %` : `Заряд нижче ${th} %`,
+    text: th === dischargeLimit ? tr`Заряд дійшов до порогу розряду ${th} %` : tr`Заряд нижче ${th} %`,
     tone: th === dischargeLimit ? ('empty' as const) : ('low' as const),
     armed: (points[0]?.soc ?? 0) > th,
   }))
@@ -48,20 +49,20 @@ export function stationEvents(
     const prev = points[i - 1]
     const gap = !!prev && p.t - prev.t > GAP
     // Crossed while nothing was recorded: when is not known, only that it was by the time the data came back.
-    const during = gap ? ' (за час без даних)' : ''
+    const told = (text: string) => (gap ? tr`${text} (за час без даних)` : text)
     if (gap) {
       const min = Math.round((p.t - prev.t - MINUTE) / MINUTE)
       // What the station did meanwhile, told by its charge, in the words the charts use.
-      out.push({ t: prev.t + MINUTE, text: `Немає даних ${formatDuration(min)}: ${gapNote(gapKind(prev, p))}`, tone: 'gap' })
+      out.push({ t: prev.t + MINUTE, text: tr`Немає даних ${formatDuration(min)}: ${gapNote(gapKind(prev, p))}`, tone: 'gap' })
     }
     for (const l of low) {
       if (l.armed && p.soc <= l.th) {
-        out.push({ t: p.t, text: l.text + during, tone: l.tone })
+        out.push({ t: p.t, text: told(l.text), tone: l.tone })
         l.armed = false
       } else if (p.soc >= l.th + REARM) l.armed = true
     }
     if (fullArmed && p.soc >= chargeLimit) {
-      out.push({ t: p.t, text: `Заряджено до ${chargeLimit} %${during}`, tone: 'full' })
+      out.push({ t: p.t, text: told(tr`Заряджено до ${chargeLimit} %`), tone: 'full' })
       fullArmed = false
     } else if (p.soc <= chargeLimit - REARM) fullArmed = true
   })

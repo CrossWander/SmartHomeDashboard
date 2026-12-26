@@ -2,24 +2,25 @@
 // What the colours of the picture mean, and of «факт» under it. Only what is drawn.
 import { computed } from 'vue'
 import type { LegendKey } from './types'
+import { tr } from '../../i18n/tr'
 
 /** offPlan: the hours drawn are not all the schedule's. */
 const props = defineProps<{ keys: LegendKey[]; limit: number | null; offPlan: boolean }>()
 const PLAN: LegendKey[] = ['on', 'off', 'band']
 const TEXT: Record<Exclude<LegendKey, 'limit'>, string> = {
-  on: 'світло',
-  off: 'без світла',
-  unknown: 'невідомо, чи буде світло',
-  band: 'без світла',
-  charge: 'заряд',
-  fore: 'прогноз',
-  foreLine: 'прогноз',
-  none: 'немає даних про заряд',
-  factOff: 'станції бачили: світла немає',
-  factOn: 'світло було',
-  factUnseen: 'немає даних від станції',
+  on: tr`світло`,
+  off: tr`без світла`,
+  unknown: tr`невідомо, чи буде світло`,
+  band: tr`без світла`,
+  charge: tr`заряд`,
+  fore: tr`прогноз`,
+  foreLine: tr`прогноз`,
+  none: tr`немає даних про заряд`,
+  factOff: tr`станції бачили: світла немає`,
+  factOn: tr`світло було`,
+  factUnseen: tr`немає даних від станції`,
 }
-const rows = computed(() => props.keys.map((k) => ({ k, text: k === 'limit' ? `межа ${props.limit} %` : PLAN.includes(k) && !props.offPlan ? `${TEXT[k]} за графіком` : TEXT[k] })))
+const rows = computed(() => props.keys.map((k) => ({ k, text: k === 'limit' ? tr`межа ${props.limit} %` : PLAN.includes(k) && !props.offPlan ? tr`${TEXT[k]} за графіком` : TEXT[k] })))
 </script>
 
 <template>

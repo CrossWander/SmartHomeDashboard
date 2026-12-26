@@ -4,7 +4,7 @@ import { computed } from 'vue'
 import { cloud } from '../devices/core/cloud/cloud'
 import { homeOverview, useStationInputs } from '../devices/core/overview'
 import { useStation } from '../devices/core/stations'
-import { num } from '../i18n/tr'
+import { num, tr } from '../i18n/tr'
 
 defineProps<{ mode: 'simple' | 'detail' }>()
 const { id } = useStation()
@@ -27,24 +27,24 @@ const stats = computed(() => home.value.stats)
       <div>
         <h1 id="now-h">{{ banner.title }}</h1>
         <p>{{ banner.text }}</p>
-        <p v-if="id === null && cloud.state.value === 'out'">Уже додавали на іншому пристрої? Увійдіть (значок угорі праворуч) — вона з’явиться тут.</p>
+        <p v-if="id === null && cloud.state.value === 'out'">{{ tr`Уже додавали на іншому пристрої? Увійдіть (значок угорі праворуч) — вона з’явиться тут.` }}</p>
       </div>
     </div>
     <div class="stats">
       <div>
-        <div class="k">Сонце</div>
+        <div class="k">{{ tr`Сонце` }}</div>
         <div class="v">{{ stats ? `${stats.sunW} W` : '—' }}</div>
-        <div class="n">{{ mode === 'simple' ? 'дають панелі зараз' : `DC-вхід ${stats?.many ? 'станцій' : 'станції'} · рег. 4` }}</div>
+        <div class="n">{{ mode === 'simple' ? tr`дають панелі зараз` : stats?.many ? tr`DC-вхід станцій · рег. 4` : tr`DC-вхід станції · рег. 4` }}</div>
       </div>
       <div>
-        <div class="k">Споживання</div>
+        <div class="k">{{ tr`Споживання` }}</div>
         <div class="v">{{ stats ? `${stats.useW} W` : '—' }}</div>
-        <div class="n">{{ mode === 'simple' ? (stats?.many ? 'віддають станції зараз' : 'віддає станція зараз') : `вихід ${stats?.many ? 'станцій' : 'станції'} · рег. 39` }}</div>
+        <div class="n">{{ mode === 'simple' ? (stats?.many ? tr`віддають станції зараз` : tr`віддає станція зараз`) : stats?.many ? tr`вихід станцій · рег. 39` : tr`вихід станції · рег. 39` }}</div>
       </div>
       <div>
-        <div class="k">{{ stats?.many ? 'Батарея станцій' : 'Батарея станції' }}</div>
+        <div class="k">{{ stats?.many ? tr`Батарея станцій` : tr`Батарея станції` }}</div>
         <div class="v">{{ stats ? `${num(stats.soc)} %` : '—' }}</div>
-        <div class="n">{{ stats ? `${num(stats.kwh, 2)} з ${num(stats.capKwh, 2)} kWh` : 'немає даних' }}{{ mode === 'detail' ? ' · рег. 56' : '' }}</div>
+        <div class="n">{{ stats ? tr`${num(stats.kwh, 2)} з ${num(stats.capKwh, 2)} kWh` : tr`немає даних` }}{{ mode === 'detail' ? ` · ${tr`рег. 56`}` : '' }}</div>
       </div>
     </div>
   </section>

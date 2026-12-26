@@ -3,6 +3,7 @@
 import { computed, ref, shallowRef } from 'vue'
 import { activeSkin, defaultsOf, placedOn } from '../skins/skins'
 import { layouts, saveScreen, type Placed, type Screen } from './layout'
+import { tr } from '../i18n/tr'
 
 /** k tells a block apart while it is edited; it is not saved. At the start it is the index, so nothing is mounted anew. */
 export type Draft = Placed & { k: number }
@@ -49,13 +50,13 @@ export function undo() {
   if (!was) return
   past.value = past.value.slice(0, -1)
   now.value = was
-  say('Крок назад')
+  say(tr`Крок назад`)
 }
 /** «Повернути як було»: the blocks of the skin on screen, a step like any other. */
 export function resetEditing() {
   if (!editing.value || !canReset.value) return
   step({ list: keyed(defaultsOf(activeSkin.value, editing.value)), skins: true })
-  say('Розкладку повернуто')
+  say(tr`Розкладку повернуто`)
 }
 
 /** save: «Готово» keeps what was changed, and right after a reset drops the saved layout: every skin draws its own again. */

@@ -76,19 +76,19 @@ const daysAhead = (d: Date, nowMs: number) => {
   return Math.round((midnight(d) - midnight(new Date(nowMs))) / 86_400_000)
 }
 /** The word of a day ahead; '' for today. */
-export const aheadDay = (d: Date, nowMs: number) => ['', 'завтра', 'післязавтра'][daysAhead(d, nowMs)] ?? ''
+export const aheadDay = (d: Date, nowMs: number) => ['', tr`завтра`, tr`післязавтра`][daysAhead(d, nowMs)] ?? ''
 
 /** "15:20", "завтра 09:40" or "післязавтра 22:00" — a bare time must never mean another day. */
 export const dayClock = (d: Date, nowMs: number) => [aheadDay(d, nowMs), clock(d)].filter(Boolean).join(' ')
 /** «о 14:00», «завтра о 01:00». */
 export function atClock(d: Date, nowMs: number): string {
   const t = clock(d)
-  return [`о ${t}`, `завтра о ${t}`, `післязавтра о ${t}`][daysAhead(d, nowMs)] ?? `о ${t}`
+  return [tr`о ${t}`, tr`завтра о ${t}`, tr`післязавтра о ${t}`][daysAhead(d, nowMs)] ?? tr`о ${t}`
 }
 /** «близько 16:05», «завтра близько 02:10». */
 export function nearClock(d: Date, nowMs: number): string {
   const t = clock(d)
-  return [`близько ${t}`, `завтра близько ${t}`, `післязавтра близько ${t}`][daysAhead(d, nowMs)] ?? `близько ${t}`
+  return [tr`близько ${t}`, tr`завтра близько ${t}`, tr`післязавтра близько ${t}`][daysAhead(d, nowMs)] ?? tr`близько ${t}`
 }
 
 /**
@@ -99,7 +99,7 @@ export function headline(r: Runway, nowMs: number, limit = 100): { label: string
   if (r.kind === 'idle') return null
   const [minutes, at] = r.kind === 'discharging' ? [r.minutesLeft, r.until] : [r.minutesToFull, r.fullAt]
   const long = minutes > TWO_DAYS_MIN
-  const said = long ? { value: 'понад 2 доби', long, by: 'за понад 2 доби' } : { value: dayClock(at, nowMs), long, by: atClock(at, nowMs) }
-  if (r.kind === 'discharging') return { label: long ? 'Заряду вистачить' : 'Заряду вистачить до', ...said }
-  return { label: r.balancing ? 'Вирівнює комірки — закінчить' : limit < 100 ? `Заряджається — дійде до ${limit} % о` : 'Заряджається — буде повною', ...said }
+  const said = long ? { value: tr`понад 2 доби`, long, by: tr`за понад 2 доби` } : { value: dayClock(at, nowMs), long, by: atClock(at, nowMs) }
+  if (r.kind === 'discharging') return { label: long ? tr`Заряду вистачить` : tr`Заряду вистачить до`, ...said }
+  return { label: r.balancing ? tr`Вирівнює комірки — закінчить` : limit < 100 ? tr`Заряджається — дійде до ${limit} % о` : tr`Заряджається — буде повною`, ...said }
 }

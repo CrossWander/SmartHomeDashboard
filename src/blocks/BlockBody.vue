@@ -8,6 +8,7 @@ import { activeSkin, blockView } from '../skins/skins'
 import type { Placed, Screen } from './layout'
 import { BLOCKS } from './registry'
 import StationScope from './StationScope.vue'
+import { tr } from '../i18n/tr'
 
 const props = defineProps<{ p: Placed; screen: Screen; mode: 'simple' | 'detail' }>()
 const { list, current } = useStations()
@@ -32,7 +33,7 @@ const card = computed(() => ({ ...def.value.props?.({ mode: props.mode, stations
     <StationScope v-if="st && !nobody" :station="st">
       <p v-if="home && inputs.length > 1" class="who">{{ name }}</p>
       <section v-if="def.needsReading && !st.status.value" class="card nodata">
-        <p>{{ name }}: немає даних</p>
+        <p>{{ tr`${name}: немає даних` }}</p>
       </section>
       <component :is="view.component" v-else v-bind="card" />
     </StationScope>

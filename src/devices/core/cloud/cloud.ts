@@ -5,6 +5,7 @@ import { ref } from 'vue'
 import { dumpDays, isPoint, saveHistory, type Point } from '../history'
 import { dayKeyParts, exchangeDays, type CloudDay } from './days'
 import { fnv, keyClass, planPull, planPush, type CloudKeys, type Sent } from './sync'
+import { tr } from '../../../i18n/tr'
 
 /** The cloud refused this account: the site's cloud is its owner's only. */
 export class Denied extends Error {}
@@ -43,13 +44,13 @@ const EMAIL = 'smd-cloud-email' // this device's account, shown in the header be
 const RELOADED = 'smd-cloud-reloaded' // sessionStorage: what the page reloaded for this session (reloadFor)
 const EVERY = 5 * 60_000
 const DAY = 24 * 60 * 60_000
-const OWNER_ONLY = 'Хмара цього сайту — лише для власника.'
+const OWNER_ONLY = tr`Хмара цього сайту — лише для власника.`
 /** What went wrong, after the text: the cloud's own word («auth/unauthorized-domain») — tells a setup slip at once —
  *  else the error's words (no answer in 30 s, the browser's storage refusing). */
 const why = (e: unknown) => {
   const { code, name, message } = (e ?? {}) as { code?: unknown; name?: unknown; message?: unknown }
   const r = typeof code === 'string' ? code : typeof message !== 'string' || !message ? '' : typeof name === 'string' && name !== 'Error' ? `${name}: ${message}` : message
-  return r ? ` Причина: ${r}` : ''
+  return r ? ` ${tr`Причина: ${r}`}` : ''
 }
 
 export const cloud = {
@@ -91,7 +92,7 @@ const WAIT = 30_000
 /** With no network Firestore keeps a write and never answers, and a read may wait too: past 30 s it counts as failed. */
 function timed<T>(p: Promise<T>): Promise<T> {
   let t: ReturnType<typeof setTimeout> | undefined
-  const late = new Promise<never>((_, reject) => (t = setTimeout(() => reject(new Error('хмара не відповіла за 30 с')), WAIT)))
+  const late = new Promise<never>((_, reject) => (t = setTimeout(() => reject(new Error(tr`хмара не відповіла за 30 с`)), WAIT)))
   return Promise.race([p, late]).finally(() => clearTimeout(t))
 }
 
@@ -158,7 +159,7 @@ export async function signIn(): Promise<void> {
     localStorage.setItem(ON, '1')
     await begin(user)
   } catch (e) {
-    cloud.error.value = `Не вдалося увійти — спробуйте ще раз.${why(e)}`
+    cloud.error.value = tr`Не вдалося увійти — спробуйте ще раз.` + why(e)
   }
 }
 
@@ -369,7 +370,7 @@ function fail(e: unknown) {
   }
   cloud.state.value = 'error'
   cloud.error.value =
-    globalThis.navigator?.onLine === false ? 'Немає інтернету — синхронізую, коли з’явиться.' : `Не вдалося синхронізуватися з хмарою — спробую знову за 5 хв.${why(e)}`
+    globalThis.navigator?.onLine === false ? tr`Немає інтернету — синхронізую, коли з’явиться.` : tr`Не вдалося синхронізуватися з хмарою — спробую знову за 5 хв.` + why(e)
 }
 
 /** This device stops syncing; what it keeps stays. */

@@ -11,6 +11,7 @@ import { clock } from '../../devices/core/runway'
 import { useStations } from '../../devices/core/stations'
 import { telegram } from '../../devices/core/telegram'
 import HalcyonIcon from './HalcyonIcon.vue'
+import { tr } from '../../i18n/tr'
 
 const { select } = useStations()
 const inputs = useStationInputs()
@@ -19,7 +20,7 @@ const attention = computed(() => {
   const said = homeOverview(inputs.value.map((x) => x.input)).attention
   // Of the outage going on the station's own notice has said it already.
   const short = f.value.needs.find((n) => !n.ok && !(said.length && n.now))
-  return [...said, ...(short ? [{ tone: 'warn' as const, title: `Заряду не вистачить: ${short.span}`, text: `${cap(short.tip)}.`, at: null }] : [])]
+  return [...said, ...(short ? [{ tone: 'warn' as const, title: tr`Заряду не вистачить: ${short.span}`, text: `${cap(short.tip)}.`, at: null }] : [])]
 })
 
 type Row = { icon: 'bt' | 'station' | 'cloud' | 'send'; name: string; text: string; tone: 'ok' | 'warn' | 'off'; title?: string }
@@ -29,34 +30,34 @@ const bluetooth = computed<Row>(() => {
   if (all.length > 1) {
     // Some may answer through the cloud: not «Bluetooth».
     const n = all.filter((st) => st.live.value).length
-    return { icon: 'station', name: 'Станції', text: `${n} з ${all.length} на зв’язку`, tone: n === all.length ? 'ok' : 'warn' }
+    return { icon: 'station', name: tr`Станції`, text: tr`${n} з ${all.length} на зв’язку`, tone: n === all.length ? 'ok' : 'warn' }
   }
   const st = all[0]
-  if (st.state.value === 'connected') return row('на зв’язку', 'ok')
-  if (st.live.value) return row('через хмару', 'ok') // another device holds the station's Bluetooth
-  if (st.state.value === 'unsupported') return row('цей браузер не вміє', 'off')
-  return st.state.value === 'idle' ? row('не підключено', 'off') : row('підключаюсь…', 'warn')
+  if (st.state.value === 'connected') return row(tr`на зв’язку`, 'ok')
+  if (st.live.value) return row(tr`через хмару`, 'ok') // another device holds the station's Bluetooth
+  if (st.state.value === 'unsupported') return row(tr`цей браузер не вміє`, 'off')
+  return st.state.value === 'idle' ? row(tr`не підключено`, 'off') : row(tr`підключаюсь…`, 'warn')
 })
 const rows = computed<Row[]>(() => {
   const { state, synced, error } = cloud
   const said = {
     off: null, // built without the cloud's keys: there is none
-    out: { text: 'не увійшли', tone: 'off' },
-    syncing: { text: 'синхронізую…', tone: 'ok' },
-    on: { text: synced.value ? `синхронізовано о ${clock(new Date(synced.value))}` : 'увімкнено', tone: 'ok' },
-    error: { text: 'не синхронізується', tone: 'warn', title: error.value },
+    out: { text: tr`не увійшли`, tone: 'off' },
+    syncing: { text: tr`синхронізую…`, tone: 'ok' },
+    on: { text: synced.value ? tr`синхронізовано о ${clock(new Date(synced.value))}` : tr`увімкнено`, tone: 'ok' },
+    error: { text: tr`не синхронізується`, tone: 'warn', title: error.value },
   } as const
   const c = said[state.value]
   return [
     bluetooth.value,
-    ...(c ? [{ icon: 'cloud', name: 'Хмара', ...c } as Row] : []),
-    { icon: 'send', name: 'Telegram', ...(telegram.value.chat ? { text: 'увімкнено', tone: 'ok' } : { text: 'не налаштовано', tone: 'off' }) } as Row,
+    ...(c ? [{ icon: 'cloud', name: tr`Хмара`, ...c } as Row] : []),
+    { icon: 'send', name: 'Telegram', ...(telegram.value.chat ? { text: tr`увімкнено`, tone: 'ok' } : { text: tr`не налаштовано`, tone: 'off' }) } as Row,
   ]
 })
 const head = computed(() => {
-  if (attention.value.length) return { tone: 'warn', icon: 'alert', title: 'Потрібна увага' } as const
-  if (bluetooth.value.tone === 'ok' && rows.value.every((r) => r.tone !== 'warn')) return { tone: 'ok', icon: null, title: 'Усе гаразд' } as const
-  return { tone: 'idle', icon: 'bt', title: 'Зв’язок' } as const
+  if (attention.value.length) return { tone: 'warn', icon: 'alert', title: tr`Потрібна увага` } as const
+  if (bluetooth.value.tone === 'ok' && rows.value.every((r) => r.tone !== 'warn')) return { tone: 'ok', icon: null, title: tr`Усе гаразд` } as const
+  return { tone: 'idle', icon: 'bt', title: tr`Зв’язок` } as const
 })
 </script>
 
@@ -68,10 +69,10 @@ const head = computed(() => {
     </div>
     <div v-for="(a, i) in attention" :key="i" class="att" :class="a.tone">
       <p><b>{{ a.title }}</b>{{ ' ' }}<span>{{ a.text }}</span></p>
-      <a v-if="a.at !== null" href="#station" @click="select(inputs[a.at].st)">Відкрити</a>
+      <a v-if="a.at !== null" href="#station" @click="select(inputs[a.at].st)">{{ tr`Відкрити` }}</a>
     </div>
     <ul>
-      <li v-for="r in rows" :key="r.name" :title="r.title">
+      <li v-for="r in rows" :key="r.icon" :title="r.title">
         <HalcyonIcon :name="r.icon" :size="17" /><span class="name">{{ r.name }}</span><span class="val"><i :class="r.tone" />{{ r.text }}</span>
       </li>
     </ul>

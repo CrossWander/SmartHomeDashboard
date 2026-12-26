@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useStation } from '../devices/core/stations'
+import { tr } from '../i18n/tr'
 
 const { id, state, deviceName, lastUpdate, lastError, waiting, remembers, support, connect, disconnect } = useStation()
 
@@ -12,7 +13,7 @@ onUnmounted(() => clearInterval(tick))
 const ago = computed(() => {
   if (lastUpdate.value === null) return ''
   const s = Math.max(0, Math.round((now.value - lastUpdate.value) / 1000))
-  return s < 60 ? `${s} с` : `${Math.floor(s / 60)} хв`
+  return s < 60 ? tr`${s} с` : tr`${Math.floor(s / 60)} хв`
 })
 </script>
 
@@ -20,33 +21,33 @@ const ago = computed(() => {
   <section class="bar" role="status" aria-live="polite">
     <template v-if="state === 'unsupported'">
       <span class="msg"><i class="dot err" aria-hidden="true"></i>
-        <template v-if="support === 'insecure'">Bluetooth працює лише через https.</template>
-        <template v-else>Цей браузер не вміє Bluetooth. Відкрийте сайт у Chrome або Edge (комп’ютер, Android) чи в Bluefy (iPhone).</template>
+        <template v-if="support === 'insecure'">{{ tr`Bluetooth працює лише через https.` }}</template>
+        <template v-else>{{ tr`Цей браузер не вміє Bluetooth. Відкрийте сайт у Chrome або Edge (комп’ютер, Android) чи в Bluefy (iPhone).` }}</template>
       </span>
     </template>
 
     <template v-else-if="state === 'idle'">
       <div class="msg-col">
         <template v-if="waiting">
-          <b>Чекаю станцію {{ deviceName }}</b>
-          <span class="note">Підключусь сама, щойно ви її ввімкнете або піднесете ближче.</span>
+          <b>{{ tr`Чекаю станцію ${deviceName}` }}</b>
+          <span class="note">{{ tr`Підключусь сама, щойно ви її ввімкнете або піднесете ближче.` }}</span>
         </template>
-        <b v-else>{{ id === null ? 'Станцій ще немає' : 'Станцію не підключено' }}</b>
-        <span class="note">Закрийте застосунок станції — вона тримає лише одне підключення.</span>
-        <span v-if="remembers === false" class="note">Щоб сайт сам підключався до станції, увімкніть у Chrome <code>chrome://flags/#enable-web-bluetooth-new-permissions-backend</code> (Enabled) і перезапустіть браузер.</span>
+        <b v-else>{{ id === null ? tr`Станцій ще немає` : tr`Станцію не підключено` }}</b>
+        <span class="note">{{ tr`Закрийте застосунок станції — вона тримає лише одне підключення.` }}</span>
+        <span v-if="remembers === false" class="note">{{ tr`Щоб сайт сам підключався до станції, увімкніть у Chrome` }} <code>chrome://flags/#enable-web-bluetooth-new-permissions-backend</code> {{ tr`(Enabled) і перезапустіть браузер.` }}</span>
         <span v-if="lastError" class="error">{{ lastError }}</span>
       </div>
       <div class="actions">
-        <button @click="connect()">{{ id === null ? 'Додати станцію' : 'Підключити станцію' }}</button>
-        <button class="ghost" title="Якщо станції немає у списку — показати всі пристрої поруч" @click="connect(true)">Не бачу станцію</button>
+        <button @click="connect()">{{ id === null ? tr`Додати станцію` : tr`Підключити станцію` }}</button>
+        <button class="ghost" :title="tr`Якщо станції немає у списку — показати всі пристрої поруч`" @click="connect(true)">{{ tr`Не бачу станцію` }}</button>
       </div>
     </template>
 
-    <span v-else-if="state === 'connecting'" class="msg"><i class="dot info" aria-hidden="true"></i>Підключення…</span>
+    <span v-else-if="state === 'connecting'" class="msg"><i class="dot info" aria-hidden="true"></i>{{ tr`Підключення…` }}</span>
 
     <template v-else>
-      <span class="msg"><i class="dot warn" aria-hidden="true"></i>Зв’язок втрачено — перепідключаюсь<span v-if="ago" class="muted" aria-hidden="true"> · дані {{ ago }} тому</span></span>
-      <button class="ghost" @click="disconnect()">Відключити</button>
+      <span class="msg"><i class="dot warn" aria-hidden="true"></i>{{ tr`Зв’язок втрачено — перепідключаюсь` }}<span v-if="ago" class="muted" aria-hidden="true">{{ ' ' }}{{ tr`· дані ${ago} тому` }}</span></span>
+      <button class="ghost" @click="disconnect()">{{ tr`Відключити` }}</button>
     </template>
   </section>
 </template>

@@ -18,7 +18,7 @@ import { follow, longPress } from './gesture'
 import { add, columnsFor, drawnWidth, move, placed, remove, setOption, setStation, span, type Columns, type OptionKey, type Placed, type Screen, type Width } from './layout'
 import { freeze, MOST, moveTo, narrow, pack, putNew, ROW as STEP, rowsFor, sizeTo, stack, stepTo, trim, type Need, type Rect } from './place'
 import { BLOCKS } from './registry'
-import { plural } from '../i18n/tr'
+import { plural, tr } from '../i18n/tr'
 
 const props = defineProps<{ screen: Screen; mode: 'simple' | 'detail' }>()
 const { list } = useStations()
@@ -225,7 +225,8 @@ const cellOf = (k: number) => byKey.get(items.value.find((it) => it.k === k)?.ke
 function tell(k: number) {
   const i = indexOf(k)
   const { x, y } = rects.value[i]
-  say(`Блок «${items.value[i].title}»` + (free.value ? `: колонка ${x + 1}, ряд ${y + 1}` : ` — ${i + 1} з ${draft.value.length}`))
+  const { title } = items.value[i]
+  say(free.value ? tr`Блок «${title}»: колонка ${x + 1}, ряд ${y + 1}` : tr`Блок «${title}» — ${i + 1} з ${draft.value.length}`)
 }
 /** Scrolls to where a block is going to stand, not to where it still is. */
 async function reveal(k: number) {
@@ -278,8 +279,9 @@ function tellSize(k: number) {
   const i = indexOf(k)
   const { width } = items.value[i]
   const h = items.value[i].folded ? 0 : draft.value[i].h
-  const across = free.value ? `ширина ${rects.value[i].w} із 12` : span(width, cols.value) > 1 ? 'на обидві колонки' : 'на одну колонку'
-  say(`Блок «${items.value[i].title}»: ${across}, ${h ? `висота ${h} ${plural(h, 'ряд|ряди|рядів')}` : 'висота за вмістом'}`)
+  const across = free.value ? tr`ширина ${rects.value[i].w} із 12` : span(width, cols.value) > 1 ? tr`на обидві колонки` : tr`на одну колонку`
+  const high = h ? tr`висота ${h} ${plural(h, 'ряд|ряди|рядів')}` : tr`висота за вмістом`
+  say(tr`Блок «${items.value[i].title}»: ${across}, ${high}`)
 }
 
 // Pulling a block by its corner. The frame goes with the pointer, the block and those it pushes take the nearest step.
@@ -382,7 +384,7 @@ const sizes = computed<SizeChoice[]>(() => {
 
 function step(k: number, dx: number, dy: number) {
   const i = indexOf(k)
-  if (!commit(free.value ? stepTo(draft.value, needs.value, i, dx, dy) : turn(i, i + (dx || dy)))) return say('Далі нікуди')
+  if (!commit(free.value ? stepTo(draft.value, needs.value, i, dx, dy) : turn(i, i + (dx || dy)))) return say(tr`Далі нікуди`)
   tell(k)
   void reveal(k)
 }
@@ -400,7 +402,7 @@ function toSize(k: number, s: SizeChoice) {
   } else {
     commit(to.map((p, j) => (j === i ? { ...p, width: s.w, h: s.h, ...(p.x !== undefined && { x: Math.min(p.x, 12 - s.w) }) } : p)))
   }
-  say(`${s.title} розмір`)
+  say(tr`${s.title} розмір`)
   void reveal(k)
 }
 function choose(k: number, key: OptionKey, id: string) {
@@ -413,7 +415,7 @@ function choose(k: number, key: OptionKey, id: string) {
 }
 async function takeAway(k: number) {
   const i = indexOf(k)
-  say(`«${items.value[i].title}» прибрано`)
+  say(tr`«${items.value[i].title}» прибрано`)
   menu.value = null
   commit(remove(draft.value, i))
   await nextTick()
@@ -431,7 +433,7 @@ async function addBlock(p: Placed, px: number) {
     const { top } = grid.value!.getBoundingClientRect()
     commit(putNew(draft.value, needs.value, { ...p, k }, need, Math.max(0, Math.ceil((BAR - top) / STEP)), (innerHeight - top) / STEP))
   } else commit(add(draft.value, { ...p, k, ...(placed(draft.value) && { x: 0 }) }))
-  say(`Додано «${BLOCKS[p.block].title}»`)
+  say(tr`Додано «${BLOCKS[p.block].title}»`)
   await nextTick()
   cellOf(k)?.focus({ preventScroll: true })
   await measured()
@@ -441,7 +443,7 @@ async function addBlock(p: Placed, px: number) {
 function stepSize(k: number, dx: number, dy: number) {
   const i = indexOf(k)
   const w = rects.value[i].w + dx
-  if (!commit(sized(i, w, dy ? Math.max(1, tall(i) + dy) : null))) return say('Далі нікуди')
+  if (!commit(sized(i, w, dy ? Math.max(1, tall(i) + dy) : null))) return say(tr`Далі нікуди`)
   tellSize(k)
   void reveal(k)
 }
@@ -507,21 +509,21 @@ watch([draft, lift, pull], () => {
       >
         <div :ref="(el) => track(it.key, el as Element | null)" class="box" :class="{ filled: free || (cols > 1 && it.p.h) }" :style="innerStyle(it.i)">
           <template v-if="on">
-            <p v-if="it.gone" class="ph">Станцію «{{ it.p.station }}» прибрано</p>
-            <p v-else class="ph empty-ph">{{ it.title }} — зараз порожньо</p>
+            <p v-if="it.gone" class="ph">{{ tr`Станцію «${it.p.station}» прибрано` }}</p>
+            <p v-else class="ph empty-ph">{{ tr`${it.title} — зараз порожньо` }}</p>
           </template>
           <!-- No whitespace text in .inner: an empty one must match :empty. Vue drops whitespace that holds a line break. -->
           <div class="inner" :inert="on || undefined">
             <BlockBody :p="it.p" :screen="screen" :mode="mode" />
           </div>
         </div>
-        <button v-if="on" type="button" class="minus" :aria-label="`Прибрати «${it.title}»`" @click="takeAway(it.k)" />
+        <button v-if="on" type="button" class="minus" :aria-label="tr`Прибрати «${it.title}»`" @click="takeAway(it.k)" />
         <span v-if="on && cols > 1" class="arc"><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M32 6A26 26 0 0 1 6 32" /></svg></span>
       </div>
       <div v-if="frame" class="frame" :class="{ settles: !pull }" :style="frame"><span class="arc"><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M32 6A26 26 0 0 1 6 32" /></svg></span></div>
     </div>
     <template v-if="on">
-      <button type="button" class="ghost under" :disabled="!canReset" @click="resetEditing">Повернути як було</button>
+      <button type="button" class="ghost under" :disabled="!canReset" @click="resetEditing">{{ tr`Повернути як було` }}</button>
       <Gallery v-if="adding" :screen="screen" :mode="mode" :on="items.map((it) => it.p.block)" :wide="px" @add="addBlock" @close="adding = false" />
       <BlockMenu
         v-if="menu && picked"

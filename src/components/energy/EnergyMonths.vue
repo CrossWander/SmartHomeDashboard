@@ -5,6 +5,7 @@ import { parseTariff, tariff, zones } from '../../devices/core/cost'
 import { loadDays, monthRows } from '../../devices/core/months'
 import { useStation } from '../../devices/core/stations'
 import { useMinute } from './shared'
+import { tr } from '../../i18n/tr'
 
 const { history, id } = useStation()
 const now = useMinute()
@@ -17,13 +18,13 @@ const zoned = computed(() => zones.value.some((z) => z.from !== z.to && parseTar
 
 <template>
   <section v-if="months.length" class="card en" aria-labelledby="months-h">
-    <h2 id="months-h">По місяцях</h2>
+    <h2 id="months-h">{{ tr`По місяцях` }}</h2>
     <div class="scroll">
       <table>
         <thead>
           <tr>
-            <th scope="col">Місяць</th><th scope="col">Віддала, kWh</th><th scope="col">Прийняла, kWh</th><th scope="col">Без світла</th>
-            <th v-if="parseTariff(tariff) !== null" scope="col">Зарядка</th>
+            <th scope="col">{{ tr`Місяць` }}</th><th scope="col">{{ tr`Віддала, kWh` }}</th><th scope="col">{{ tr`Прийняла, kWh` }}</th><th scope="col">{{ tr`Без світла` }}</th>
+            <th v-if="parseTariff(tariff) !== null" scope="col">{{ tr`Зарядка` }}</th>
           </tr>
         </thead>
         <tbody>
@@ -38,9 +39,9 @@ const zoned = computed(() => zones.value.some((z) => z.from !== z.to && parseTar
       </table>
     </div>
     <p class="note">
-      Лише поки сайт був відкритий і станцію підключено. Сайт зберігає підсумок кожного дня окремо від історії, тож місяці
-      лишаються й після тижня.<template v-if="parseTariff(tariff) !== null">
-        Зарядка — за {{ zoned ? 'нинішніми тарифами' : 'нинішнім тарифом' }}.</template>
+      {{ tr`Лише поки сайт був відкритий і станцію підключено. Сайт зберігає підсумок кожного дня окремо від історії, тож місяці
+      лишаються й після тижня.` }}
+      <template v-if="parseTariff(tariff) !== null">{{ zoned ? tr`Зарядка — за нинішніми тарифами.` : tr`Зарядка — за нинішнім тарифом.` }}</template>
     </p>
   </section>
 </template>

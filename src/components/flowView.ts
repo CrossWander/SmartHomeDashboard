@@ -1,13 +1,14 @@
 // Which drawing of the energy flows the station page shows; chosen in the station's settings, one for all stations.
 import { computed, ref } from 'vue'
 import { look } from '../skins/look'
+import { tr } from '../i18n/tr'
 
 export const FLOW_VIEWS = [
-  { id: 'dial', label: 'Циферблат' },
-  { id: 'ring', label: 'Кільце' },
-  { id: 'strip', label: 'Стрічка' },
-  { id: 'arcs', label: 'Дуги' },
-  { id: 'text', label: 'Текст' }, // no drawing: the charge and power tiles instead
+  { id: 'dial', label: tr`Циферблат` },
+  { id: 'ring', label: tr`Кільце` },
+  { id: 'strip', label: tr`Стрічка` },
+  { id: 'arcs', label: tr`Дуги` },
+  { id: 'text', label: tr`Текст` }, // no drawing: the charge and power tiles instead
 ] as const
 export type FlowView = (typeof FLOW_VIEWS)[number]['id']
 

@@ -6,6 +6,7 @@ import { activeSkin, blockView, presets } from '../skins/skins'
 import BlockBody from './BlockBody.vue'
 import type { Placed, Screen, Width } from './layout'
 import { BLOCKS } from './registry'
+import { tr } from '../i18n/tr'
 
 /** on: the blocks of the page; wide: px a block so many twelfths wide takes on it now. */
 const props = defineProps<{ screen: Screen; mode: 'simple' | 'detail'; on: string[]; wide: (w: Width) => number }>()
@@ -91,8 +92,8 @@ async function pick(p: Placed) {
   <dialog ref="sheet" class="gallery" aria-labelledby="gallery-h" @close="emit('close')" @click.self="sheet!.close()">
     <div class="in">
       <header>
-        <h2 id="gallery-h">Додати блок</h2>
-        <button type="button" class="x" aria-label="Закрити" @click="sheet!.close()">
+        <h2 id="gallery-h">{{ tr`Додати блок` }}</h2>
+        <button type="button" class="x" :aria-label="tr`Закрити`" @click="sheet!.close()">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19" /></svg>
         </button>
       </header>
@@ -101,11 +102,11 @@ async function pick(p: Placed) {
           <div class="show" :data-id="def.id" @click="pick(p)">
             <!-- No whitespace text in .shot: an empty one must match :empty. -->
             <div v-if="near.has(def.id)" :ref="(el) => track(def.id, el as HTMLElement | null)" class="shot" inert :style="{ width: `${wide(p.width)}px` }"><BlockBody :p="p" :screen="screen" :mode="mode" /></div>
-            <p class="nothing">зараз порожньо</p>
+            <p class="nothing">{{ tr`зараз порожньо` }}</p>
           </div>
           <div class="cap">
-            <div><b>{{ def.title }}</b> <em v-if="has">вже є</em><span>{{ def.about }}</span></div>
-            <button type="button" class="plus" :class="{ again: has }" :aria-label="`Додати «${def.title}»`" @click="pick(p)">+</button>
+            <div><b>{{ def.title }}</b> <em v-if="has">{{ tr`вже є` }}</em><span>{{ def.about }}</span></div>
+            <button type="button" class="plus" :class="{ again: has }" :aria-label="tr`Додати «${def.title}»`" @click="pick(p)">+</button>
           </div>
         </li>
       </ul>

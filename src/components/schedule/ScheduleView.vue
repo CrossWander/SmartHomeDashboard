@@ -18,6 +18,7 @@ import ScheduleLegend from './ScheduleLegend.vue'
 import { SHOWS } from './shows'
 import type { LegendKey, Size } from './types'
 import { useScheduleDay } from './useScheduleDay'
+import { tr } from '../../i18n/tr'
 
 const props = defineProps<{ stations: Station[]; askQueue?: boolean; show: string; size: Size; calm: string }>()
 const { queue, fetched, now, f, limit, plans, offPlan, asks, dayIdx, view, fact, factToday, problem, why, note: seenOrWhy, nowTag, footnote, noTomorrow, emergency, quiet: calmToday, due } = useScheduleDay(() => props.stations)
@@ -77,23 +78,23 @@ const legend = computed(() => {
 <template>
   <section v-if="queue || askQueue" class="card" :class="size" :aria-labelledby="id">
     <div v-if="compact" class="head">
-      <h2 :id="id">Світло по годинах</h2>
-      <a v-if="queue" class="side" href="#site" title="Змінити чергу">черга {{ queue }}<span v-if="fetched" class="when"> · оновлено {{ clock(new Date(fetched)) }}</span></a>
+      <h2 :id="id">{{ tr`Світло по годинах` }}</h2>
+      <a v-if="queue" class="side" href="#site" :title="tr`Змінити чергу`">{{ tr`черга ${queue}` }}<span v-if="fetched" class="when">{{ ' ' }}{{ tr`· оновлено ${clock(new Date(fetched))}` }}</span></a>
     </div>
     <div v-else class="head">
-      <h2 :id="id">{{ queue ? `Світло і заряд по годинах · черга ${queue}` : 'Графік відключень ДТЕК' }}</h2>
+      <h2 :id="id">{{ queue ? tr`Світло і заряд по годинах · черга ${queue}` : tr`Графік відключень ДТЕК` }}</h2>
       <div v-if="queue && !folded" class="tools">
-        <span v-if="fetched" class="read">графік оновлено {{ clock(new Date(fetched)) }}</span>
-        <button v-if="!editing" type="button" class="ghost" @click="editing = true">Змінити чергу</button>
+        <span v-if="fetched" class="read">{{ tr`графік оновлено ${clock(new Date(fetched))}` }}</span>
+        <button v-if="!editing" type="button" class="ghost" @click="editing = true">{{ tr`Змінити чергу` }}</button>
       </div>
-      <button v-if="queue" type="button" class="ghost fold" :aria-expanded="!folded" :aria-label="folded ? 'Розгорнути' : 'Згорнути'" @click="scheduleFolded = !scheduleFolded">
+      <button v-if="queue" type="button" class="ghost fold" :aria-expanded="!folded" :aria-label="folded ? tr`Розгорнути` : tr`Згорнути`" @click="scheduleFolded = !scheduleFolded">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path :d="folded ? 'M6 9l6 6 6-6' : 'M6 15l6-6 6 6'" />
         </svg>
       </button>
     </div>
 
-    <p v-if="compact && !queue" class="say">Вкажіть свою чергу в <a href="#site">Налаштуваннях</a> — тут з’явиться світло по годинах і заряд станції.</p>
+    <p v-if="compact && !queue" class="say">{{ tr`Вкажіть свою чергу в` }} <a href="#site">{{ tr`Налаштуваннях` }}</a> {{ tr`— тут з’явиться світло по годинах і заряд станції.` }}</p>
     <QueueForm v-else-if="!compact && asking" @close="editing = false" />
     <p v-if="queue && problem" class="say">{{ problem }}</p>
     <template v-else-if="queue">
@@ -114,12 +115,12 @@ const legend = computed(() => {
           <component :is="drawn.picture" v-bind="picture" />
           <ScheduleLegend v-if="full && legend.length" :keys="legend" :limit="limit" :off-plan="offPlan" />
         </CalmDay>
-        <ReturnAsk v-if="asks && compact" class="small" :off-plan="offPlan" :now="now">{{ due || 'Поза графіком.' }}</ReturnAsk>
+        <ReturnAsk v-if="asks && compact" class="small" :off-plan="offPlan" :now="now">{{ due || tr`Поза графіком.` }}</ReturnAsk>
         <p v-if="full && factToday" class="fact">{{ factToday.text }}</p>
         <ul v-if="needs.length" class="needs">
-          <li v-for="n in needs" :key="n.when" :class="{ short: !n.ok }">
+          <li v-for="n in needs" :key="n.from" :class="{ short: !n.ok }">
             <small>{{ n.when }}</small>
-            <b>потрібно {{ n.need > 100 ? 'понад 100 %' : `≥ ${n.need} %` }}</b>
+            <b>{{ n.need > 100 ? tr`потрібно понад 100 %` : tr`потрібно ≥ ${n.need} %` }}</b>
             <span>≈ {{ n.will }} % {{ n.ok ? '✓' : '✗' }}{{ n.tip && ` · ${n.tip}` }}</span>
           </li>
         </ul>
@@ -127,10 +128,10 @@ const legend = computed(() => {
           <ChargePlans :plans="plans" />
           <FactWeek :now="now" />
         </template>
-        <p v-for="w in warns" :key="w" class="warn"><HalcyonIcon name="alert" :size="15" />{{ w }}</p>
+        <p v-for="(w, i) in warns" :key="i" class="warn"><HalcyonIcon name="alert" :size="15" />{{ w }}</p>
         <p v-if="note" class="why">{{ note }}</p>
         <template v-if="full">
-          <p v-if="noTomorrow && !emergency" class="foot">Графік на завтра ДТЕК ще не опублікував — він з’явиться тут, щойно вийде.</p>
+          <p v-if="noTomorrow && !emergency" class="foot">{{ tr`Графік на завтра ДТЕК ще не опублікував — він з’явиться тут, щойно вийде.` }}</p>
           <p class="foot">{{ footnote }}</p>
         </template>
       </template>

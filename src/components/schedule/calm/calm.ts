@@ -3,6 +3,7 @@
 import type { Forecast } from '../../../devices/core/hourly'
 import { lightAt, type ScheduleDays } from '../../../devices/core/schedule'
 import { bandsOf } from '../../scheduleCompact'
+import { tr } from '../../../i18n/tr'
 
 const HOUR = 3_600_000
 
@@ -22,10 +23,10 @@ export function calmDay(f: Forecast, now: number, o: { offPlan: boolean; wasOff:
   const seen = f.charge !== 'offline' && f.seenAt === null
   return {
     seen,
-    title: seen ? 'Світло є до кінця дня' : 'За графіком світло є до кінця дня',
-    note: next ? `Завтра без світла ${bandsOf(tomorrow).line}`
-      : today.outages.length || o.wasOff ? 'На сьогодні відключення позаду'
-      : tomorrow && !tomorrow.unknown ? 'Сьогодні й завтра без відключень' : 'Сьогодні без відключень',
+    title: seen ? tr`Світло є до кінця дня` : tr`За графіком світло є до кінця дня`,
+    note: next ? tr`Завтра без світла ${bandsOf(tomorrow).line}`
+      : today.outages.length || o.wasOff ? tr`На сьогодні відключення позаду`
+      : tomorrow && !tomorrow.unknown ? tr`Сьогодні й завтра без відключень` : tr`Сьогодні без відключень`,
     only: tomorrow?.outages.length === 1 ? tomorrow.outages[0].from : null,
     soon: !!next && next.from - now < 3 * HOUR,
   }

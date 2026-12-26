@@ -7,7 +7,7 @@ let touchTimer = 0
 import { computed, onMounted, onUnmounted, ref, useId } from 'vue'
 import { gapKind, gapNote, splitGaps, tickLabel, timeTicks, type Point } from '../devices/core/history'
 import { clock, formatDuration } from '../devices/core/runway'
-import { num } from '../i18n/tr'
+import { num, tr } from '../i18n/tr'
 
 export interface Series {
   name: string
@@ -173,13 +173,13 @@ const last = computed(() => props.points.at(-1) ?? null)
 const hovered = computed(() => (props.hover === null ? null : props.points.find((p) => p.t === props.hover) ?? null))
 // What a screen reader hears instead of the picture: each line from its lowest to its highest value, and its last one.
 const summary = computed(() => {
-  const span = `${props.label} за ${formatDuration(Math.round((props.to - props.from) / 60_000))}`
+  const span = tr`${props.label} за ${formatDuration(Math.round((props.to - props.from) / 60_000))}`
   if (!props.points.length) return span
   const line = (s: Series) => {
     const v = props.points.map(s.value)
-    return `${s.name} від ${num(Math.min(...v))} до ${num(Math.max(...v))} ${props.unit}, останнє значення ${num(v.at(-1)!)} ${props.unit}`
+    return tr`${s.name} від ${num(Math.min(...v))} до ${num(Math.max(...v))} ${props.unit}, останнє значення ${num(v.at(-1)!)} ${props.unit}`
   }
-  const late = silent.value ? `; останні ${formatDuration(Math.round(silent.value / MINUTE))} даних немає` : ''
+  const late = silent.value ? tr`; останні ${formatDuration(Math.round(silent.value / MINUTE))} даних немає` : ''
   return `${span}: ${props.series.map(line).join('; ')}${late}`
 })
 // Beside the point when there is room. On a narrow chart neither side has room for its 150 px:
@@ -219,7 +219,7 @@ function onMove(e: PointerEvent) {
     <figcaption>
       <span class="title">{{ label }}</span>
       <span v-if="legend && series.length > 1" class="legend">
-        <span v-for="s in series" :key="s.name"><i :style="{ background: s.color }"></i>{{ s.name }}</span>
+        <span v-for="(s, i) in series" :key="i"><i :style="{ background: s.color }"></i>{{ s.name }}</span>
       </span>
     </figcaption>
     <div ref="wrap" class="plot" data-touch :style="{ height: `calc(${height}px + var(--plot-grow, 0px))` }">
@@ -230,31 +230,31 @@ function onMove(e: PointerEvent) {
           <rect v-for="(g, i) in hatches" :key="`g${i}`" class="gap" :x="g.x" :y="PAD.t" :width="g.w" :height="bottom - PAD.t" :fill="`url(#${hatch})`" />
         </template>
         <g class="grid">
-          <line v-for="v in yTicks" :key="v" :class="{ base: v === 0 }" :x1="PAD.l" :x2="width - PAD.r" :y1="y(v)" :y2="y(v)" />
+          <line v-for="(v, i) in yTicks" :key="i" :class="{ base: v === 0 }" :x1="PAD.l" :x2="width - PAD.r" :y1="y(v)" :y2="y(v)" />
         </g>
         <g class="axis">
-          <text v-for="v in yTicks" :key="v" :x="PAD.l - 8" :y="y(v) + 4" text-anchor="end">{{ v }}</text>
+          <text v-for="(v, i) in yTicks" :key="i" :x="PAD.l - 8" :y="y(v) + 4" text-anchor="end">{{ v }}</text>
           <text v-for="k in xTicks" :key="k.t" :x="x(k.t)" :y="H - 6" text-anchor="middle">{{ k.label }}</text>
-          <text v-if="marks" :x="width - PAD.r" :y="H - 6" text-anchor="end" class="at-now">зараз</text>
+          <text v-if="marks" :x="width - PAD.r" :y="H - 6" text-anchor="end" class="at-now">{{ tr`зараз` }}</text>
         </g>
         <line v-if="marks" class="now" :x1="width - PAD.r" :x2="width - PAD.r" :y1="PAD.t" :y2="bottom" />
         <path v-for="(b, i) in bridges" :key="`b${i}`" :d="b.d" :stroke="b.color" class="bridge" />
-        <template v-for="o in order" :key="o.s.name">
+        <template v-for="(o, i) in order" :key="i">
           <path v-if="o.s.area" :d="paths[o.i]" :fill="o.s.color" class="area" />
           <path v-else :d="paths[o.i]" :stroke="o.s.color" :stroke-width="o.s.width ?? 2" class="line" />
         </template>
         <template v-if="last">
-          <circle v-for="s in series.filter((s) => s.dot)" :key="s.name" :cx="x(last.t)" :cy="y(s.value(last))" r="4" :fill="s.color" class="dot-last" />
+          <circle v-for="(s, i) in series.filter((s) => s.dot)" :key="i" :cx="x(last.t)" :cy="y(s.value(last))" r="4" :fill="s.color" class="dot-last" />
         </template>
         <g v-if="hovered">
           <line class="cross" :x1="x(hovered.t)" :x2="x(hovered.t)" :y1="PAD.t" :y2="bottom" />
-          <circle v-for="s in series" :key="s.name" :cx="x(hovered.t)" :cy="y(s.value(hovered))" r="4" :fill="s.color" class="dot" />
+          <circle v-for="(s, i) in series" :key="i" :cx="x(hovered.t)" :cy="y(s.value(hovered))" r="4" :fill="s.color" class="dot" />
         </g>
       </svg>
       <div v-for="(n, i) in notes" :key="i" class="gap-note" :style="{ left: `${n.left}px`, width: `${n.width}px`, top: `${PAD.t}px`, height: `${bottom - PAD.t}px` }"><span :class="{ said: marks }">{{ n.text }}</span></div>
       <div v-if="hovered" class="tip" :style="tipStyle">
         <b>{{ tipTime(hovered.t) }}</b>
-        <div v-for="s in series" :key="s.name"><i :style="{ background: s.color }"></i>{{ s.name }}: {{ num(s.value(hovered)) }} {{ unit }}</div>
+        <div v-for="(s, i) in series" :key="i"><i :style="{ background: s.color }"></i>{{ s.name }}: {{ num(s.value(hovered)) }} {{ unit }}</div>
       </div>
     </div>
   </figure>

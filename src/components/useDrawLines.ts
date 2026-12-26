@@ -7,6 +7,7 @@ import { dayClock, usable } from '../devices/core/runway'
 import { fossibotF2400 } from '../devices/fossibot/driver'
 import { CAPACITY_WH, acOutW } from '../devices/fossibot/energy'
 import type { Status } from '../devices/fossibot/protocol'
+import { tr } from '../i18n/tr'
 
 // stale: old numbers, nothing is said. draw: over the last 30 minutes; instant: now, from the station's forecast.
 export function useDrawLines(p: { status: Status; stale?: boolean; draw?: BatteryDraw | null; instant?: BatteryDraw | null }) {
@@ -15,8 +16,8 @@ export function useDrawLines(p: { status: Status; stale?: boolean; draw?: Batter
     const { instant, draw } = p
     const d = instant ?? draw
     if (!d || p.stale) return ''
-    const tail = !instant ? ' (за 30 хв)' : draw ? `; за 30 хв у середньому ~${draw.lossW} W` : ''
-    return `З батареї йде ~${d.fromBatteryW} W: ${d.outW} W приладам, ~${d.lossW} W — на саму станцію${tail}`
+    const said = tr`З батареї йде ~${d.fromBatteryW} W: ${d.outW} W приладам, ~${d.lossW} W — на саму станцію`
+    return !instant ? `${said} ${tr`(за 30 хв)`}` : draw ? `${said}; ${tr`за 30 хв у середньому ~${draw.lossW} W`}` : said
   })
   // Once the site has seen the station run without sockets (ownDraw.ts): how long the charge would last then, with
   // the same appliances. ponytail: their draw is taken as is; a laptop on USB-C may take a little less than its charger.
@@ -27,8 +28,8 @@ export function useDrawLines(p: { status: Status; stale?: boolean; draw?: Batter
     const minutes = w > 0 ? (usable(p.status) * (p.status.soc / 100) * CAPACITY_WH * 60) / w : Infinity
     const now = Date.now()
     // Past two days a clock would name no day (and nothing drawn has no end at all).
-    const until = minutes > 48 * 60 ? 'понад 2 доби' : `приблизно до ${dayClock(new Date(now + minutes * 60_000), now)}`
-    return ` Без розеток вистачило б ${until} (станція без них бере ~${own.value} W).`
+    const until = minutes > 48 * 60 ? tr`понад 2 доби` : tr`приблизно до ${dayClock(new Date(now + minutes * 60_000), now)}`
+    return tr`Без розеток вистачило б ${until} (станція без них бере ~${own.value} W).`
   })
   // The station spends on itself half of what the sockets give or more: most of that is the sockets' inverter, so say
   // what to do. Not «more than they give»: at 42–65 W out and ~45–58 W own the two cross every few seconds (live
@@ -38,8 +39,11 @@ export function useDrawLines(p: { status: Status; stale?: boolean; draw?: Batter
     const ac = acOutW(p.status)
     const loss = p.instant?.lossW
     if (p.stale || ac === null || !loss || loss * 2 < ac) return ''
-    const now = ac < 5 ? 'Розетки увімкнені, але нічого не беруть' : `Розетки віддають ~${ac} W`
-    return `${now}, а станція сама бере ~${loss} W — здебільшого це інвертор розеток. Що можна, живіть від USB-C чи 12 V, а розетки вимкніть.${without.value}`
+    const now =
+      ac < 5
+        ? tr`Розетки увімкнені, але нічого не беруть, а станція сама бере ~${loss} W — здебільшого це інвертор розеток.`
+        : tr`Розетки віддають ~${ac} W, а станція сама бере ~${loss} W — здебільшого це інвертор розеток.`
+    return [now, tr`Що можна, живіть від USB-C чи 12 V, а розетки вимкніть.`, without.value].filter(Boolean).join(' ')
   })
   return { drawLine, idleHint }
 }

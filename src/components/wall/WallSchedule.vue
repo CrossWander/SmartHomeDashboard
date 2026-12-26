@@ -7,6 +7,7 @@ import { useStationInputs } from '../../devices/core/overview'
 import HalcyonIcon from '../../skins/halcyon/HalcyonIcon.vue'
 import { useScheduleDay } from '../schedule/useScheduleDay'
 import { bandsOf, compactStatus, dayPos, hourCells, sayCharge } from '../scheduleCompact'
+import { tr } from '../../i18n/tr'
 
 const inputs = useStationInputs()
 const { queue, now, f, limit, problem, note, nowTag, seen, emergency } = useScheduleDay(() => inputs.value.map((x) => x.st))
@@ -19,25 +20,25 @@ const day = computed(() => {
   const d = f.value.days[0]
   return d && { start: d.start, cells: hourCells(d, now.value), ...bandsOf(d, TITLE) }
 })
-const said = computed(() => (day.value ? `Сьогодні по годинах. ${day.value.bands.map((b) => b.title).join(', ') || 'Відключень немає'}. ${sayCharge(day.value.cells)}` : ''))
+const said = computed(() => (day.value ? `${tr`Сьогодні по годинах`}. ${day.value.bands.map((b) => b.title).join(', ') || tr`Відключень немає`}. ${sayCharge(day.value.cells)}` : ''))
 </script>
 
 <template>
   <section class="wsched" :aria-labelledby="id" data-block="wallSchedule">
     <div class="head">
-      <h2 :id="id">Світло по годинах<span v-if="queue"> · черга {{ queue }}</span></h2>
+      <h2 :id="id">{{ tr`Світло по годинах` }}<span v-if="queue">{{ ' ' }}{{ tr`· черга ${queue}` }}</span></h2>
       <div v-if="queue && !problem && (warn || more)">
         <p v-if="warn" class="warn"><HalcyonIcon name="alert" :size="20" />{{ warn }}</p>
         <p v-if="more">{{ more }}</p>
       </div>
     </div>
-    <p v-if="!queue" class="say">Вкажіть свою чергу в <a href="#site">Налаштуваннях</a> — тут з’явиться світло по годинах і заряд станції.</p>
+    <p v-if="!queue" class="say">{{ tr`Вкажіть свою чергу в` }} <a href="#site">{{ tr`Налаштуваннях` }}</a> {{ tr`— тут з’явиться світло по годинах і заряд станції.` }}</p>
     <p v-else-if="problem" class="say">{{ problem }}</p>
     <div v-else-if="day" class="day" :class="{ near: day.near, none: !day.bands.length }" :style="{ '--x': dayPos(now, day.start) / 100 }">
-      <p v-if="day.bands.length" class="line" aria-hidden="true">Без світла {{ day.line }}</p>
+      <p v-if="day.bands.length" class="line" aria-hidden="true">{{ tr`Без світла ${day.line}` }}</p>
       <div class="plot" role="img" :aria-label="said">
         <i v-for="b in day.bands" :key="b.from" class="band" :style="{ left: `${b.from}%`, width: `${b.to - b.from}%` }">
-          <span class="title" :class="{ last: b.last }"><u v-if="b.times">Без світла </u>{{ b.times || b.title }}</span>
+          <span class="title" :class="{ last: b.last }"><u v-if="b.times">{{ tr`Без світла` }}{{ ' ' }}</u>{{ b.times || b.title }}</span>
         </i>
         <i v-for="c in day.cells" :key="c.t" class="bar" :class="{ off: c.light[0] === false, unknown: c.light[0] === null, fore: c.fore, none: c.soc === null }" :style="c.soc === null ? undefined : { height: `${c.soc}%` }" :title="c.title" />
         <i v-if="limit !== null" class="limit" :style="{ bottom: `${limit}%` }" />

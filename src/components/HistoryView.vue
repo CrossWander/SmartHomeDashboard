@@ -10,7 +10,7 @@ import { computed, onMounted, onUnmounted } from 'vue'
 import { downsample, historyCsv, lastBefore, outages, stamp, tickLabel } from '../devices/core/history'
 import { clock, formatDuration } from '../devices/core/runway'
 import { useStation } from '../devices/core/stations'
-import { num } from '../i18n/tr'
+import { num, tr } from '../i18n/tr'
 import LineChart, { type Series } from './LineChart.vue'
 
 const { history, id } = useStation()
@@ -37,10 +37,10 @@ const bands = computed(() =>
 )
 
 // Colours of the mockup, as on the station's chart: charge white, output amber, input a filled blue area.
-const SOC: Series[] = [{ name: 'Заряд', color: 'var(--text)', value: (p) => p.soc, width: 2.5, dot: true }]
+const SOC: Series[] = [{ name: tr`Заряд`, color: 'var(--text)', value: (p) => p.soc, width: 2.5, dot: true }]
 const POWER: Series[] = [
-  { name: 'Отримує', color: 'var(--in-area)', value: (p) => p.inW, area: true },
-  { name: 'Віддає', color: 'var(--warn-fill)', value: (p) => p.outW, width: 1.5 },
+  { name: tr`Отримує`, color: 'var(--in-area)', value: (p) => p.inW, area: true },
+  { name: tr`Віддає`, color: 'var(--warn-fill)', value: (p) => p.outW, width: 1.5 },
 ]
 const wMax = computed(() => Math.max(100, Math.ceil(Math.max(0, ...points.value.map((p) => Math.max(p.outW, p.inW))) / 100) * 100))
 
@@ -79,31 +79,31 @@ function download() {
     <section class="card stack">
       <div class="head">
         <div class="title">
-          <h2>{{ week ? 'Останні 7 днів' : 'Останні 24 години' }}</h2>
-          <div class="seg small" role="group" aria-label="Період">
-            <button type="button" :aria-pressed="!week" @click="historyRange = 'day'">Доба</button>
-            <button type="button" :aria-pressed="week" @click="historyRange = 'week'">Тиждень</button>
+          <h2>{{ week ? tr`Останні 7 днів` : tr`Останні 24 години` }}</h2>
+          <div class="seg small" role="group" :aria-label="tr`Період`">
+            <button type="button" :aria-pressed="!week" @click="historyRange = 'day'">{{ tr`Доба` }}</button>
+            <button type="button" :aria-pressed="week" @click="historyRange = 'week'">{{ tr`Тиждень` }}</button>
           </div>
         </div>
-        <span class="note">Дані пишуться, лише поки сайт відкритий і станцію підключено.</span>
+        <span class="note">{{ tr`Дані пишуться, лише поки сайт відкритий і станцію підключено.` }}</span>
       </div>
       <template v-if="points.length">
-        <p v-if="bands.length" class="hatch-key"><i aria-hidden="true"></i>без світла</p>
-        <LineChart v-model:hover="hover" label="Заряд, %" unit="%" :points="points" :series="SOC" :y-max="100" :from="from" :to="now" :bands="bands" :gap-ms="gapMs" :before="before" bridge />
-        <LineChart v-model:hover="hover" label="Потужність, W" unit="W" :points="points" :series="POWER" :y-max="wMax" :from="from" :to="now" :bands="bands" :gap-ms="gapMs" :before="before" gap-notes />
+        <p v-if="bands.length" class="hatch-key"><i aria-hidden="true"></i>{{ tr`без світла` }}</p>
+        <LineChart v-model:hover="hover" :label="tr`Заряд, %`" unit="%" :points="points" :series="SOC" :y-max="100" :from="from" :to="now" :bands="bands" :gap-ms="gapMs" :before="before" bridge />
+        <LineChart v-model:hover="hover" :label="tr`Потужність, W`" unit="W" :points="points" :series="POWER" :y-max="wMax" :from="from" :to="now" :bands="bands" :gap-ms="gapMs" :before="before" gap-notes />
       </template>
-      <p v-else class="muted">Ще немає даних. Підключіть станцію — перша точка з’явиться за хвилину.</p>
+      <p v-else class="muted">{{ tr`Ще немає даних. Підключіть станцію — перша точка з’явиться за хвилину.` }}</p>
     </section>
 
     <div v-if="points.length" class="grid">
-      <section class="card"><div class="label">Віддала за {{ week ? 'тиждень' : 'добу' }}</div><div class="big">{{ kWh('outW') }} kWh</div></section>
-      <section class="card"><div class="label">Отримала за {{ week ? 'тиждень' : 'добу' }}</div><div class="big">{{ kWh('inW') }} kWh</div></section>
+      <section class="card"><div class="label">{{ week ? tr`Віддала за тиждень` : tr`Віддала за добу` }}</div><div class="big">{{ kWh('outW') }} kWh</div></section>
+      <section class="card"><div class="label">{{ week ? tr`Отримала за тиждень` : tr`Отримала за добу` }}</div><div class="big">{{ kWh('inW') }} kWh</div></section>
     </div>
 
     <details v-if="points.length" class="card">
-      <summary>Таблиця по {{ week ? 'днях' : 'годинах' }}</summary>
+      <summary>{{ week ? tr`Таблиця по днях` : tr`Таблиця по годинах` }}</summary>
       <table>
-        <thead><tr><th>{{ week ? 'День' : 'Година' }}</th><th>Заряд</th><th>Віддає</th><th>Отримує</th></tr></thead>
+        <thead><tr><th>{{ week ? tr`День` : tr`Година` }}</th><th>{{ tr`Заряд` }}</th><th>{{ tr`Віддає` }}</th><th>{{ tr`Отримує` }}</th></tr></thead>
         <tbody>
           <tr v-for="r in table" :key="r.h"><td>{{ r.label }}</td><td>{{ r.soc }} %</td><td>{{ r.outW }} W</td><td>{{ r.inW }} W</td></tr>
         </tbody>
@@ -112,10 +112,10 @@ function download() {
 
     <section v-if="history.length" class="card export">
       <div>
-        <h2>Уся записана історія</h2>
-        <p class="note">{{ formatDuration(history.length) }} за останні 7 днів, по хвилинах — файл CSV для Excel.</p>
+        <h2>{{ tr`Уся записана історія` }}</h2>
+        <p class="note">{{ tr`${formatDuration(history.length)} за останні 7 днів, по хвилинах — файл CSV для Excel.` }}</p>
       </div>
-      <button type="button" class="ghost" @click="download">Завантажити CSV</button>
+      <button type="button" class="ghost" @click="download">{{ tr`Завантажити CSV` }}</button>
     </section>
   </div>
 </template>

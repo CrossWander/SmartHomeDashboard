@@ -7,7 +7,7 @@ import { useStationHead } from '../../components/useStationHead'
 import { runwayOf } from '../../devices/core/runway'
 import { useStation } from '../../devices/core/stations'
 import HalcyonIcon from './HalcyonIcon.vue'
-import { num } from '../../i18n/tr'
+import { num, tr } from '../../i18n/tr'
 
 const props = defineProps<{ mode: 'simple' | 'detail'; metrics: number }>()
 const tab = defineModel<Tab>('tab', { required: true })
@@ -23,24 +23,24 @@ const what = computed(() =>
     name.value !== driver.model && driver.model,
     `${num(driver.capacityWh / 1000, 2)} kWh`,
     [source.value !== 'cloud' && 'Bluetooth', props.mode === 'detail' && deviceName.value].filter(Boolean).join(' '),
-    'лише читання',
+    tr`лише читання`,
   ]
     .filter(Boolean)
     .join(' · '),
 )
-const when = computed(() => (ago.value !== null && ago.value <= 10 ? 'оновлено щойно' : updated.value))
+const when = computed(() => (ago.value !== null && ago.value <= 10 ? tr`оновлено щойно` : updated.value))
 
 const tabs = computed<{ id: Tab; label: string }[]>(() => [
-  { id: 'station', label: 'Огляд' },
-  { id: 'history', label: 'Історія' },
-  { id: 'settings', label: 'Налаштування' },
+  { id: 'station', label: tr`Огляд` },
+  { id: 'history', label: tr`Історія` },
+  { id: 'settings', label: tr`Налаштування` },
   ...(props.mode === 'detail'
     ? [
-        { id: 'all' as const, label: `Показники · ${props.metrics}` },
-        { id: 'diag' as const, label: 'Діагностика' },
+        { id: 'all' as const, label: tr`Показники · ${props.metrics}` },
+        { id: 'diag' as const, label: tr`Діагностика` },
       ]
     : []),
-  { id: 'control', label: 'Керування' },
+  { id: 'control', label: tr`Керування` },
 ])
 </script>
 
@@ -58,10 +58,10 @@ const tabs = computed<{ id: Tab; label: string }[]>(() => [
     </div>
   </header>
 
-  <nav class="subtabs" aria-label="Розділи пристрою">
+  <nav class="subtabs" :aria-label="tr`Розділи пристрою`">
     <button v-for="t in tabs" :key="t.id" type="button" :aria-current="tab === t.id ? 'page' : undefined" @click="tab = t.id">
       {{ t.label }}
-      <svg v-if="t.id === 'control'" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="лише перегляд"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+      <svg v-if="t.id === 'control'" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" :aria-label="tr`лише перегляд`"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
     </button>
   </nav>
 </template>

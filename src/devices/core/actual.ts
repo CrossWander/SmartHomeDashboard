@@ -4,6 +4,7 @@ import { clock, formatDuration } from './runway'
 import { lightAt, type ScheduleDays } from './schedule'
 import type { Station } from './station'
 import { locale } from '../../i18n/lang'
+import { tr } from '../../i18n/tr'
 
 // «Фактично»: what the stations saw of the grid today until now, against the schedule. The house has power while any
 // station sees the grid. A gap the site did not record counts as off when the station was off on both sides of it and
@@ -90,23 +91,35 @@ export function actualDay(histories: Point[][], dayStart: number, nowMs: number,
   }
 
   const dur = formatDuration
-  const list = offRuns.map(([a, b]) => (current && b === n ? `з ${hm(since ?? dayStart + a * MIN)}` : `${hm(dayStart + a * MIN)}–${hm(dayStart + b * MIN)}`))
-  const vs = [outside ? `поза графіком — ${dur(outside)}` : '', during ? `під час графіка світло ще було ${dur(during)}` : ''].filter(Boolean).join(', а ')
+  const list = offRuns.map(([a, b]) => (current && b === n ? tr`з ${hm(since ?? dayStart + a * MIN)}` : `${hm(dayStart + a * MIN)}–${hm(dayStart + b * MIN)}`))
+  const vs =
+    outside && during ? tr`Поза графіком — ${dur(outside)}, а під час графіка світло ще було ${dur(during)}.`
+    : outside ? tr`Поза графіком — ${dur(outside)}.`
+    : during ? tr`Під час графіка світло ще було ${dur(during)}.`
+    : ''
   const text = [
-    total ? `Фактично світла не було: ${list.join(', ')} — ${dur(total)}.` : `Фактично світло сьогодні не зникало${unknown ? ', поки сайт бачив станцію' : ''}.`,
-    vs && `${vs[0].toUpperCase()}${vs.slice(1)}.`,
-    unknown ? `Про ${dur(unknown)} даних немає — сайт був закритий або станція не на зв’язку.` : '',
+    total ? tr`Фактично світла не було: ${list.join(', ')} — ${dur(total)}.`
+    : unknown ? tr`Фактично світло сьогодні не зникало, поки сайт бачив станцію.`
+    : tr`Фактично світло сьогодні не зникало.`,
+    vs,
+    unknown ? tr`Про ${dur(unknown)} даних немає — сайт був закритий або станція не на зв’язку.` : '',
   ]
     .filter(Boolean)
     .join(' ')
   const diff = total - plan
   const short = !total
     ? unknown
-      ? 'Поки сайт був відкритий, світло не зникало.'
-      : `Сьогодні світло не зникало${plan ? `, хоча за графіком мало не бути ${dur(plan)}` : ''}.`
+      ? tr`Поки сайт був відкритий, світло не зникало.`
+      : plan
+        ? tr`Сьогодні світло не зникало, хоча за графіком мало не бути ${dur(plan)}.`
+        : tr`Сьогодні світло не зникало.`
     : unknown
-      ? `Сьогодні без світла щонайменше ${dur(total)} — ще ${dur(unknown)} без даних.`
-      : `Сьогодні без світла ${dur(total)} — ${Math.abs(diff) < 5 ? 'як за графіком' : `на ${dur(Math.abs(diff))} ${diff > 0 ? 'більше' : 'менше'}, ніж за графіком`}.`
+      ? tr`Сьогодні без світла щонайменше ${dur(total)} — ще ${dur(unknown)} без даних.`
+      : Math.abs(diff) < 5
+        ? tr`Сьогодні без світла ${dur(total)} — як за графіком.`
+        : diff > 0
+          ? tr`Сьогодні без світла ${dur(total)} — на ${dur(diff)} більше, ніж за графіком.`
+          : tr`Сьогодні без світла ${dur(total)} — на ${dur(-diff)} менше, ніж за графіком.`
   return { segments, since, text, short, minutes: { off: total, plan, unknown, outside } }
 }
 
@@ -151,7 +164,7 @@ export function watchFactDays(stations: () => Station[], days: () => ScheduleDay
 }
 
 const WEEKDAY = new Intl.DateTimeFormat(locale, { weekday: 'short' })
-const signed = (min: number) => (Math.abs(min) < 5 ? 'як за графіком' : `${min > 0 ? '+' : '−'}${formatDuration(Math.abs(min))}`)
+const signed = (min: number) => (Math.abs(min) < 5 ? tr`як за графіком` : `${min > 0 ? '+' : '−'}${formatDuration(Math.abs(min))}`)
 
 /** The last seven days kept, the newest first, and the week in a line. */
 export function factWeek(days: Record<string, FactMinutes>, nowMs: number) {
@@ -169,18 +182,22 @@ export function factWeek(days: Record<string, FactMinutes>, nowMs: number) {
     rows.push({
       key: dayKey(start),
       today: i === 0,
-      day: i === 0 ? 'сьогодні' : i === 1 ? 'вчора' : `${WEEKDAY.format(start)} ${new Date(start).getDate()}`,
+      day: i === 0 ? tr`сьогодні` : i === 1 ? tr`вчора` : `${WEEKDAY.format(start)} ${new Date(start).getDate()}`,
       plan: formatDuration(m.plan),
       fact: formatDuration(m.off),
       diff: signed(m.off - m.plan),
-      unknown: m.unknown ? `без даних ${formatDuration(m.unknown)}` : '',
-      outside: m.outside ? `поза графіком ${formatDuration(m.outside)}` : '',
+      unknown: m.unknown ? tr`без даних ${formatDuration(m.unknown)}` : '',
+      outside: m.outside ? tr`поза графіком ${formatDuration(m.outside)}` : '',
     })
   }
   const d = sum.off - sum.plan
-  const vs = Math.abs(d) < 5 ? 'як за графіком' : `на ${formatDuration(Math.abs(d))} ${d > 0 ? 'довше' : 'коротше'}`
-  const line =
-    `За тиждень: за графіком ${formatDuration(sum.plan)}, фактично ${formatDuration(sum.off)} — ${vs}` +
-    `${sum.outside ? `; поза графіком ${formatDuration(sum.outside)}` : ''}${sum.unknown ? `; про ${formatDuration(sum.unknown)} даних немає` : ''}.`
-  return { rows, line }
+  const vs = Math.abs(d) < 5 ? tr`як за графіком` : d > 0 ? tr`на ${formatDuration(d)} довше` : tr`на ${formatDuration(-d)} коротше`
+  const line = [
+    tr`За тиждень: за графіком ${formatDuration(sum.plan)}, фактично ${formatDuration(sum.off)} — ${vs}`,
+    sum.outside ? tr`поза графіком ${formatDuration(sum.outside)}` : '',
+    sum.unknown ? tr`про ${formatDuration(sum.unknown)} даних немає` : '',
+  ]
+    .filter(Boolean)
+    .join('; ')
+  return { rows, line: `${line}.` }
 }

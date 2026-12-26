@@ -7,6 +7,7 @@ import { MinuteAggregator, loadHistory, mergePoints, saveHistory, saveRaw, trimH
 import type { Reading, StationSettings } from './types'
 import { addWear, loadWear, saveWear, type Wear } from './wear'
 import { locale } from '../../i18n/lang'
+import { tr } from '../../i18n/tr'
 
 export type ConnState = 'unsupported' | 'idle' | 'connecting' | 'connected' | 'reconnecting'
 
@@ -75,12 +76,12 @@ export function explainConnectError(e: unknown): string | null {
   const name = (e as Error)?.name ?? ''
   const msg = (e as Error)?.message || String(e)
   if (name === 'NotFoundError' && /cancel/i.test(msg)) return null // the picker was closed
-  if (/adapter/i.test(msg)) return 'На цьому пристрої немає Bluetooth або його вимкнено.'
+  if (/adapter/i.test(msg)) return tr`На цьому пристрої немає Bluetooth або його вимкнено.`
   if (name === 'SecurityError' || /permission|denied|disabled|blocked/i.test(msg))
-    return 'Браузеру не дозволено Bluetooth — увімкніть дозвіл у налаштуваннях сайту або телефону.'
+    return tr`Браузеру не дозволено Bluetooth — увімкніть дозвіл у налаштуваннях сайту або телефону.`
   if (name === 'NetworkError' || name === 'TimeoutError' || /gatt|connect/i.test(msg))
-    return 'Станція не відповіла. Закрийте застосунок станції, підійдіть ближче й спробуйте ще раз.'
-  return `Не вдалося підключитися: ${msg}`
+    return tr`Станція не відповіла. Закрийте застосунок станції, підійдіть ближче й спробуйте ще раз.`
+  return tr`Не вдалося підключитися: ${msg}`
 }
 
 export function createStation<S extends Reading, C extends StationSettings>(
@@ -224,9 +225,9 @@ export function createStation<S extends Reading, C extends StationSettings>(
     const readings = parser.push(chunk)
     if (parser.crcIgnored && !crcWasIgnored) {
       crcIgnored.value = true
-      note('Контрольна сума не збігається тричі поспіль — приймаю дані без неї')
+      note(tr`Контрольна сума не збігається тричі поспіль — приймаю дані без неї`)
     }
-    if (parser.rejected > rejected.value) note(`Відкинуто кадр (${parser.rejected})`)
+    if (parser.rejected > rejected.value) note(tr`Відкинуто кадр (${parser.rejected})`)
     for (const r of readings) {
       if (checking) {
         if ('status' in r) checked = r.status // shown in the question; nothing is recorded before the answer
@@ -301,7 +302,7 @@ export function createStation<S extends Reading, C extends StationSettings>(
           if (!linkUp || attempt > 1) await t.reconnect()
           parser = driver.parser()
           const ok = (await ask('status')) && (cycles++ % SHARE_SETTINGS_EVERY !== 0 || (await ask('settings')))
-          if (!ok) throw new Error('станція не відповіла')
+          if (!ok) throw new Error(tr`станція не відповіла`)
           if (state.value === 'reconnecting') state.value = 'connected'
           return
         } catch (e) {
@@ -309,10 +310,10 @@ export function createStation<S extends Reading, C extends StationSettings>(
           const why = (e as Error)?.message || e
           if (attempt >= SHARE_TRIES || Date.now() - start > SHARE_LAST_TRY_MS) {
             state.value = 'reconnecting'
-            note(`Читання не вдалося (${why}) — можливо, станцію зайняв BrightEMS. Наступна спроба за хвилину`)
+            note(tr`Читання не вдалося (${why}) — можливо, станцію зайняв BrightEMS. Наступна спроба за хвилину`)
             return
           }
-          note(`Спроба ${attempt} не вдалася (${why}), ще раз за ${SHARE_RETRY_MS / 1000} с`)
+          note(tr`Спроба ${attempt} не вдалася (${why}), ще раз за ${SHARE_RETRY_MS / 1000} с`)
           t.disconnect()
           await new Promise((r) => setTimeout(r, SHARE_RETRY_MS))
           if (stopped()) return
@@ -353,7 +354,7 @@ export function createStation<S extends Reading, C extends StationSettings>(
   function lost() {
     stopTimers()
     state.value = 'reconnecting'
-    note(missed >= MAX_MISSED ? `Зв’язок втрачено: ${MAX_MISSED} запити без відповіді` : 'Зв’язок втрачено')
+    note(missed >= MAX_MISSED ? tr`Зв’язок втрачено: ${MAX_MISSED} запити без відповіді` : tr`Зв’язок втрачено`)
     attempt = 0
     scheduleRetry()
   }
@@ -368,7 +369,7 @@ export function createStation<S extends Reading, C extends StationSettings>(
         startPolling()
       } catch (e) {
         if (state.value !== 'reconnecting') return
-        note(`Перепідключення не вдалося: ${(e as Error)?.message || e}`)
+        note(tr`Перепідключення не вдалося: ${(e as Error)?.message || e}`)
         attempt++
         scheduleRetry()
       }
@@ -383,17 +384,17 @@ export function createStation<S extends Reading, C extends StationSettings>(
       const ble = await t.connect(showAll)
       // One station, one record: another device picked in the browser's list is refused, not mixed in.
       const refused =
-        id.value === null ? (o.bind?.(ble) ?? null) : ble === id.value ? null : `Це станція ${ble}, а не ${id.value}. Щоб читати її, додайте її як нову станцію на головній.`
+        id.value === null ? (o.bind?.(ble) ?? null) : ble === id.value ? null : tr`Це станція ${ble}, а не ${id.value}. Щоб читати її, додайте її як нову станцію на головній.`
       if (refused) return refuse(refused)
       const device = t.deviceId?.() ?? null
       const heard = t.mac?.() ?? null
       const known = readMacs()[id.value ?? ble] ?? null // read now: another device may have set it meanwhile
       if (heard && known && heard !== known)
-        return refuse(`Це інша станція ${ble} (MAC …${tail(heard)}), а не ваша (…${tail(known)}). Виберіть у списку іншу.`)
+        return refuse(tr`Це інша станція ${ble} (MAC …${tail(heard)}), а не ваша (…${tail(known)}). Виберіть у списку іншу.`)
       const kept = readDevice(id.value ?? ble)
       if (device !== null && device !== kept && !(heard && heard === known)) {
         const mine = await isMine(ble, kept !== null)
-        if (mine !== true) return refuse(mine === null ? 'Станція не відповіла. Спробуйте ще раз.' : `Добре, це не ваша. Натисніть «Підключити станцію» й виберіть у списку іншу ${ble}.`)
+        if (mine !== true) return refuse(mine === null ? tr`Станція не відповіла. Спробуйте ще раз.` : tr`Добре, це не ваша. Натисніть «Підключити станцію» й виберіть у списку іншу ${ble}.`)
       }
       if (device !== null) keep(deviceKey(ble), device)
       if (heard && !known) keepMac(ble, heard) // said to be theirs, or the device they said so of before
@@ -443,13 +444,13 @@ export function createStation<S extends Reading, C extends StationSettings>(
       const r = await t.resume(id.value, readDevice(id.value))
       remembers.value = r !== 'unsupported'
       if (r === 'connected' && state.value === 'idle') begin(id.value)
-      if (r === 'unknown') lastError.value = 'Браузер не пам’ятає цю станцію — натисніть «Підключити станцію» і виберіть її ще раз.'
+      if (r === 'unknown') lastError.value = tr`Браузер не пам’ятає цю станцію — натисніть «Підключити станцію» і виберіть її ще раз.`
       if (r === 'unbound')
-        lastError.value = `Натисніть «Підключити станцію» й виберіть свою: у станцій цієї моделі однакове ім’я ${id.value}, тож сайт тепер запам’ятовує саму станцію.`
+        lastError.value = tr`Натисніть «Підключити станцію» й виберіть свою: у станцій цієї моделі однакове ім’я ${id.value}, тож сайт тепер запам’ятовує саму станцію.`
     } catch (e) {
-      const why = `Автопідключення не вдалося: ${(e as Error)?.message || e}`
+      const why = tr`Автопідключення не вдалося: ${(e as Error)?.message || e}`
       note(why)
-      lastError.value = `${why}. Натисніть «Підключити станцію».`
+      lastError.value = tr`${why}. Натисніть «Підключити станцію».`
     } finally {
       waiting.value = false
     }

@@ -6,6 +6,7 @@ import { aheadDay, clock, dayClock, formatDuration } from '../../devices/core/ru
 import { day as dayWord } from '../OutagesCard.vue'
 import { dayEndOf, lightRuns, type Run } from '../scheduleCompact'
 import type { ShowProps } from './types'
+import { tr } from '../../i18n/tr'
 
 const props = defineProps<ShowProps>()
 
@@ -27,33 +28,33 @@ const rows = computed(() => {
   // An outage's own title knows when its start or its end is not known: «Без світла до 17:00».
   const titles = new Map(f.days.flatMap((d) => d.outages).map((o) => [o.from, o.times]))
   const time = (r: Run, from: number) => {
-    if (r.light === false && from === r.from && !cut(r)) return titles.get(from) || 'зараз'
-    if (r.open || cut(r)) return `з ${clock(new Date(from))}`
+    if (r.light === false && from === r.from && !cut(r)) return titles.get(from) || tr`зараз`
+    if (r.open || cut(r)) return tr`з ${clock(new Date(from))}`
     return `${clock(new Date(from))}–${r.to - from < 86_400_000 ? clock(new Date(r.to)) : dayClock(new Date(r.to), now)}`
   }
   // Today goes without a word, but not in the list of tomorrow.
-  const dayOf = (t: number) => (t < f.days[0].start ? dayWord(t, now) : aheadDay(new Date(t), now) || (day.start > now ? 'сьогодні' : ''))
+  const dayOf = (t: number) => (t < f.days[0].start ? dayWord(t, now) : aheadDay(new Date(t), now) || (day.start > now ? tr`сьогодні` : ''))
 
   return shown.map((r) => {
     const is = r.to <= now ? 'past' : r === present ? 'now' : ''
     const from = is === 'now' && since !== null ? since : r.from
     const need = r.light !== false || is === 'past' ? undefined : f.needs.find((n) => n.from < r.to && r.from < n.to)
-    const takes = need && `потрібно ${need.need > 100 ? 'понад 100 %' : `≥ ${need.need} %`}`
+    const takes = need && (need.need > 100 ? tr`потрібно понад 100 %` : tr`потрібно ≥ ${need.need} %`)
     const tip = size !== 'compact' && need?.tip
-    const further = r.light === null ? 'залежить від того, коли повернуть світло'
-      : !r.open ? '' : r.light && f.days.length > 1 ? 'щонайменше до кінця завтра' : is === 'now' && offPlan ? 'коли повернеться\u00a0— невідомо' : 'далі графіка ще немає'
+    const further = r.light === null ? tr`залежить від того, коли повернуть світло`
+      : !r.open ? '' : r.light && f.days.length > 1 ? tr`щонайменше до кінця завтра` : is === 'now' && offPlan ? tr`коли повернеться\u00a0— невідомо` : tr`далі графіка ще немає`
     const line =
       is === 'now'
         ? [
-            f.charge === 'offline' || f.seenAt !== null ? 'зараз за графіком' : 'зараз', // no station on line sees the grid
+            f.charge === 'offline' || f.seenAt !== null ? tr`зараз за графіком` : tr`зараз`, // no station on line sees the grid
             f.socNow !== null && `${f.socNow} %${f.socNext === null ? '' : ` → ≈ ${f.socNext} %`}`,
-            further || ((size !== 'compact' || r.light || f.socNext === null) && `ще ${lasts(now, r.to)}`),
+            further || ((size !== 'compact' || r.light || f.socNext === null) && tr`ще ${lasts(now, r.to)}`),
             size === 'full' && takes,
             tip,
           ]
         : need
-          ? [`${takes}, буде ≈ ${need.will} %`, tip]
-          : [is === 'past' && 'за графіком', further || (!cut(r) && lasts(from, r.to))]
+          ? [tr`${takes}, буде ≈ ${need.will} %`, tip]
+          : [is === 'past' && tr`за графіком`, further || (!cut(r) && lasts(from, r.to))]
     return {
       key: r.from, light: r.light, is, short: need?.ok === false, ok: need?.ok,
       day: dayOf(from), time: time(r, from),
@@ -69,8 +70,8 @@ const rows = computed(() => {
   <ul class="runs">
     <li v-for="r in rows" :key="r.key" class="run" :class="[r.light === null ? 'unknown' : r.light ? 'on' : 'off', r.is, { short: r.short }]">
       <span class="time"><small v-if="r.day">{{ r.day }}</small> {{ r.time }}</span>
-      <span class="what"><b>{{ r.light === null ? 'Невідомо' : r.light ? 'Світло' : 'Без світла' }}</b> <span>{{ r.line }}</span></span>
-      <span v-if="r.ok !== undefined" class="mark" role="img" :aria-label="r.ok ? 'заряду вистачить' : 'заряду не вистачить'">{{ r.ok ? '✓' : '✗' }}</span>
+      <span class="what"><b>{{ r.light === null ? tr`Невідомо` : r.light ? tr`Світло` : tr`Без світла` }}</b> <span>{{ r.line }}</span></span>
+      <span v-if="r.ok !== undefined" class="mark" role="img" :aria-label="r.ok ? tr`заряду вистачить` : tr`заряду не вистачить`">{{ r.ok ? '✓' : '✗' }}</span>
       <i v-if="r.gone !== null" class="gone" :style="`width:${r.gone}%`" />
     </li>
   </ul>

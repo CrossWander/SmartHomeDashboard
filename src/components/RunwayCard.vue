@@ -3,6 +3,7 @@ import type { BatteryDraw } from '../devices/core/energy'
 import { formatDuration } from '../devices/core/runway'
 import type { Status } from '../devices/fossibot/protocol'
 import { useRunway } from './useRunway'
+import { tr } from '../i18n/tr'
 
 // stale: the link is down, so `status` is what the station said at `asOf`, not now. limit: the charge limit, %.
 // instant: the battery draw now, for the load advice.
@@ -18,8 +19,8 @@ const { returnAt, runway, head, big, grid, vs, sub, scheduled } = useRunway(prop
         <div class="time" :class="stale ? 'stale' : runway.kind === 'discharging' ? 'warn' : 'ok'"><span v-if="big.day" class="day">{{ big.day }}</span>{{ big.time }}</div>
       </template>
       <template v-else>
-        <div id="runway-h" class="label">Батарея</div>
-        <div class="time text" :class="{ stale }">Не розряджається</div>
+        <div id="runway-h" class="label">{{ tr`Батарея` }}</div>
+        <div class="time text" :class="{ stale }">{{ tr`Не розряджається` }}</div>
       </template>
 
       <div class="sub" :class="{ lost: sub.lost }">{{ sub.text }}</div>
@@ -28,19 +29,19 @@ const { returnAt, runway, head, big, grid, vs, sub, scheduled } = useRunway(prop
     <!-- The schedule time is typed in here; the panel turns amber when the charge falls short, as in the mockup. -->
     <div v-if="!grid" class="panel" :class="vs ? (vs.reaches ? 'enough' : 'short') : 'ask'">
       <template v-if="vs && !vs.reaches">
-        <div class="title">Світло за графіком ~{{ vs.when }} — станції не вистачить приблизно {{ formatDuration(-vs.marginMin) }}</div>
-        <div v-if="vs.maxLoadW < 10" class="text">Дотягнути не вийде навіть без навантаження — заряду замало.</div>
-        <div v-else class="text">Щоб дотягнути, навантаження має бути до <b>{{ vs.maxLoadW }} W</b> (зараз {{ status.outTotal }} W).</div>
+        <div class="title">{{ tr`Світло за графіком ~${vs.when} — станції не вистачить приблизно ${formatDuration(-vs.marginMin)}` }}</div>
+        <div v-if="vs.maxLoadW < 10" class="text">{{ tr`Дотягнути не вийде навіть без навантаження — заряду замало.` }}</div>
+        <div v-else class="text">{{ tr`Щоб дотягнути, навантаження має бути до` }} <b>{{ vs.maxLoadW }} W</b> {{ tr`(зараз ${status.outTotal} W).` }}</div>
       </template>
-      <div v-else-if="vs" class="title">Світло за графіком ~{{ vs.when }} — станція дотягне із запасом {{ formatDuration(vs.marginMin) }}</div>
+      <div v-else-if="vs" class="title">{{ tr`Світло за графіком ~${vs.when} — станція дотягне із запасом ${formatDuration(vs.marginMin)}` }}</div>
       <template v-else>
-        <div class="title">Коли дадуть світло?</div>
-        <div class="text">{{ stale ? 'Порахую, коли станція знову буде на зв’язку.' : 'Вкажіть час за графіком — порахую, чи вистачить заряду.' }}</div>
+        <div class="title">{{ tr`Коли дадуть світло?` }}</div>
+        <div class="text">{{ stale ? tr`Порахую, коли станція знову буде на зв’язку.` : tr`Вкажіть час за графіком — порахую, чи вистачить заряду.` }}</div>
       </template>
       <label class="field">
-        <span>Світло за графіком о</span>
+        <span>{{ tr`Світло за графіком о` }}</span>
         <input v-model="returnAt" type="time" />
-        <span v-if="scheduled" class="src">з графіка черги {{ scheduled }}</span>
+        <span v-if="scheduled" class="src">{{ tr`з графіка черги ${scheduled}` }}</span>
       </label>
     </div>
   </section>

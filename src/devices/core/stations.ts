@@ -13,6 +13,7 @@ import { useSchedule } from './schedule'
 import { watchScenarios } from './scenarios'
 import { createStation, type Station } from './station'
 import { addWear, dropWear, type Wear } from './wear'
+import { tr } from '../../i18n/tr'
 
 type Entry = { id: string; driver: string }
 type AnyDriver = (typeof DRIVERS)[number]
@@ -61,7 +62,7 @@ function create() {
 
   // A new station joins the list on its first connect, unless the list already has that one.
   function accept(st: Station, ble: string): string | null {
-    if (list.value.some((s) => s.id.value === ble)) return `Станція ${ble} вже є на головній — відкрийте її там.`
+    if (list.value.some((s) => s.id.value === ble)) return tr`Станція ${ble} вже є на головній — відкрийте її там.`
     list.value = [...list.value, st]
     if (fresh.value === st || adding === st) currentId.value = ble
     if (fresh.value === st) fresh.value = null

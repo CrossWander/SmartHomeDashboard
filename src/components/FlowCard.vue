@@ -6,6 +6,7 @@ import type { Settings, Status } from '../devices/fossibot/protocol'
 import { formatDuration } from '../devices/core/runway'
 import type { BatteryDraw } from '../devices/core/energy'
 import { useDrawLines } from './useDrawLines'
+import { tr } from '../i18n/tr'
 
 // settings: optional; without them the charging card does not say how long charging takes.
 // stale, draw, instant: for what the battery really gives, said as in «Потоки енергії».
@@ -36,30 +37,34 @@ const passThrough = computed(() => {
 </script>
 
 <template>
-  <section class="card stack" aria-label="Віддає зараз">
-    <div class="label">Віддає зараз</div>
+  <section class="card stack" :aria-label="tr`Віддає зараз`">
+    <div class="label">{{ tr`Віддає зараз` }}</div>
     <div class="big">{{ status.outTotal }} W</div>
     <div class="rows">
-      <div class="row" :class="{ off: !status.outputs.ac }"><span>Розетки 230 V</span><b v-if="acW !== null">{{ acW }} W</b><span v-else>{{ status.outputs.ac ? 'увімкнено' : 'вимкнено' }}</span></div>
-      <div class="row" :class="{ off: !status.outputs.usb }"><span>USB</span><b v-if="status.outputs.usb">{{ usbW }} W</b><span v-else>вимкнено</span></div>
-      <div class="row" :class="{ off: !status.outputs.dc }"><span>Вихід 12 V</span><span>{{ status.outputs.dc ? 'увімкнено' : 'вимкнено' }}</span></div>
+      <div class="row" :class="{ off: !status.outputs.ac }"><span>{{ tr`Розетки 230 V` }}</span><b v-if="acW !== null">{{ acW }} W</b><span v-else>{{ status.outputs.ac ? tr`увімкнено` : tr`вимкнено` }}</span></div>
+      <div class="row" :class="{ off: !status.outputs.usb }"><span>USB</span><b v-if="status.outputs.usb">{{ usbW }} W</b><span v-else>{{ tr`вимкнено` }}</span></div>
+      <div class="row" :class="{ off: !status.outputs.dc }"><span>{{ tr`Вихід 12 V` }}</span><span>{{ status.outputs.dc ? tr`увімкнено` : tr`вимкнено` }}</span></div>
     </div>
     <p v-if="drawLine" class="draw">{{ drawLine }}</p>
     <p v-if="idleHint" class="hint">{{ idleHint }}</p>
   </section>
 
-  <section class="card stack" aria-label="Заряджання">
-    <div class="label">Заряджання</div>
-    <div class="big" :class="{ muted: full || passThrough || !status.inTotal }">{{ full ? 'не потрібне' : status.inTotal && !passThrough ? `${status.inTotal} W` : 'немає' }}</div>
-    <p v-if="balancing" class="text">Батарея повна — BMS вирівнює комірки{{ status.minutesToFull > 0 ? `, ще ~${formatDuration(status.minutesToFull)}` : '' }}.</p>
-    <p v-else-if="full" class="text">Мережа є — батарея {{ limit < 100 ? `заряджена до межі ${limit} %` : 'повна' }}, прилади живляться від мережі.</p>
-    <p v-else-if="status.inTotal && eta" class="text">до {{ limit }} % приблизно за {{ eta }}</p>
-    <p v-else-if="passThrough" class="text">Мережа є, але батарея не заряджається — можливо, заряджання вимкнено.</p>
+  <section class="card stack" :aria-label="tr`Заряджання`">
+    <div class="label">{{ tr`Заряджання` }}</div>
+    <div class="big" :class="{ muted: full || passThrough || !status.inTotal }">{{ full ? tr`не потрібне` : status.inTotal && !passThrough ? `${status.inTotal} W` : tr`немає` }}</div>
+    <p v-if="balancing" class="text">{{ status.minutesToFull > 0 ? tr`Батарея повна — BMS вирівнює комірки, ще ~${formatDuration(status.minutesToFull)}.` : tr`Батарея повна — BMS вирівнює комірки.` }}</p>
+    <p v-else-if="full" class="text">{{ limit < 100 ? tr`Мережа є — батарея заряджена до межі ${limit} %, прилади живляться від мережі.` : tr`Мережа є — батарея повна, прилади живляться від мережі.` }}</p>
+    <p v-else-if="status.inTotal && eta" class="text">{{ tr`до ${limit} % приблизно за ${eta}` }}</p>
+    <p v-else-if="passThrough" class="text">{{ tr`Мережа є, але батарея не заряджається — можливо, заряджання вимкнено.` }}</p>
     <p v-else-if="!status.inTotal" class="text">
-      Мережі немає{{ status.dcIn ? '' : ', сонячну панель не підключено' }}.<template v-if="eta && settings"> Коли світло з’явиться, станція заряджатиметься до {{ settings.acChargeW }} W
-        і {{ settings.chargeLimit >= 100 ? 'буде повною' : `дійде до ${settings.chargeLimit} %` }} приблизно за {{ eta }}.</template>
+      {{ status.dcIn ? tr`Мережі немає.` : tr`Мережі немає, сонячну панель не підключено.` }}
+      <template v-if="eta && settings">{{
+        settings.chargeLimit >= 100
+          ? tr`Коли світло з’явиться, станція заряджатиметься до ${settings.acChargeW} W і буде повною приблизно за ${eta}.`
+          : tr`Коли світло з’явиться, станція заряджатиметься до ${settings.acChargeW} W і дійде до ${settings.chargeLimit} % приблизно за ${eta}.`
+      }}</template>
     </p>
-    <p v-if="status.dcIn" class="text">Від сонця чи авто (DC) зараз {{ status.dcIn }} W.</p>
+    <p v-if="status.dcIn" class="text">{{ tr`Від сонця чи авто (DC) зараз ${status.dcIn} W.` }}</p>
   </section>
 </template>
 

@@ -1,10 +1,11 @@
 <script lang="ts">
+import { tr } from '../i18n/tr'
 export const NAV = [
-  { id: 'home', label: 'Огляд', href: '#' },
-  { id: 'energy', label: 'Енергія', href: '#energy' },
-  { id: 'devices', label: 'Пристрої', href: '#devices' },
-  { id: 'rooms', label: 'Кімнати', href: '#rooms' },
-  { id: 'site', label: 'Налаштування', href: '#site' }, // the scenarios and what is the same for every station
+  { id: 'home', label: tr`Огляд`, href: '#' },
+  { id: 'energy', label: tr`Енергія`, href: '#energy' },
+  { id: 'devices', label: tr`Пристрої`, href: '#devices' },
+  { id: 'rooms', label: tr`Кімнати`, href: '#rooms' },
+  { id: 'site', label: tr`Налаштування`, href: '#site' }, // the scenarios and what is the same for every station
 ] as const
 </script>
 
@@ -39,9 +40,9 @@ const date = computed(() => DATE.format(now.value))
   <header v-else class="bar">
     <div class="left">
       <div class="brand">
-        <svg width="30" height="28" viewBox="40 56 432 400" aria-hidden="true"><path d="M256 92 L436 254 H392 V416 H120 V254 H76 Z" fill="#6AA8FF" stroke="#6AA8FF" stroke-width="36" stroke-linejoin="round" /><path d="M284 176 L196 300 H252 L230 388 L320 252 H264 Z" fill="#F2B84B" stroke="#F2B84B" stroke-width="14" stroke-linejoin="round" /></svg>Розумний дім
+        <svg width="30" height="28" viewBox="40 56 432 400" aria-hidden="true"><path d="M256 92 L436 254 H392 V416 H120 V254 H76 Z" fill="#6AA8FF" stroke="#6AA8FF" stroke-width="36" stroke-linejoin="round" /><path d="M284 176 L196 300 H252 L230 388 L320 252 H264 Z" fill="#F2B84B" stroke="#F2B84B" stroke-width="14" stroke-linejoin="round" /></svg>{{ tr`Розумний дім` }}
       </div>
-      <nav aria-label="Розділи">
+      <nav :aria-label="tr`Розділи`">
         <a v-for="n in NAV" :key="n.id" :href="n.href" :aria-current="section === n.id ? 'page' : undefined">{{ n.label }}</a>
       </nav>
     </div>
@@ -50,15 +51,15 @@ const date = computed(() => DATE.format(now.value))
       <button type="button" class="chip" :aria-pressed="mode === 'detail'" @click="mode = mode === 'detail' ? 'simple' : 'detail'">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path v-if="mode === 'detail'" d="M5 12.5l4.5 4.5L19 7.5" /><path v-else d="M12 6v12M6 12h12" />
-        </svg>Деталі
+        </svg>{{ tr`Деталі` }}
       </button>
       <LookButton class="theme" />
       <button
         v-if="editable"
         type="button"
         class="theme pencil"
-        aria-label="Змінити розкладку"
-        title="Змінити розкладку"
+        :aria-label="tr`Змінити розкладку`"
+        :title="tr`Змінити розкладку`"
         @click="startEditing(editable)"
       >
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="M13.5 6.5l4 4" /></svg>

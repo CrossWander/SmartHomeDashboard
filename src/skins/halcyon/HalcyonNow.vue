@@ -10,7 +10,7 @@ import { clock } from '../../devices/core/runway'
 import { useStation } from '../../devices/core/stations'
 import HalcyonIcon from './HalcyonIcon.vue'
 import { locale } from '../../i18n/lang'
-import { num } from '../../i18n/tr'
+import { num, tr } from '../../i18n/tr'
 
 const props = defineProps<{ mode: 'simple' | 'detail' }>()
 const { id } = useStation()
@@ -33,9 +33,9 @@ const chips = computed(() => {
   const s = home.value.stats
   const chip = (icon: 'batt' | 'plug' | 'sun', name: string, value: string | undefined, note: string) => ({ icon, name, value: value ?? '—', note: props.mode === 'detail' ? note : '' })
   return [
-    chip('batt', 'Заряд', s ? `${num(s.soc)} %` : undefined, `${s ? `${num(s.kwh, 2)} з ${num(s.capKwh, 2)} kWh · ` : ''}рег. 56`),
-    chip('plug', 'Споживання', s ? `${s.useW} W` : undefined, 'вихід · рег. 39'),
-    chip('sun', 'Сонце', s ? `${s.sunW} W` : undefined, 'DC-вхід · рег. 4'),
+    chip('batt', tr`Заряд`, s ? `${num(s.soc)} %` : undefined, [s && tr`${num(s.kwh, 2)} з ${num(s.capKwh, 2)} kWh`, tr`рег. 56`].filter(Boolean).join(' · ')),
+    chip('plug', tr`Споживання`, s ? `${s.useW} W` : undefined, tr`вихід · рег. 39`),
+    chip('sun', tr`Сонце`, s ? `${s.sunW} W` : undefined, tr`DC-вхід · рег. 4`),
   ]
 })
 </script>
@@ -48,17 +48,17 @@ const chips = computed(() => {
           <p class="date">{{ date }}</p>
           <h1 id="now-h">{{ say.head }}</h1>
           <p>{{ say.text }}</p>
-          <p v-if="id === null && cloud.state.value === 'out'">Уже додавали на іншому пристрої? Увійдіть в акаунт — вона з’явиться тут.</p>
+          <p v-if="id === null && cloud.state.value === 'out'">{{ tr`Уже додавали на іншому пристрої? Увійдіть в акаунт — вона з’явиться тут.` }}</p>
         </div>
         <div v-if="next" class="next">
-          <p class="k"><HalcyonIcon name="cal" :size="14" />Наступне відключення</p>
+          <p class="k"><HalcyonIcon name="cal" :size="14" />{{ tr`Наступне відключення` }}</p>
           <b>{{ cap(next.when) }}</b>
-          <p>треба {{ next.need > 100 ? 'понад 100 %' : `≥ ${next.need} %` }}, буде ≈ {{ next.will }} %<span v-if="next.ok" class="ok"> ✓</span><span v-else class="bad"> · {{ next.tip }}</span></p>
+          <p>{{ next.need > 100 ? tr`треба понад 100 %, буде ≈ ${next.will} %` : tr`треба ≥ ${next.need} %, буде ≈ ${next.will} %` }}<span v-if="next.ok" class="ok"> ✓</span><span v-else class="bad"> · {{ next.tip }}</span></p>
           <p v-if="seenNote(batteries, now)">{{ seenNote(batteries, now) }}</p>
         </div>
       </div>
       <ul class="chips">
-        <li v-for="c in chips" :key="c.name">
+        <li v-for="c in chips" :key="c.icon">
           <span class="ic"><HalcyonIcon :name="c.icon" :size="16" /></span>
           <div><b>{{ c.value }}</b><span>{{ c.name }}</span><small v-if="c.note">{{ c.note }}</small></div>
         </li>

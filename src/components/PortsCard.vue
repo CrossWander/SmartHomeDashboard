@@ -7,11 +7,12 @@ import { flowOf } from '../devices/fossibot/flow'
 import type { Status } from '../devices/fossibot/protocol'
 import HalcyonIcon from '../skins/halcyon/HalcyonIcon.vue'
 import { useRunway } from './useRunway'
+import { tr } from '../i18n/tr'
 
 const { status, settings, lastUpdate, live } = useStation()
 const { sub } = useRunway(reactive({ status: status as Ref<Status>, stale: computed(() => !live.value), asOf: lastUpdate }))
 
-const LAMP = { off: '', on: '', sos: ' · SOS', flash: ' · мигання' } as const
+const LAMP = { off: '', on: '', sos: 'SOS', flash: tr`мигання` } as const
 const rows = computed(() => {
   const s = status.value!
   const [ac, usb, dc] = flowOf(s).outputs
@@ -20,23 +21,23 @@ const rows = computed(() => {
     { ...usb, icon: 'usb', watts: usb.text, how: '' },
     { ...dc, icon: null, watts: `≈ ${dcOutW(s)} W`, how: '' },
     // What the lamp takes the station does not say.
-    { label: 'Лампа', on: s.outputs.light, icon: 'bulb', watts: '—', how: LAMP[settings.value?.lightMode ?? 'on'] },
+    { label: tr`Лампа`, on: s.outputs.light, icon: 'bulb', watts: '—', how: LAMP[settings.value?.lightMode ?? 'on'] },
   ] as const
 })
 </script>
 
 <template>
   <section v-if="status" class="card" aria-labelledby="ports-h">
-    <div class="head"><h2 id="ports-h">Виходи</h2><span class="side"><HalcyonIcon name="lock" :size="13" />лише читання</span></div>
+    <div class="head"><h2 id="ports-h">{{ tr`Виходи` }}</h2><span class="side"><HalcyonIcon name="lock" :size="13" />{{ tr`лише читання` }}</span></div>
     <ul>
-      <li v-for="r in rows" :key="r.label" :class="{ on: r.on && live }">
+      <li v-for="(r, i) in rows" :key="i" :class="{ on: r.on && live }">
         <span class="ic" aria-hidden="true"><HalcyonIcon v-if="r.icon" :name="r.icon" :size="18" /><template v-else>12V</template></span>
-        <span class="what"><b>{{ r.label }}</b><span class="state">{{ r.on ? `увімкнено${r.how}` : 'вимкнено' }}</span></span>
+        <span class="what"><b>{{ r.label }}</b><span class="state">{{ r.on ? [tr`увімкнено`, r.how].filter(Boolean).join(' · ') : tr`вимкнено` }}</span></span>
         <b class="watts">{{ r.on ? r.watts : '—' }}</b>
       </li>
     </ul>
     <p v-if="sub.lost" class="lost">{{ sub.text }}</p>
-    <p>Сайт лише дивиться на станцію: вмикати й вимикати — кнопками на самій станції.</p>
+    <p>{{ tr`Сайт лише дивиться на станцію: вмикати й вимикати — кнопками на самій станції.` }}</p>
   </section>
 </template>
 

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { dict, lang, locale, speak } from './lang'
+import { scan, scanSource, type Found } from './scan'
 import { num, plural, tr } from './tr'
 
 afterEach(async () => {
@@ -53,5 +54,29 @@ describe('another language', () => {
     expect(await say('en')).toEqual(['1 h 35 min', '40 min', '2 h', '28 November'])
     expect(await say('ru')).toEqual(['1 ч 35 мин', '40 мин', '2 ч', '28 ноября'])
     expect(await say('xx')).toEqual(['1 год 35 хв', '40 хв', '2 год', '28 листопада'])
+  })
+})
+
+describe('every text goes through the language layer', () => {
+  const of = (file: string, src: string) => {
+    const f: Found = { keys: new Map(), plurals: new Map(), bare: [], shownKeys: [] }
+    scanSource(file, src, f)
+    return { keys: [...f.keys], plurals: [...f.plurals], bare: f.bare }
+  }
+  test('the scan finds what is said, in the code and in a template, and what goes round', () => {
+    expect(of('a.ts', '// Коментар\nconst a = tr`Заряд ${b ? tr`так` : c} %`\nconst d = plural(n, \'день|дні|днів\')')).toEqual({
+      keys: [['Заряд {0} %', 'a.ts:2'], ['так', 'a.ts:2']], plurals: [['день|дні|днів', 'a.ts:3']], bare: [],
+    })
+    expect(of('a.ts', "const a = 'Так'\nconst b = `Ні ${c}`\nconst d = /год/").bare).toEqual(["a.ts:1 'Так'", 'a.ts:2 `Ні ${', 'a.ts:3 /год/'])
+    const vue = '<template>\n  <!-- Коментар -->\n  <p title="Назва" :class="{ a: b === \'Ні\' }">Текст {{ tr`Вхід¦розетка` }}</p>\n</template>'
+    expect(of('a.vue', vue)).toEqual({ keys: [['Вхід¦розетка', 'a.vue:3']], plurals: [], bare: ['a.vue:3 Назва', "a.vue:3 'Ні'", 'a.vue:3 Текст'] })
+  })
+  test('nothing on the site goes round it', () => expect(scan().bare).toEqual([]))
+  // «Вхід» and «Вихід» may be one word in another language: keyed by it, Vue would lose one of the two rows.
+  test('no list is keyed by a text it shows', () => {
+    const f: Found = { keys: new Map(), plurals: new Map(), bare: [], shownKeys: [] }
+    scanSource('a.vue', '<template>\n  <p v-for="r in rows" :key="r.k"><b>{{ r.k }}</b></p>\n  <p v-for="(r, i) in rows" :key="i">{{ r.k }}</p>\n</template>', f)
+    expect(f.shownKeys).toEqual(['a.vue:2 r.k'])
+    expect(scan().shownKeys).toEqual([])
   })
 })

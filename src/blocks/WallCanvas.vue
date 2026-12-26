@@ -10,6 +10,7 @@ import { activeSkin, wallView } from '../skins/skins'
 import { BLOCKS } from './registry'
 import StationScope from './StationScope.vue'
 import { moveBox, type WallPlaced } from './wall'
+import { tr } from '../i18n/tr'
 
 const props = defineProps<{ list: WallPlaced[]; editing: boolean }>()
 const emit = defineEmits<{ change: [list: WallPlaced[]] }>()
@@ -177,7 +178,7 @@ onBeforeUnmount(() => {
       :class="{ own: it.own }"
       :style="{ left: `${it.p.x}%`, top: `${it.p.y}%`, width: `${it.p.w}%`, height: `${it.p.h}%` }"
       :tabindex="editing ? 0 : undefined"
-      :aria-label="editing ? `«${it.def.title}»: стрілки — посунути, Shift і стрілки — розмір` : undefined"
+      :aria-label="editing ? tr`«${it.def.title}»: стрілки — посунути, Shift і стрілки — розмір` : undefined"
       @pointerdown="editing && grab(it.i, $event, 'move')"
       @keydown="editing && key(it.i, $event)"
     >
@@ -189,7 +190,7 @@ onBeforeUnmount(() => {
           <StationScope v-if="it.st" :station="it.st">
             <p v-if="it.label" class="who">{{ it.label }}</p>
             <section v-if="it.def.needsReading && !it.st.status.value" class="card nodata">
-              <p>{{ it.name }}: немає даних</p>
+              <p>{{ tr`${it.name}: немає даних` }}</p>
             </section>
             <component :is="it.component" v-else v-bind="it.cardProps" />
           </StationScope>
@@ -197,19 +198,19 @@ onBeforeUnmount(() => {
         <component :is="it.component" v-else v-bind="it.cardProps" />
       </div>
       <template v-if="editing">
-        <p v-if="it.gone" class="ph">Станцію «{{ it.p.station }}» прибрано</p>
+        <p v-if="it.gone" class="ph">{{ tr`Станцію «${it.p.station}» прибрано` }}</p>
         <div class="bar" :class="barAt(it.p)">
           <b>{{ it.def.title }}</b>
           <select
             v-if="it.def.station && stationOptions.length"
             :value="it.p.station ?? ''"
-            :aria-label="`Станція «${it.def.title}»`"
+            :aria-label="tr`Станція «${it.def.title}»`"
             @change="setStation(it.i, ($event.target as HTMLSelectElement).value)"
           >
-            <option value="">Поточна</option>
+            <option value="">{{ tr`Поточна` }}</option>
             <option v-for="s in stationOptions" :key="s.id" :value="s.id">{{ s.name }}</option>
           </select>
-          <button type="button" class="ghost icon" :aria-label="`Прибрати «${it.def.title}»`" @click="emit('change', list.filter((_, j) => j !== it.i))">✕</button>
+          <button type="button" class="ghost icon" :aria-label="tr`Прибрати «${it.def.title}»`" @click="emit('change', list.filter((_, j) => j !== it.i))">✕</button>
         </div>
         <span class="corner" aria-hidden="true" @pointerdown.stop="grab(it.i, $event, 'size')"></span>
       </template>

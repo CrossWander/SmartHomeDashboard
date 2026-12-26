@@ -3,6 +3,7 @@
 import type { Health } from '../devices/core/health'
 import { useStation } from '../devices/core/stations'
 import { useStationHead } from './useStationHead'
+import { tr } from '../i18n/tr'
 
 const mode = defineModel<'simple' | 'detail'>('mode', { required: true })
 const { deviceName, source } = useStation()
@@ -27,7 +28,7 @@ const ICON: Record<Health['level'], string> = {
       <div class="text">
         <h1>{{ name }}</h1>
         <div class="sub">
-          <span>{{ mode === 'detail' ? 'F2400 · 2,05 kWh · Bluetooth, лише читання' : 'Портативна станція F2400' }}</span>
+          <span>{{ mode === 'detail' ? tr`F2400 · 2,05 kWh · Bluetooth, лише читання` : tr`Портативна станція F2400` }}</span>
           <span class="badge" :class="health.level">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="ICON[health.level]" /></svg>{{ health.word }}
           </span>

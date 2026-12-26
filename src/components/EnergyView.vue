@@ -9,6 +9,7 @@ import EnergyMonths from './energy/EnergyMonths.vue'
 import EnergyToday from './energy/EnergyToday.vue'
 import EnergyWeek from './energy/EnergyWeek.vue'
 import OutagesCard from './OutagesCard.vue'
+import { tr } from '../i18n/tr'
 </script>
 
 <template>
@@ -20,7 +21,7 @@ import OutagesCard from './OutagesCard.vue'
   <EnergyBattery />
   <OutagesCard />
 
-  <p class="sub">Потік енергії всього дому — сонце, мережа, інвертор — з’явиться з Home Assistant.</p>
+  <p class="sub">{{ tr`Потік енергії всього дому — сонце, мережа, інвертор — з’явиться з Home Assistant.` }}</p>
 </template>
 
 <style scoped>

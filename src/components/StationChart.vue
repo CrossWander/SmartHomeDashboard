@@ -5,6 +5,7 @@ import { computed, onUnmounted, ref, watchEffect } from 'vue'
 import { downsample, lastBefore, outages, type Point } from '../devices/core/history'
 import { useStation } from '../devices/core/stations'
 import LineChart, { type Series } from './LineChart.vue'
+import { tr } from '../i18n/tr'
 
 const props = defineProps<{ show?: string }>()
 const marked = computed(() => props.show === 'marked')
@@ -13,11 +14,11 @@ const { history, recent } = useStation()
 const HOUR = 3600_000
 // Periods of the mockup's "Заряд і потужність" card, and two short ones to see a load come and go.
 const RANGES = [
-  { id: 0.25, label: '15 хв' },
-  { id: 1, label: '1 год' },
-  { id: 6, label: '6 год' },
-  { id: 24, label: '24 год' },
-  { id: 168, label: '7 днів' },
+  { id: 0.25, label: tr`15 хв` },
+  { id: 1, label: tr`1 год` },
+  { id: 6, label: tr`6 год` },
+  { id: 24, label: tr`24 год` },
+  { id: 168, label: tr`7 днів` },
 ] as const
 const range = ref<(typeof RANGES)[number]['id']>(24)
 const short = computed(() => range.value <= 1)
@@ -56,16 +57,16 @@ const gapMs = computed(() => (long.value ? 25 * 60_000 : undefined))
 const before = computed(() => lastBefore(history.value, win.value.from))
 
 // Colours of the mockup: charge white, output amber, input a filled blue area.
-const SOC: Series[] = [{ name: 'заряд', color: 'var(--text)', value: (p) => p.soc, width: 2.5, dot: true }]
+const SOC: Series[] = [{ name: tr`заряд`, color: 'var(--text)', value: (p) => p.soc, width: 2.5, dot: true }]
 const POWER: Series[] = [
-  { name: 'вхід', color: 'var(--in-area)', value: (p) => p.inW, area: true },
-  { name: 'вихід', color: 'var(--warn-fill)', value: (p) => p.outW, width: 1.5 },
+  { name: tr`вхід`, color: 'var(--in-area)', value: (p) => p.inW, area: true },
+  { name: tr`вихід`, color: 'var(--warn-fill)', value: (p) => p.outW, width: 1.5 },
 ]
 const KEYS = [
-  { mark: 'ln', color: 'var(--text)', text: 'заряд, %' },
-  { mark: 'ln', color: 'var(--warn-fill)', text: 'вихід, W' },
-  { mark: 'sq', color: 'var(--in-area)', text: 'вхід, W' },
-  { mark: 'sq off', text: 'без світла' },
+  { mark: 'ln', color: 'var(--text)', text: tr`заряд, %` },
+  { mark: 'ln', color: 'var(--warn-fill)', text: tr`вихід, W` },
+  { mark: 'sq', color: 'var(--in-area)', text: tr`вхід, W` },
+  { mark: 'sq off', text: tr`без світла` },
 ]
 const wMax = computed(() => Math.max(100, Math.ceil(Math.max(0, ...points.value.map((p) => Math.max(p.outW, p.inW))) / 100) * 100))
 </script>
@@ -73,25 +74,25 @@ const wMax = computed(() => Math.max(100, Math.ceil(Math.max(0, ...points.value.
 <template>
   <section class="card chart-card" aria-labelledby="chart-h">
     <div class="head">
-      <h2 id="chart-h">Заряд і потужність</h2>
+      <h2 id="chart-h">{{ tr`Заряд і потужність` }}</h2>
       <div class="tools">
         <div v-if="!marked" class="key" aria-hidden="true">
-          <span v-for="k in KEYS" :key="k.text"><i :class="k.mark" :style="{ background: k.color }"></i>{{ k.text }}</span>
+          <span v-for="(k, i) in KEYS" :key="i"><i :class="k.mark" :style="{ background: k.color }"></i>{{ k.text }}</span>
         </div>
-        <div class="seg small many" role="group" aria-label="Період">
+        <div class="seg small many" role="group" :aria-label="tr`Період`">
           <button v-for="r in RANGES" :key="r.id" :aria-pressed="range === r.id" @click="range = r.id">{{ r.label }}</button>
         </div>
       </div>
     </div>
 
     <template v-if="points.length">
-      <LineChart v-model:hover="hover" data-grows label="заряд, %" unit="%" :points="points" :series="SOC" :y-max="100" :from="win.from" :to="win.to" :bands="bands" :gap-ms="gapMs" :height="170" :legend="false" :before="before" :marks="marked" bridge />
-      <LineChart v-model:hover="hover" label="потужність, W" unit="W" :points="points" :series="POWER" :y-max="wMax" :from="win.from" :to="win.to" :bands="bands" :gap-ms="gapMs" :height="140" :legend="false" :before="before" :marks="marked" gap-notes />
+      <LineChart v-model:hover="hover" data-grows :label="tr`заряд, %`" unit="%" :points="points" :series="SOC" :y-max="100" :from="win.from" :to="win.to" :bands="bands" :gap-ms="gapMs" :height="170" :legend="false" :before="before" :marks="marked" bridge />
+      <LineChart v-model:hover="hover" :label="tr`потужність, W`" unit="W" :points="points" :series="POWER" :y-max="wMax" :from="win.from" :to="win.to" :bands="bands" :gap-ms="gapMs" :height="140" :legend="false" :before="before" :marks="marked" gap-notes />
       <div v-if="marked" class="key" aria-hidden="true">
-        <span v-for="k in [...KEYS, { mark: 'sq unseen', color: undefined, text: 'немає даних' }]" :key="k.text"><i :class="k.mark" :style="{ background: k.color }"></i>{{ k.text }}</span>
+        <span v-for="(k, i) in [...KEYS, { mark: 'sq unseen', color: undefined, text: tr`немає даних` }]" :key="i"><i :class="k.mark" :style="{ background: k.color }"></i>{{ k.text }}</span>
       </div>
     </template>
-    <p v-else class="muted">За цей період ще немає даних — вони пишуться, лише поки сайт відкритий і станцію підключено.</p>
+    <p v-else class="muted">{{ tr`За цей період ще немає даних — вони пишуться, лише поки сайт відкритий і станцію підключено.` }}</p>
   </section>
 </template>
 

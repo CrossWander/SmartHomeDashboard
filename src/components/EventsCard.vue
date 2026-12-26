@@ -5,6 +5,7 @@ import { stationEvents, type EventTone } from '../devices/core/events'
 import { clock } from '../devices/core/runway'
 import { useStation } from '../devices/core/stations'
 import { day } from './OutagesCard.vue'
+import { tr } from '../i18n/tr'
 
 defineProps<{ show?: string }>()
 const { history, settings } = useStation()
@@ -24,7 +25,8 @@ const all = computed(() =>
   stationEvents(history.value, now.value, { dischargeLimit: dischargeLimit.value, chargeLimit: chargeLimit.value }),
 )
 // A number and its unit stay on one line ("4 год 30 хв").
-const glue = (s: string) => s.replace(/(\d) (?=год|хв|%)/g, '$1 ')
+const UNIT = new RegExp(`(\\d) (?=${tr`год|хв`}|%)`, 'g')
+const glue = (s: string) => s.replace(UNIT, '$1\u00a0')
 
 // Grouped by day: the time column is always HH:MM, the day is a heading where it changes.
 const groups = computed(() => {
@@ -41,8 +43,8 @@ const groups = computed(() => {
 
 <template>
   <section class="card events" :class="{ dots: show === 'dots' }" aria-labelledby="events-h">
-    <h2 id="events-h">Події</h2>
-    <div v-if="groups.length" class="list" :class="{ open }" :tabindex="open ? 0 : undefined" :role="open ? 'region' : undefined" :aria-label="open ? 'Усі події' : undefined">
+    <h2 id="events-h">{{ tr`Події` }}</h2>
+    <div v-if="groups.length" class="list" :class="{ open }" :tabindex="open ? 0 : undefined" :role="open ? 'region' : undefined" :aria-label="open ? tr`Усі події` : undefined">
       <template v-for="g in groups" :key="g.day">
         <h3 v-if="!g.today || groups.length > 1">{{ g.day[0].toUpperCase() + g.day.slice(1) }}</h3>
         <ol>
@@ -50,9 +52,9 @@ const groups = computed(() => {
         </ol>
       </template>
     </div>
-    <p v-else class="muted">Подій ще немає — вони з’являться, коли зміниться заряд або мережа.</p>
+    <p v-else class="muted">{{ tr`Подій ще немає — вони з’являться, коли зміниться заряд або мережа.` }}</p>
     <button v-if="all.length > SHOWN" type="button" class="more" :aria-expanded="open" @click="open = !open">
-      {{ open ? 'Згорнути' : `Усі події · ${Math.min(all.length, MAX)}` }}
+      {{ open ? tr`Згорнути` : tr`Усі події · ${Math.min(all.length, MAX)}` }}
     </button>
   </section>
 </template>

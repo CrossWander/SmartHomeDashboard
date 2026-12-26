@@ -6,6 +6,7 @@ import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { OptionKey, Width } from './layout'
 import OptionMenu from './OptionMenu.vue'
 import type { BlockOption } from './registry'
+import { tr } from '../i18n/tr'
 
 export type SizeChoice = { title: string; w: Width; h?: number; size?: string; on: boolean }
 const props = defineProps<{
@@ -26,7 +27,7 @@ const emit = defineEmits<{ size: [s: SizeChoice]; option: [key: OptionKey, id: s
 
 const PICTURE = [[13, 11], [22, 13], [28, 19]] // px: «Малий», «Середній», «Великий»
 const picture = (title: string) => {
-  const [w, h] = PICTURE[['Малий', 'Середній', 'Великий'].indexOf(title)]
+  const [w, h] = PICTURE[[tr`Малий`, tr`Середній`, tr`Великий`].indexOf(title)]
   return { width: `${w}px`, height: `${h}px` }
 }
 
@@ -66,8 +67,8 @@ const onStation = (e: Event) => emit('station', (e.target as HTMLSelectElement).
   <div class="away" @pointerdown="down = true" @click="down && emit('close', true)" />
   <div ref="menu" class="bmenu" role="dialog" :aria-label="title" :style="place" @focusout="onLeave">
     <h3>{{ title }}</h3>
-    <div v-if="sizes.length" class="sizes" role="group" aria-label="Розмір">
-      <button v-for="s in sizes" :key="s.title" type="button" :aria-pressed="s.on" @click="emit('size', s)">
+    <div v-if="sizes.length" class="sizes" role="group" :aria-label="tr`Розмір`">
+      <button v-for="(s, i) in sizes" :key="i" type="button" :aria-pressed="s.on" @click="emit('size', s)">
         <span class="pic" aria-hidden="true"><i :style="picture(s.title)" /></span>{{ s.title }}
       </button>
     </div>
@@ -75,22 +76,22 @@ const onStation = (e: Event) => emit('station', (e.target as HTMLSelectElement).
       <OptionMenu :title="o.title" :of="title" :values="o.values" :value="o.value" @pick="(id) => emit('option', o.key, id)" />
     </div>
     <label v-if="stations" class="row">
-      Станція
+      {{ tr`Станція` }}
       <select :value="station ?? ''" @change="onStation">
-        <option value="">Поточна</option>
+        <option value="">{{ tr`Поточна` }}</option>
         <option v-for="s in stations" :key="s.id" :value="s.id">{{ s.name }}</option>
       </select>
     </label>
-    <div class="row" role="group" aria-label="Місце">
-      <span aria-hidden="true">Місце</span>
+    <div class="row" role="group" :aria-label="tr`Місце`">
+      <span aria-hidden="true">{{ tr`Місце` }}</span>
       <span class="arrows">
-        <button v-if="across" type="button" aria-label="Ліворуч" @click="emit('step', -1, 0)">←</button>
-        <button type="button" aria-label="Вище" @click="emit('step', 0, -1)">↑</button>
-        <button type="button" aria-label="Нижче" @click="emit('step', 0, 1)">↓</button>
-        <button v-if="across" type="button" aria-label="Праворуч" @click="emit('step', 1, 0)">→</button>
+        <button v-if="across" type="button" :aria-label="tr`Ліворуч`" @click="emit('step', -1, 0)">←</button>
+        <button type="button" :aria-label="tr`Вище`" @click="emit('step', 0, -1)">↑</button>
+        <button type="button" :aria-label="tr`Нижче`" @click="emit('step', 0, 1)">↓</button>
+        <button v-if="across" type="button" :aria-label="tr`Праворуч`" @click="emit('step', 1, 0)">→</button>
       </span>
     </div>
-    <button type="button" class="row bad" @click="emit('remove')">Прибрати</button>
+    <button type="button" class="row bad" @click="emit('remove')">{{ tr`Прибрати` }}</button>
   </div>
 </template>
 

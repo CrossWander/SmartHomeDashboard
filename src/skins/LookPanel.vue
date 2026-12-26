@@ -15,6 +15,7 @@ import { THEMES, theme } from '../components/theme'
 import { PALETTES } from './halcyon/palettes'
 import { look, PALETTE_IDS, shown, shownOf, systemLight, withColor, withoutColors, type PaletteId, type Role } from './look'
 import { SKINS } from './skins'
+import { tr } from '../i18n/tr'
 
 
 const halcyon = computed(() => look.value.skin === 'halcyon')
@@ -25,11 +26,11 @@ const swatch = (p: PaletteId) => {
   return { '--p-bg': t.bg, '--p-line': t.line, '--p-a': t.accent, '--p-b': t.green, '--p-c': t.orange, '--p-s': t.surface }
 }
 const COLORS: { role: Role; label: string; token: 'accent' | 'green' | 'orange' | 'red' | 'cyan' }[] = [
-  { role: 'accent', label: 'Акцент', token: 'accent' },
-  { role: 'ok', label: 'Світло є', token: 'green' },
-  { role: 'warn', label: 'Без світла', token: 'orange' },
-  { role: 'err', label: 'Тривога', token: 'red' },
-  { role: 'info', label: 'Вхід', token: 'cyan' },
+  { role: 'accent', label: tr`Акцент`, token: 'accent' },
+  { role: 'ok', label: tr`Світло є`, token: 'green' },
+  { role: 'warn', label: tr`Без світла`, token: 'orange' },
+  { role: 'err', label: tr`Тривога`, token: 'red' },
+  { role: 'info', label: tr`Вхід`, token: 'cyan' },
 ]
 const edits = computed(() => look.value.colors[look.value.palette])
 const colorOf = (c: (typeof COLORS)[number]) => edits.value?.[c.role] ?? own(look.value.palette)[c.token]
@@ -46,39 +47,39 @@ function reset(e: Event) {
   <div id="look" popover class="look" :class="{ open }">
     <!-- On a phone the panel lies over its button, and an iPhone before iOS 18.3 closes it by no tap outside. -->
     <div class="top">
-      <h2>Тема</h2>
-      <button type="button" class="ghost close" aria-label="Закрити" popovertarget="look" popovertargetaction="hide" @click="open = false">✕</button>
+      <h2>{{ tr`Тема` }}</h2>
+      <button type="button" class="ghost close" :aria-label="tr`Закрити`" popovertarget="look" popovertargetaction="hide" @click="open = false">✕</button>
     </div>
     <section>
-      <h3>Скін</h3>
-      <div class="seg" role="group" aria-label="Скін">
+      <h3>{{ tr`Скін` }}</h3>
+      <div class="seg" role="group" :aria-label="tr`Скін`">
         <button v-for="s in SKINS" :key="s.id" type="button" :aria-pressed="look.skin === s.id" @click="look = { ...look, skin: s.id }">{{ s.title }}</button>
       </div>
     </section>
     <section>
-      <h3>Світла чи темна</h3>
-      <div class="seg" role="group" aria-label="Світла чи темна">
+      <h3>{{ tr`Світла чи темна` }}</h3>
+      <div class="seg" role="group" :aria-label="tr`Світла чи темна`">
         <button v-for="t in THEMES" :key="t.id" type="button" :aria-pressed="theme === t.id" @click="theme = t.id">{{ t.label }}</button>
       </div>
-      <p v-if="halcyon && look.palette === 'night' && theme === 'light'" class="note">У Night немає світлих кольорів — вона лишається темною.</p>
+      <p v-if="halcyon && look.palette === 'night' && theme === 'light'" class="note">{{ tr`У Night немає світлих кольорів — вона лишається темною.` }}</p>
     </section>
     <template v-if="halcyon">
       <section>
-        <h3>Кольори</h3>
-        <div class="pals" role="group" aria-label="Кольори">
+        <h3>{{ tr`Кольори` }}</h3>
+        <div class="pals" role="group" :aria-label="tr`Кольори`">
           <button v-for="p in PALETTE_IDS" :key="p" type="button" class="pal" :aria-pressed="look.palette === p" @click="look = { ...look, palette: p }">
             <span class="sw" :style="swatch(p)" aria-hidden="true"><i /><i /><i /></span>
-            <span class="nm">{{ PALETTES[p].title }} <small v-if="!PALETTES[p].modes.light">лише темна</small></span>
+            <span class="nm">{{ PALETTES[p].title }} <small v-if="!PALETTES[p].modes.light">{{ tr`лише темна` }}</small></span>
           </button>
         </div>
       </section>
       <section>
-        <h3>Змінити кольори в «{{ PALETTES[look.palette].title }}»</h3>
+        <h3>{{ tr`Змінити кольори в «${PALETTES[look.palette].title}»` }}</h3>
         <div class="cols">
           <label v-for="c in COLORS" :key="c.role"><input type="color" :value="colorOf(c)" @input="setColor(c.role, $event)" />{{ c.label }}</label>
         </div>
-        <p class="note">Текст цим кольором сайт сам робить темнішим чи світлішим, щоб його було добре видно.</p>
-        <button v-if="edits" type="button" class="ghost" @click="reset">Повернути кольори теми</button>
+        <p class="note">{{ tr`Текст цим кольором сайт сам робить темнішим чи світлішим, щоб його було добре видно.` }}</p>
+        <button v-if="edits" type="button" class="ghost" @click="reset">{{ tr`Повернути кольори теми` }}</button>
       </section>
     </template>
   </div>

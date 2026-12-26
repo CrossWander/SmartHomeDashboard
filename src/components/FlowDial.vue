@@ -52,11 +52,11 @@ const words = computed(() => (props.state.text.length > 12 ? props.state.text.sp
       <template v-for="(side, i) in d.sides" :key="i">
         <g v-if="i" text-anchor="middle">
           <line v-for="(t, k) in d.ticks" :key="k" :class="['tick', { on: t.on }]" :x1="t.x1" :y1="t.y1" :x2="t.x2" :y2="t.y2" />
-          <text v-for="(w, k) in words" :key="w" :x="d.c.cx" :y="d.c.cy - 26 - 17 * (words.length - 1 - k)" class="word">{{ w }}</text>
+          <text v-for="(w, k) in words" :key="k" :x="d.c.cx" :y="d.c.cy - 26 - 17 * (words.length - 1 - k)" class="word">{{ w }}</text>
           <text :x="d.c.cx" :y="d.c.cy + 16" class="pct">{{ flow.soc }} %</text>
           <text :x="d.c.cx" :y="d.c.cy + 38" class="kwh">{{ flow.kwh }} kWh</text>
         </g>
-        <g v-for="n in side" :key="n.part.label" :class="[i ? 'out' : 'in', { on: n.part.on, live: n.part.live }]">
+        <g v-for="(n, k) in side" :key="k" :class="[i ? 'out' : 'in', { on: n.part.on, live: n.part.live }]">
           <path :class="['flow', { live: n.part.live }]" :d="n.wire" />
           <circle :cx="n.x" :cy="n.y" r="27" />
           <HalcyonIcon v-if="n.icon" class="mark" :name="n.icon" :size="22" :x="n.x - 11" :y="n.y - 11" />

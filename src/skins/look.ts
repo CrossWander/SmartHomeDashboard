@@ -4,6 +4,7 @@
 import { computed, ref, watch } from 'vue'
 import { PALETTES, type Font } from './halcyon/palettes'
 import { skinVars } from './halcyon/tokens'
+import { tr } from '../i18n/tr'
 
 export type SkinId = 'classic' | 'halcyon'
 export const PALETTE_IDS = ['modern', 'night', 'mono', 'mission', 'tactile', 'dot', 'minimal', 'condensed', 'glass', 'monochrome', 'porcelain'] as const
@@ -12,9 +13,9 @@ export type PaletteId = (typeof PALETTE_IDS)[number]
 export const ROLES = ['accent', 'ok', 'warn', 'err', 'info'] as const
 export type Role = (typeof ROLES)[number]
 export const THEMES = [
-  { id: 'light', label: 'Світла' },
-  { id: 'dark', label: 'Темна' },
-  { id: 'system', label: 'Як у системі' },
+  { id: 'light', label: tr`Світла` },
+  { id: 'dark', label: tr`Темна` },
+  { id: 'system', label: tr`Як у системі` },
 ] as const
 export type Theme = (typeof THEMES)[number]['id']
 export type Edits = Partial<Record<Role, string>>

@@ -4,6 +4,7 @@ import { computed } from 'vue'
 import BlockGrid from '../blocks/BlockGrid.vue'
 import { useStation } from '../devices/core/stations'
 import ConnectionLog from './ConnectionLog.vue'
+import { tr } from '../i18n/tr'
 
 defineProps<{ mode: 'simple' | 'detail' }>()
 const { state, status, rejected, bytesIn } = useStation()
@@ -17,13 +18,13 @@ const waiting = computed(() => state.value === 'connected' || state.value === 'r
   <section v-else class="card empty">
     <div class="big muted">— %</div>
     <template v-if="waiting">
-      <p>{{ state === 'reconnecting' ? 'Підключаюсь до станції' : 'Станцію підключено' }}, чекаю перші дані…</p>
-      <p class="note">Отримано {{ bytesIn }} байт · відкинуто кадрів: {{ rejected }}</p>
+      <p>{{ state === 'reconnecting' ? tr`Підключаюсь до станції, чекаю перші дані…` : tr`Станцію підключено, чекаю перші дані…` }}</p>
+      <p class="note">{{ tr`Отримано ${bytesIn} байт · відкинуто кадрів: ${rejected}` }}</p>
       <p v-if="bytesIn >= 336" class="note warn">
-        Дані надходять, але не розпізнаються — можливо, у станції інша версія протоколу. Надішліть розробнику ці два числа.
+        {{ tr`Дані надходять, але не розпізнаються — можливо, у станції інша версія протоколу. Надішліть розробнику ці два числа.` }}
       </p>
     </template>
-    <p v-else class="muted">Підключіть станцію, щоб побачити заряд і до котрої години його вистачить.</p>
+    <p v-else class="muted">{{ tr`Підключіть станцію, щоб побачити заряд і до котрої години його вистачить.` }}</p>
     <ConnectionLog :open="waiting" />
   </section>
 </template>

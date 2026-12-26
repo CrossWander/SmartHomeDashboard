@@ -5,6 +5,7 @@ import { useStationName } from '../devices/core/name'
 import { returnMoment } from '../devices/core/powerReturn'
 import { clock } from '../devices/core/runway'
 import { useStation } from '../devices/core/stations'
+import { tr } from '../i18n/tr'
 
 export function useStationHead() {
   const { driver, state, deviceName, status, settings, lastUpdate, source, live } = useStation()
@@ -25,8 +26,8 @@ export function useStationHead() {
   )
   const updated = computed(() => {
     if (!live.value || lastUpdate.value === null) return ''
-    if (ago.value === null) return `з хмари · оновлено о ${clock(new Date(lastUpdate.value))}`
-    return `оновлено ${ago.value < 60 ? `${ago.value} с` : `${Math.floor(ago.value / 60)} хв`} тому`
+    if (ago.value === null) return tr`з хмари · оновлено о ${clock(new Date(lastUpdate.value))}`
+    return ago.value < 60 ? tr`оновлено ${ago.value} с тому` : tr`оновлено ${Math.floor(ago.value / 60)} хв тому`
   })
   return { name, health, ago, updated }
 }

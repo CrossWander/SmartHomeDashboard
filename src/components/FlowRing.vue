@@ -53,7 +53,7 @@ const label = computed(() => flowSentence(props.flow))
       <text x="280" y="156" text-anchor="middle" class="pct">{{ flow.soc }} %</text>
       <text x="280" y="180" text-anchor="middle" class="v" fill="var(--muted)">{{ flow.kwh }} kWh</text>
 
-      <g v-for="x in outs" :key="x.o.label">
+      <g v-for="(x, i) in outs" :key="i">
         <circle cx="448" :cy="x.w.y" r="22" fill="var(--raised)" :stroke="x.o.live ? 'var(--glow-warn, #F2B84B66)' : 'var(--line)'" />
         <text x="480" :y="x.w.y - 4" class="k">{{ x.o.label }}</text>
         <text x="480" :y="x.w.y + 15" class="v" :fill="outText(x.o)" :font-weight="x.o.live ? 700 : 400">{{ x.o.text }}</text>
@@ -77,7 +77,7 @@ const label = computed(() => flowSentence(props.flow))
       <circle cx="162" cy="170" r="62" :stroke="ringColor" stroke-width="12" fill="none" stroke-linecap="round" :stroke-dasharray="dash" transform="rotate(-90 162 170)" />
       <text x="162" y="176" text-anchor="middle" class="pct">{{ flow.soc }} %</text>
       <text x="162" y="198" text-anchor="middle" class="v" fill="var(--muted)">{{ flow.kwh }} kWh</text>
-      <g v-for="x in outs" :key="x.o.short">
+      <g v-for="(x, i) in outs" :key="i">
         <rect :x="x.t.x - 50" y="290" width="100" height="58" rx="12" fill="var(--raised)" :stroke="x.o.live ? 'var(--glow-warn, #F2B84B55)' : 'none'" />
         <text :x="x.t.x" y="313" text-anchor="middle" class="k">{{ x.o.short }}</text>
         <text :x="x.t.x" y="335" text-anchor="middle" class="v" :fill="outText(x.o)" :font-weight="x.o.live ? 700 : 400">{{ x.o.text }}</text>

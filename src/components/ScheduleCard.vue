@@ -16,6 +16,7 @@ import ReturnAsk from './schedule/ReturnAsk.vue'
 import { useScheduleDay } from './schedule/useScheduleDay'
 import { dayEndOf, dayPos } from './scheduleCompact'
 import { scheduleFolded } from './scheduleFolded'
+import { tr } from '../i18n/tr'
 
 /** calm: the picture in place of the hours on a day with no outages left; none — always the hours. */
 const props = withDefaults(defineProps<{ stations: Station[]; askQueue?: boolean; calm?: string }>(), { calm: 'none' })
@@ -25,13 +26,13 @@ const editing = ref(false)
 // The queue field is open; what is typed goes with it (a cancelled or folded edit leaves nothing behind).
 const asking = computed(() => !queue.value || (editing.value && !scheduleFolded.value))
 // The marker at now: with every station switched off its charge is the one last seen, so it says when.
-const nowLabel = computed(() => seen.value ?? `зараз ${clock(new Date(now.value))}`)
+const nowLabel = computed(() => seen.value ?? tr`зараз ${clock(new Date(now.value))}`)
 const keys = computed(() => KEYS.filter((k) => factToday.value?.segments.some((g) => g.kind === k.kind)))
 // The outage going on now: since when the stations saw it, over the schedule's guess.
 const chain = computed(() => {
   const c = f.value.chain
   const since = fact.value?.since
-  return since != null && c[0]?.icon === 'off' ? [{ ...c[0], when: `зараз · з ${clock(new Date(since))}` }, ...c.slice(1)] : c
+  return since != null && c[0]?.icon === 'off' ? [{ ...c[0], when: tr`зараз · з ${clock(new Date(since))}` }, ...c.slice(1)] : c
 })
 const dayEnd = computed(() => (view.value ? dayEndOf(view.value.start) : 0))
 const pos = (t: number) => dayPos(t, view.value.start)
@@ -59,21 +60,21 @@ const pad = (h: number) => String(h).padStart(2, '0')
 const BULB = 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3z'
 const TONE = { on: 'var(--ok)', off: 'var(--warn)', empty: 'var(--warn)', later: 'var(--muted)' }
 const KEYS = [
-  { kind: 'off', text: 'станції бачили: світла немає' },
-  { kind: 'on', text: 'світло було' },
-  { kind: 'unseen', text: 'немає даних від станції' },
+  { kind: 'off', text: tr`станції бачили: світла немає` },
+  { kind: 'on', text: tr`світло було` },
+  { kind: 'unseen', text: tr`немає даних від станції` },
 ]
 </script>
 
 <template>
   <section v-if="queue || askQueue" class="card stack" aria-labelledby="sch-h">
     <div class="head">
-      <h2 id="sch-h">{{ queue ? `Світло і заряд по годинах · черга ${queue}` : 'Графік відключень ДТЕК' }}</h2>
+      <h2 id="sch-h">{{ queue ? tr`Світло і заряд по годинах · черга ${queue}` : tr`Графік відключень ДТЕК` }}</h2>
       <div v-if="queue && !scheduleFolded" class="tools">
-        <span v-if="fetched" class="when">графік оновлено {{ clock(new Date(fetched)) }}</span>
-        <button v-if="!editing" type="button" class="ghost" @click="editing = true">Змінити чергу</button>
+        <span v-if="fetched" class="when">{{ tr`графік оновлено ${clock(new Date(fetched))}` }}</span>
+        <button v-if="!editing" type="button" class="ghost" @click="editing = true">{{ tr`Змінити чергу` }}</button>
       </div>
-      <button v-if="queue" type="button" class="ghost fold" :aria-expanded="!scheduleFolded" :aria-label="scheduleFolded ? 'Розгорнути' : 'Згорнути'" @click="scheduleFolded = !scheduleFolded">
+      <button v-if="queue" type="button" class="ghost fold" :aria-expanded="!scheduleFolded" :aria-label="scheduleFolded ? tr`Розгорнути` : tr`Згорнути`" @click="scheduleFolded = !scheduleFolded">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path :d="scheduleFolded ? 'M6 9l6 6 6-6' : 'M6 15l6-6 6 6'" />
         </svg>
@@ -99,14 +100,14 @@ const KEYS = [
       <ReturnAsk v-if="asks && !scheduleFolded" :off-plan="offPlan" :now="now" />
       <!-- One outage is the verdict's already: the list from two. -->
       <table v-if="!scheduleFolded && f.needs.length > 1" class="needs">
-        <caption>На кожне відключення</caption>
+        <caption>{{ tr`На кожне відключення` }}</caption>
         <thead>
-          <tr><th scope="col">Відключення</th><th scope="col">Потрібно</th><th scope="col">Буде</th></tr>
+          <tr><th scope="col">{{ tr`Відключення` }}</th><th scope="col">{{ tr`Потрібно` }}</th><th scope="col">{{ tr`Буде` }}</th></tr>
         </thead>
         <tbody>
-          <tr v-for="n in f.needs" :key="n.when">
+          <tr v-for="n in f.needs" :key="n.from">
             <th scope="row">{{ n.when }}<span v-if="n.tip">{{ n.tip }}</span></th>
-            <td>{{ n.need > 100 ? 'понад 100 %' : `≥ ${n.need} %` }}</td>
+            <td>{{ n.need > 100 ? tr`понад 100 %` : `≥ ${n.need} %` }}</td>
             <td :class="n.ok ? 'ok' : 'warn'">≈ {{ n.will }} % {{ n.ok ? '✓' : '✗' }}</td>
           </tr>
         </tbody>
@@ -129,7 +130,7 @@ const KEYS = [
               <template v-if="view.unknown">
                 <div class="tint unknown" :style="{ left: 0, width: at(view.unknown.to) }" />
                 <!-- Shorter, it would run into the title of the outage after it; the «?» say it. -->
-                <div v-if="view.unknown.to - view.unknown.from >= 7_200_000" class="otitle first unknown" :style="{ left: 0, width: at(view.unknown.to) }">Невідомо</div>
+                <div v-if="view.unknown.to - view.unknown.from >= 7_200_000" class="otitle first unknown" :style="{ left: 0, width: at(view.unknown.to) }">{{ tr`Невідомо` }}</div>
               </template>
               <div v-if="nowAt" class="shade" :style="{ width: nowAt }" />
               <div v-if="nowAt" class="now" :class="{ start: parseFloat(nowAt) < 7, end: parseFloat(nowAt) > 93 }" :style="{ left: nowAt }">
@@ -140,21 +141,21 @@ const KEYS = [
               <div class="rl" /><div class="titles" />
               <div class="rl" />
               <div v-for="(h, i) in view.hours" :key="`h${h.t}`" class="hour">{{ pad(i) }}</div>
-              <div class="rl">Світло</div>
+              <div class="rl">{{ tr`Світло` }}</div>
               <div v-for="(h, i) in view.hours" :key="`l${h.t}`" class="icon">
-                <span v-if="h.light === null" role="img" :aria-label="`${pad(i)}:00 — невідомо`">?</span>
-                <svg v-else width="20" height="20" viewBox="0 0 24 24" fill="none" :stroke="h.light ? 'var(--ok)' : 'var(--warn)'" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" role="img" :aria-label="`${pad(i)}:00 — ${h.light ? 'світло є' : 'без світла'}`">
+                <span v-if="h.light === null" role="img" :aria-label="tr`${pad(i)}:00 — невідомо`">?</span>
+                <svg v-else width="20" height="20" viewBox="0 0 24 24" fill="none" :stroke="h.light ? 'var(--ok)' : 'var(--warn)'" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" role="img" :aria-label="`${pad(i)}:00 — ${h.light ? tr`світло є` : tr`без світла`}`">
                   <path :d="BULB" />
                   <path v-if="!h.light" d="M4 4l16 16" />
                 </svg>
               </div>
               <template v-if="factToday">
-                <div class="rl">Фактично</div>
+                <div class="rl">{{ tr`Фактично` }}</div>
                 <div class="fact" aria-hidden="true">
                   <div v-for="g in factToday.segments" :key="g.from" :class="`k-${g.kind}`" :style="{ left: at(g.from), width: span(g.from, g.to) }" />
                 </div>
               </template>
-              <div class="rl">Заряд, %</div>
+              <div class="rl">{{ tr`Заряд, %` }}</div>
               <div v-for="h in view.hours" :key="`c${h.t}`" class="soc" :class="{ warn: h.empty }">
                 {{ h.soc === null ? '—' : h.t > now ? `≈${h.soc}` : h.soc }}
               </div>
@@ -172,8 +173,8 @@ const KEYS = [
       <FactWeek :now="now" />
       <p v-if="why" class="why">{{ why }}</p>
       <!-- With today's hours shown, the emergency outages the file declares are tomorrow's. -->
-      <p v-if="noTomorrow && state === 'emergency'" class="foot warn">На завтра оголошено екстрені відключення — графіка немає, світло можуть вимкнути будь-коли.</p>
-      <p v-else-if="noTomorrow" class="foot">Графік на завтра ДТЕК ще не опублікував — він з’явиться тут, щойно вийде.</p>
+      <p v-if="noTomorrow && state === 'emergency'" class="foot warn">{{ tr`На завтра оголошено екстрені відключення — графіка немає, світло можуть вимкнути будь-коли.` }}</p>
+      <p v-else-if="noTomorrow" class="foot">{{ tr`Графік на завтра ДТЕК ще не опублікував — він з’явиться тут, щойно вийде.` }}</p>
       <p class="foot">{{ footnote }}</p>
     </template>
   </section>

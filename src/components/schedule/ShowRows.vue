@@ -7,6 +7,7 @@ import DayFrame from './DayFrame.vue'
 import FactStrip from './FactStrip.vue'
 import LightRow from './LightRow.vue'
 import type { ShowProps } from './types'
+import { tr } from '../../i18n/tr'
 
 const props = defineProps<ShowProps>()
 const cells = computed(() => hourCells(props.day, props.now))
@@ -15,10 +16,10 @@ const named = computed(() => props.size !== 'compact')
 
 <template>
   <DayFrame v-bind="{ ...props, fact: null }" class="rows" :class="{ named }" :style="{ '--rows': fact ? 3 : 2 }" data-grows :gutter="50" :say="sayCharge(cells)">
-    <div class="row"><span class="name">Світло</span><LightRow :cells="cells" :now="now" /></div>
-    <div v-if="fact" class="row"><span class="name">Факт</span><FactStrip class="fact" :segments="fact.segments" :start="day.start" bare /></div>
+    <div class="row"><span class="name">{{ tr`Світло` }}</span><LightRow :cells="cells" :now="now" /></div>
+    <div v-if="fact" class="row"><span class="name">{{ tr`Факт` }}</span><FactStrip class="fact" :segments="fact.segments" :start="day.start" bare /></div>
     <div class="row">
-      <span class="name">Заряд</span>
+      <span class="name">{{ tr`Заряд` }}</span>
       <!-- The more charge, the stronger the colour. -->
       <i v-for="c in cells" :key="c.t" class="soc" :class="{ fore: c.fore, none: c.soc === null }" :style="c.soc === null ? undefined : { '--v': `${12 + c.soc * 0.8}%` }" :title="c.title" />
     </div>

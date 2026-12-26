@@ -5,6 +5,7 @@ import { computed } from 'vue'
 import { chargeLine, hourCells, sayCharge, type Point } from '../scheduleCompact'
 import DayFrame from './DayFrame.vue'
 import type { ShowProps } from './types'
+import { tr } from '../../i18n/tr'
 
 const props = defineProps<ShowProps>()
 const cells = computed(() => hourCells(props.day, props.now))
@@ -34,7 +35,7 @@ const then = computed(() => {
     </svg>
     <i v-if="line.back" class="dot back" :style="place(line.back)" />
     <i v-if="line.at" class="dot" :style="place(line.at)" />
-    <span v-if="then" class="then" :class="{ climbs: then.climbs }" :style="then.style">{{ then.soc }}<span> о {{ then.at }}</span></span>
+    <span v-if="then" class="then" :class="{ climbs: then.climbs }" :style="then.style">{{ then.soc }}<span>{{ ' ' }}{{ tr`о ${then.at}` }}</span></span>
   </DayFrame>
 </template>
 

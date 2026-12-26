@@ -11,6 +11,7 @@ import type { Station } from '../../devices/core/station'
 import { chargeWhy, scheduleProblem, seenNote } from '../scheduleCompact'
 import { useHouseForecast } from '../useHouseForecast'
 import { calmDay, dueSince } from './calm/calm'
+import { tr } from '../../i18n/tr'
 
 const STALE = 2 * 3_600_000 // a schedule not read again for so long promises no calm
 
@@ -21,7 +22,7 @@ export function useScheduleDay(stations: () => Station[]) {
   /** With every station switched off the charge is the one last seen: when that was, another day in full. */
   const seen = computed(() => {
     const t = f.value.seenAt
-    return t === null ? null : `востаннє ${new Date(t).toDateString() === new Date(now.value).toDateString() ? clock(new Date(t)) : when(t, now.value)}`
+    return t === null ? null : tr`востаннє ${new Date(t).toDateString() === new Date(now.value).toDateString() ? clock(new Date(t)) : when(t, now.value)}`
   })
 
   /** While there is power and an outage ahead: what each grid charge power gives by it, station by station. */
@@ -52,44 +53,56 @@ export function useScheduleDay(stations: () => Station[]) {
   /** Out of light when the schedule has just given it back; '' otherwise. */
   const due = computed(() => {
     const t = dark.value && offPlan.value ? dueSince(days.value, now.value) : null
-    return t === null ? '' : `За графіком світло є з ${clock(new Date(t))}, ${many.value ? 'станції його не бачать' : 'станція його не бачить'}.`
+    if (t === null) return ''
+    const at = clock(new Date(t))
+    return many.value ? tr`За графіком світло є з ${at}, станції його не бачать.` : tr`За графіком світло є з ${at}, станція його не бачить.`
   })
 
   const problem = computed(() => scheduleProblem(state.value, queue.value, !!fetched.value, f.value.days.length > 0))
   const why = computed(() => chargeWhy(f.value.charge, stations().some((st) => st.deviceName.value), many.value, !!view.value?.unknown))
   const footnote = computed(() => {
-    const past = 'Заряд до зараз — як його записав сайт («—»: даних від станції тоді не було)'
-    if (f.value.charge !== 'ok') return `${past}.`
+    if (f.value.charge !== 'ok') return tr`Заряд до зараз — як його записав сайт («—»: даних від станції тоді не було).`
     // On line: the appliances and the station as now. Switched off: its last seen charge, kept.
     const live = batteries.value.filter((b) => b.seenAt === undefined)
     const load = live.reduce((a, b) => a + b.loadW, 0)
     const own = live.reduce((a, b) => a + b.ownW!, 0)
     const m = batteries.value.length > 1
     const from = [
-      ...(live.length ? [`якщо прилади братимуть стільки ж, як зараз (~${load} W), а ${live.length > 1 ? 'станції самі' : 'станція сама'} ~${own} W`] : []),
+      ...(live.length > 1 ? [tr`якщо прилади братимуть стільки ж, як зараз (~${load} W), а станції самі ~${own} W`]
+        : live.length ? [tr`якщо прилади братимуть стільки ж, як зараз (~${load} W), а станція сама ~${own} W`]
+        : []),
       ...batteries.value
         .filter((b) => b.seenAt !== undefined)
-        .map((b) => `${m ? `${b.name} — ` : ''}${Math.round(b.soc)} %, як сайт бачив ${m ? 'її' : 'станцію'} ${when(b.seenAt!, now.value)}: вимкнена станція не розряджається`),
+        .map((b) => {
+          const [soc, at] = [Math.round(b.soc), when(b.seenAt!, now.value)]
+          return m ? tr`${b.name} — ${soc} %, як сайт бачив її ${at}: вимкнена станція не розряджається` : tr`${soc} %, як сайт бачив станцію ${at}: вимкнена станція не розряджається`
+        }),
     ]
     // Charged by the grid only in the socket: said, since a station out of it stays where it is when the power is back.
     const out = batteries.value.filter((b) => b.plugged !== true)
-    const plug = !out.length
-      ? `Коли світло є, ${m ? 'станції заряджаються' : 'станція заряджається'} від мережі.`
-      : m
-        ? `Зарядку від мережі не рахую для: ${out.map((b) => b.name).join(', ')} — коли світло було, ${out.length > 1 ? 'вони були' : 'вона була'} не в розетці.`
-        : `Зарядку від мережі не рахую: ${out[0].plugged === false ? 'коли світло було, станція була не в розетці' : 'сайт ще не бачив станцію в розетці'}.`
-    return `${past}, далі — прогноз: ${from.join('; ')}. ${plug} Сайт перераховує його щохвилини.`
+    const names = out.map((b) => b.name).join(', ')
+    const plug =
+      !out.length ? m ? tr`Коли світло є, станції заряджаються від мережі.` : tr`Коли світло є, станція заряджається від мережі.`
+      : out.length > 1 ? tr`Зарядку від мережі не рахую для: ${names} — коли світло було, вони були не в розетці.`
+      : m ? tr`Зарядку від мережі не рахую для: ${names} — коли світло було, вона була не в розетці.`
+      : out[0].plugged === false ? tr`Зарядку від мережі не рахую: коли світло було, станція була не в розетці.`
+      : tr`Зарядку від мережі не рахую: сайт ще не бачив станцію в розетці.`
+    return [
+      tr`Заряд до зараз — як його записав сайт («—»: даних від станції тоді не було), далі — прогноз: ${from.join('; ')}.`,
+      plug,
+      tr`Сайт перераховує його щохвилини.`,
+    ].join(' ')
   })
   /** The aggregator gets tomorrow only once DTEK publishes it, and the card says why there is no «Завтра». */
   const noTomorrow = computed(() => lightAt(days.value, new Date(now.value).setHours(24, 0, 0, 0)) === null)
   // Emergency outages switch the schedule off: with today's hours shown, those the file declares are tomorrow's.
-  const emergency = computed(() => (noTomorrow.value && state.value === 'emergency' ? 'На завтра оголошено екстрені відключення — світло можуть вимкнути будь-коли.' : null))
+  const emergency = computed(() => (noTomorrow.value && state.value === 'emergency' ? tr`На завтра оголошено екстрені відключення — світло можуть вимкнути будь-коли.` : null))
   /** Why there is no charge ahead, or when an old one was seen; '' when it is the charge now. */
   const note = computed(() => why.value || seenNote(batteries.value, now.value))
   /** What to write at now on a picture of the day. */
   const nowTag = computed(() => {
     const soc = f.value.socNow === null ? '' : `${f.value.socNow} %`
-    return seen.value ? `${seen.value} · ${soc.replace(' ', '\u00a0')}` : `зараз ${soc}`.trim()
+    return seen.value ? `${seen.value} · ${soc.replace(' ', '\u00a0')}` : soc ? tr`зараз ${soc}` : tr`зараз`
   })
   return { queue, fetched, state, now, batteries, f, limit, seen, plans, offPlan, asks, dayIdx, view, fact, factToday, problem, why, note, nowTag, footnote, noTomorrow, emergency, quiet, due }
 }

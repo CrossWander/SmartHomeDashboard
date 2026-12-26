@@ -1,13 +1,14 @@
 <script setup lang="ts">
 // The charge and how long it lasts: one station big, several in columns. Of every station, not of one.
 import { useWall } from './useWall'
+import { tr } from '../../i18n/tr'
 
 const { many, columns, live, big, soc } = useWall()
 </script>
 
 <template>
   <div v-if="many" class="cols" data-block="wallCharge">
-    <div v-for="c in columns" :key="c.name" :class="{ faded: !c.live }">
+    <div v-for="(c, i) in columns" :key="i" :class="{ faded: !c.live }">
       <div class="k">{{ c.name }}</div>
       <div class="v">{{ c.soc === null ? '—' : `${c.soc} %` }}</div>
       <div class="meter" :class="{ low: (c.soc ?? 0) <= 20 }"><i :style="{ width: `${c.soc ?? 0}%` }"></i></div>
@@ -16,7 +17,7 @@ const { many, columns, live, big, soc } = useWall()
   </div>
   <div v-else-if="live" class="nums" data-block="wallCharge">
     <div>
-      <div class="k">Заряд</div>
+      <div class="k">{{ tr`Заряд` }}</div>
       <div class="v">{{ soc }} %</div>
       <div class="meter" :class="{ low: soc <= 20 }"><i :style="{ width: `${soc}%` }"></i></div>
     </div>

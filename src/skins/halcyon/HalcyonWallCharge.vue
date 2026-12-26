@@ -19,7 +19,7 @@ const cards = computed(() => {
 <template>
   <div v-if="cards.length" class="wcharge" :class="{ one: cards.length === 1 }" :style="{ '--k': Math.min(1, 2 / cards.length) }" data-block="wallCharge">
     <div class="in">
-      <div v-for="c in cards" :key="c.name" class="st" :class="[c.tone, { low: c.low }]">
+      <div v-for="(c, i) in cards" :key="i" class="st" :class="[c.tone, { low: c.low }]">
         <div class="dial">
           <svg viewBox="0 0 116 116" aria-hidden="true"><line v-for="(t, k) in c.ticks" :key="k" :class="{ on: t.on }" :x1="t.x1" :y1="t.y1" :x2="t.x2" :y2="t.y2" /></svg>
           <b>{{ c.soc ?? '—' }}<small v-if="c.soc !== null"> %</small></b>

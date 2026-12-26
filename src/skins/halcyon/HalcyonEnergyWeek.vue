@@ -7,7 +7,7 @@ import { dailyEnergy } from '../../devices/core/history'
 import { formatDuration } from '../../devices/core/runway'
 import { useStation } from '../../devices/core/stations'
 import { locale } from '../../i18n/lang'
-import { num } from '../../i18n/tr'
+import { num, tr } from '../../i18n/tr'
 
 const { history, status, live } = useStation()
 const now = useMinute()
@@ -24,25 +24,25 @@ const bars = computed(() => {
     name: cap(SHORT.format(d.day)),
     value: d.recordedMin ? num(d.outKWh, 1) : '—',
     height: d.recordedMin ? `${Math.max(6, (d.outKWh / top) * 100)}%` : '18%',
-    about: `${dayName(d.day, now.value)}: ${d.recordedMin ? `віддала ${kwh(d.outKWh)}` : 'немає даних'}`,
+    about: `${dayName(d.day, now.value)}: ${d.recordedMin ? tr`віддала ${kwh(d.outKWh)}` : tr`немає даних`}`,
   }))
 })
 const rows = computed(() => {
   const d = day.value
   return [
-    { k: 'Віддала станція', v: d.recordedMin ? kwh(d.outKWh) : '—', dot: 'var(--accent)' },
-    { k: 'Прийняла', v: d.recordedMin ? kwh(d.inKWh) : '—', dot: 'var(--ok-fill)' },
-    { k: 'Без світла', v: d.recordedMin || d.offMin ? formatDuration(d.offMin) : '—', dot: 'var(--warn-fill)' },
+    { k: tr`Віддала станція`, v: d.recordedMin ? kwh(d.outKWh) : '—', dot: 'var(--accent)' },
+    { k: tr`Прийняла`, v: d.recordedMin ? kwh(d.inKWh) : '—', dot: 'var(--ok-fill)' },
+    { k: tr`Без світла`, v: d.recordedMin || d.offMin ? formatDuration(d.offMin) : '—', dot: 'var(--warn-fill)' },
   ]
 })
 </script>
 
 <template>
   <section class="card" aria-labelledby="week-h">
-    <div class="head"><h2 id="week-h">Енергія</h2><span class="side">за 7 днів</span></div>
+    <div class="head"><h2 id="week-h">{{ tr`Енергія` }}</h2><span class="side">{{ tr`за 7 днів` }}</span></div>
     <p class="total">
-      <b>{{ total === null ? '—' : num(total, 2) }}</b> <span v-if="total !== null" class="u">kWh</span> <span class="tag">віддала станція</span>
-      <span v-if="live && status" class="tag"><i class="dot" />{{ status.outTotal }} W зараз</span>
+      <b>{{ total === null ? '—' : num(total, 2) }}</b> <span v-if="total !== null" class="u">kWh</span> <span class="tag">{{ tr`віддала станція` }}</span>
+      <span v-if="live && status" class="tag"><i class="dot" />{{ tr`${status.outTotal} W зараз` }}</span>
     </p>
     <div class="bars" data-grows>
       <button v-for="b in bars" :key="b.d.day" type="button" :class="{ none: !b.d.recordedMin }" :aria-pressed="b.d === day" :aria-label="b.about" :title="b.about" @click="picked = b.d.day">
@@ -51,8 +51,8 @@ const rows = computed(() => {
       </button>
     </div>
     <div class="day">
-      <p><b>{{ dayName(day.day, now) }}</b><span>{{ day.recordedMin ? `записано ${formatDuration(day.recordedMin)}` : 'немає даних' }}</span></p>
-      <p v-for="r in rows" :key="r.k"><span><i class="dot" :style="{ background: r.dot }" />{{ r.k }}</span><b>{{ r.v }}</b></p>
+      <p><b>{{ dayName(day.day, now) }}</b><span>{{ day.recordedMin ? tr`записано ${formatDuration(day.recordedMin)}` : tr`немає даних` }}</span></p>
+      <p v-for="(r, i) in rows" :key="i"><span><i class="dot" :style="{ background: r.dot }" />{{ r.k }}</span><b>{{ r.v }}</b></p>
     </div>
   </section>
 </template>

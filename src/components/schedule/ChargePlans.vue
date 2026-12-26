@@ -1,17 +1,18 @@
 <script setup lang="ts">
 // «Якщо поставити на зарядку зараз»: a chip a power, the one set in the station outlined, the one that fills it green.
 import type { ChargePlan } from '../../devices/core/hourly'
+import { tr } from '../../i18n/tr'
 
 defineProps<{ plans: ChargePlan[] }>()
 </script>
 
 <template>
-  <div v-for="p in plans" :key="p.who" class="plan">
+  <div v-for="(p, i) in plans" :key="i" class="plan">
     <p v-if="p.charging">{{ p.charging }}</p>
     <template v-else>
-      <p>Якщо поставити {{ p.who }} на зарядку зараз, до відключення <b>{{ p.by }}</b> вона набере:</p>
+      <p>{{ tr`Якщо поставити ${p.who} на зарядку зараз, до відключення` }} <b>{{ p.by }}</b> {{ tr`вона набере:` }}</p>
       <ul>
-        <li v-for="s in p.steps" :key="s.w" :class="{ set: s.set, full: s.full }"><small>{{ s.w }}</small><b>{{ s.soc }}</b></li>
+        <li v-for="(s, k) in p.steps" :key="k" :class="{ set: s.set, full: s.full }"><small>{{ s.w }}</small><b>{{ s.soc }}</b></li>
       </ul>
       <p class="note">{{ p.note }}</p>
     </template>

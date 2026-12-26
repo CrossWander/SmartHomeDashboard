@@ -1,5 +1,6 @@
 import type { Reading } from './types'
 import { locale } from '../../i18n/lang'
+import { tr } from '../../i18n/tr'
 
 /** One minute of station data; t is the start of the minute (ms). grid: was the grid present (undefined in points saved before it was recorded). */
 export type Point = { t: number; soc: number; inW: number; outW: number; grid?: boolean }
@@ -72,9 +73,9 @@ export function gapKind(a: Point, b: Point): GapKind {
 }
 
 const GAP_NOTE: Record<GapKind, string> = {
-  off: 'станція була вимкнена або без навантаження',
-  feeding: 'сайт не записував — станція живила дім',
-  charging: 'сайт не записував — станція заряджалась',
+  off: tr`станція була вимкнена або без навантаження`,
+  feeding: tr`сайт не записував — станція живила дім`,
+  charging: tr`сайт не записував — станція заряджалась`,
 }
 export const gapNote = (k: GapKind) => GAP_NOTE[k]
 
@@ -182,9 +183,9 @@ const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Strin
 
 /** The minutes as CSV for Excel set to Ukrainian: ";" between columns, decimal comma, BOM so the Cyrillic header opens right. In every language of the site: Excel goes by the settings of Windows. */
 export function historyCsv(points: Point[]): string {
-  const grid = (g?: boolean) => (g === undefined ? '' : g ? 'так' : 'ні')
+  const grid = (g?: boolean) => (g === undefined ? '' : g ? tr`так` : tr`ні`)
   const rows = points.map((p) => [stamp(p.t), num(p.soc).replace('.', ','), num(p.inW), num(p.outW), grid(p.grid)].join(';') + '\r\n')
-  return ['﻿Час;Заряд, %;Отримує, W;Віддає, W;Мережа\r\n', ...rows].join('')
+  return [`\uFEFF${tr`Час;Заряд, %;Отримує, W;Віддає, W;Мережа`}\r\n`, ...rows].join('')
 }
 
 /**
@@ -199,7 +200,7 @@ export function tickStepMin(spanMs: number, plotW: number): number {
   return steps.find((m) => spanMs <= max * m * MINUTE) ?? steps.at(-1)!
 }
 
-const WEEKDAY = ['нд', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб']
+const WEEKDAY = [tr`нд`, tr`пн`, tr`вт`, tr`ср`, tr`чт`, tr`пт`, tr`сб`]
 
 // One formatter for all labels: building one per call costs more than the whole chart.
 const HM = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' })
@@ -444,5 +445,5 @@ export function rawCsv(minutes: RawMinute[]): string {
     if (m.c) c = m.c
     return [stamp(m.t), ...m.s.map(num), ...c.map(num)].join(';') + '\r\n'
   })
-  return [`\uFEFFЧас;${[...names('st'), ...names('set')].join(';')}\r\n`, ...rows].join('')
+  return [`\uFEFF${[tr`Час`, ...names('st'), ...names('set')].join(';')}\r\n`, ...rows].join('')
 }

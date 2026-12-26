@@ -3,7 +3,7 @@
 import { computed } from 'vue'
 import { capacityLog, capacityTile } from '../../devices/core/capacity'
 import { useStation } from '../../devices/core/stations'
-import { num } from '../../i18n/tr'
+import { num, tr } from '../../i18n/tr'
 import { dayName, kwh, useMinute } from './shared'
 
 const { driver, wear, id } = useStation()
@@ -15,17 +15,17 @@ const cycles = computed(() => wear.value && num(wear.value.pct / 100, wear.value
 
 <template>
   <section v-if="wear" class="card en" aria-labelledby="bat-h">
-    <h2 id="bat-h">Батарея</h2>
+    <h2 id="bat-h">{{ tr`Батарея` }}</h2>
     <div class="stats" :class="{ four: capacity }">
-      <div v-if="capacity"><div class="k">Ємність</div><div class="v">{{ capacity.v }}</div><div class="n">{{ capacity.n }}</div></div>
-      <div><div class="k">Повних циклів</div><div class="v">{{ cycles }}</div><div class="n">≈ {{ kwh(((wear.pct / 100) * driver.capacityWh) / 1000) }} віддала батарея</div></div>
-      <div><div class="k">Рахується з</div><div class="v">{{ dayName(wear.since, now) }}</div><div class="n">перший запис станції на цьому пристрої</div></div>
-      <div><div class="k">Ресурс LiFePO4</div><div class="v">2500–3500</div><div class="n">циклів до 80 % ємності, за даними FOSSiBOT</div></div>
+      <div v-if="capacity"><div class="k">{{ tr`Ємність` }}</div><div class="v">{{ capacity.v }}</div><div class="n">{{ capacity.n }}</div></div>
+      <div><div class="k">{{ tr`Повних циклів` }}</div><div class="v">{{ cycles }}</div><div class="n">{{ tr`≈ ${kwh(((wear.pct / 100) * driver.capacityWh) / 1000)} віддала батарея` }}</div></div>
+      <div><div class="k">{{ tr`Рахується з` }}</div><div class="v">{{ dayName(wear.since, now) }}</div><div class="n">{{ tr`перший запис станції на цьому пристрої` }}</div></div>
+      <div><div class="k">{{ tr`Ресурс LiFePO4` }}</div><div class="v">2500–3500</div><div class="n">{{ tr`циклів до 80 % ємності, за даними FOSSiBOT` }}</div></div>
     </div>
     <p class="note">
-      Станція сама циклів не рахує. Сайт складає, скільки заряду віддала батарея; поки сайт закритий, видно лише різницю до
-      і після, тож насправді циклів може бути трохи більше.
-      <template v-if="capacity">Ємність рахує сама станція; сайт записує її раз на день і порівнює з першим записом.</template>
+      {{ tr`Станція сама циклів не рахує. Сайт складає, скільки заряду віддала батарея; поки сайт закритий, видно лише різницю до
+      і після, тож насправді циклів може бути трохи більше.` }}
+      <template v-if="capacity">{{ tr`Ємність рахує сама станція; сайт записує її раз на день і порівнює з першим записом.` }}</template>
     </p>
   </section>
 </template>

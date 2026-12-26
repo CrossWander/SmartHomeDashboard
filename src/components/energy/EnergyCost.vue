@@ -5,6 +5,7 @@ import { costCard, gridKWh, parseTariff, tariff, zones } from '../../devices/cor
 import { losses, overall } from '../../devices/core/losses'
 import { useStation } from '../../devices/core/stations'
 import { useMinute } from './shared'
+import { tr } from '../../i18n/tr'
 
 const { history, driver } = useStation()
 const now = useMinute()
@@ -16,24 +17,24 @@ const addZone = () => zones.value.push(zones.value.length ? { from: 8, to: 11, u
 
 <template>
   <section class="card en" aria-labelledby="cost-h">
-    <h2 id="cost-h">Вартість зарядки</h2>
+    <h2 id="cost-h">{{ tr`Вартість зарядки` }}</h2>
     <div class="stats">
-      <div v-for="s in cost.stats" :key="s.k"><div class="k">{{ s.k }}</div><div class="v">{{ s.v }}</div><div class="n">{{ s.n }}</div></div>
+      <div v-for="(s, i) in cost.stats" :key="i"><div class="k">{{ s.k }}</div><div class="v">{{ s.v }}</div><div class="n">{{ s.n }}</div></div>
     </div>
-    <p v-for="z in cost.zones" :key="z" class="zones">{{ z }}</p>
+    <p v-for="(z, i) in cost.zones" :key="i" class="zones">{{ z }}</p>
     <div class="tariff">
-      <label for="tariff">Тариф, грн за kWh</label>
+      <label for="tariff">{{ tr`Тариф, грн за kWh` }}</label>
       <input id="tariff" v-model.lazy="tariff" type="text" inputmode="decimal" maxlength="6" placeholder="4,32" />
     </div>
     <fieldset class="zone-list">
-      <legend>Зони з іншою ціною</legend>
+      <legend>{{ tr`Зони з іншою ціною` }}</legend>
       <div v-for="(z, i) in zones" :key="i" class="zone">
-        <span>з</span>
-        <select v-model.number="z.from" :aria-label="`Зона ${i + 1}: з`">
+        <span>{{ tr`з` }}</span>
+        <select v-model.number="z.from" :aria-label="tr`Зона ${i + 1}: з`">
           <option v-for="h in 24" :key="h" :value="h - 1">{{ hh(h - 1) }}</option>
         </select>
-        <span>до</span>
-        <select v-model.number="z.to" :aria-label="`Зона ${i + 1}: до`">
+        <span>{{ tr`до` }}</span>
+        <select v-model.number="z.to" :aria-label="tr`Зона ${i + 1}: до`">
           <option v-for="h in 24" :key="h" :value="h - 1">{{ hh(h - 1) }}</option>
         </select>
         <input
@@ -41,14 +42,14 @@ const addZone = () => zones.value.push(zones.value.length ? { from: 8, to: 11, u
           type="text"
           inputmode="decimal"
           maxlength="6"
-          :aria-label="`Зона ${i + 1}: грн за kWh`"
+          :aria-label="tr`Зона ${i + 1}: грн за kWh`"
           :aria-invalid="z.uah.trim() !== '' && parseTariff(z.uah) === null"
         />
-        <span>грн</span>
-        <button type="button" class="ghost x" :aria-label="`Прибрати зону ${hh(z.from)}–${hh(z.to)}`" @click="zones.splice(i, 1)">✕</button>
+        <span>{{ tr`грн` }}</span>
+        <button type="button" class="ghost x" :aria-label="tr`Прибрати зону ${hh(z.from)}–${hh(z.to)}`" @click="zones.splice(i, 1)">✕</button>
       </div>
-      <button type="button" class="ghost" @click="addZone">+ Додати зону</button>
-      <p class="hint">Без зон — один тариф на всю добу. Години поза зонами — за основним тарифом.</p>
+      <button type="button" class="ghost" @click="addZone">{{ tr`+ Додати зону` }}</button>
+      <p class="hint">{{ tr`Без зон — один тариф на всю добу. Години поза зонами — за основним тарифом.` }}</p>
     </fieldset>
     <p class="note">{{ cost.note }}</p>
   </section>

@@ -17,6 +17,7 @@ import { asking } from './devices/core/station'
 import { useStations } from './devices/core/stations'
 import { LINK } from './devices/core/transfer'
 import { watchTitle } from './devices/core/tabTitle'
+import { tr } from './i18n/tr'
 
 // The top bar is each skin's own; the pages under it are the same.
 const BARS: Record<SkinId, Component> = { classic: HomeBar, halcyon: HalcyonBar }
@@ -63,7 +64,7 @@ const editable = computed<Screen | null>(() =>
   route.value.page === 'home' ? 'home' : route.value.page === 'device' && route.value.tab === 'station' && useStations().current.value.status.value ? (mode.value === 'simple' ? 'station' : 'stationDetail') : null,
 )
 // The pages whose content starts at an h2: their name as a heading for screen readers (home and a station have one).
-const TITLES: Partial<Record<string, string>> = { energy: 'Енергія', devices: 'Пристрої', site: 'Налаштування', rooms: 'Кімнати' }
+const TITLES: Partial<Record<string, string>> = { energy: tr`Енергія`, devices: tr`Пристрої`, site: tr`Налаштування`, rooms: tr`Кімнати` }
 // Another page starts at its top, and so do the keyboard and the screen reader: on its first heading,
 // not on the page's body, where the next Tab would start from the very beginning.
 watch(
@@ -113,10 +114,10 @@ const deviceTab = computed({
       <EnergyView v-else-if="route.page === 'energy'" />
       <!-- No mockup content yet without Home Assistant: the section says what will be here. -->
       <section v-else class="card soon" aria-labelledby="soon-h">
-        <h2 id="soon-h">Кімнати</h2>
+        <h2 id="soon-h">{{ tr`Кімнати` }}</h2>
         <p>
-          Тут пристрої будуть згруповані за кімнатами, коли підключите Home Assistant. Поки що пристрої — це станції,
-          вони в розділі <a href="#devices">«Пристрої»</a>.
+          {{ tr`Тут пристрої будуть згруповані за кімнатами, коли підключите Home Assistant. Поки що пристрої — це станції,
+          вони в розділі` }} <a href="#devices">{{ tr`«Пристрої»` }}</a>.
         </p>
       </section>
       </main>

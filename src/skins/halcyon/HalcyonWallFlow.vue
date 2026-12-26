@@ -13,7 +13,7 @@ const known = computed(() => list.value.some((i) => !i.blank))
 
 <template>
   <p v-if="parts" class="wflow" data-block="wallFlow">
-    <template v-for="(p, k) in parts" :key="p.verb">{{ k ? ' · ' : '' }}{{ p.verb }} <b>{{ p.w }}&nbsp;W</b></template>
+    <template v-for="(p, k) in parts" :key="k">{{ k ? ' · ' : '' }}{{ p.verb }} <b>{{ p.w }}&nbsp;W</b></template>
   </p>
   <p v-else-if="known" class="wflow" data-block="wallFlow"></p>
 </template>

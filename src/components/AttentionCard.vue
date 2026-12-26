@@ -3,6 +3,7 @@
 import { computed } from 'vue'
 import { homeOverview, useStationInputs } from '../devices/core/overview'
 import { useStations } from '../devices/core/stations'
+import { tr } from '../i18n/tr'
 
 const { select } = useStations()
 const inputs = useStationInputs()
@@ -11,7 +12,7 @@ const attention = computed(() => homeOverview(inputs.value.map((x) => x.input)).
 
 <template>
   <section v-if="attention.length" class="block" aria-labelledby="att-h">
-    <h2 id="att-h">Потребує уваги · {{ attention.length }}</h2>
+    <h2 id="att-h">{{ tr`Потребує уваги · ${attention.length}` }}</h2>
     <div class="list">
       <div v-for="(a, i) in attention" :key="i" class="att">
         <span class="mark" :class="a.tone" aria-hidden="true">
@@ -23,7 +24,7 @@ const attention = computed(() => homeOverview(inputs.value.map((x) => x.input)).
           <div class="t">{{ a.title }}</div>
           <div class="d">{{ a.text }}</div>
         </div>
-        <a class="secondary" href="#station" @click="select(inputs[a.at].st)">Відкрити</a>
+        <a class="secondary" href="#station" @click="select(inputs[a.at].st)">{{ tr`Відкрити` }}</a>
       </div>
     </div>
   </section>

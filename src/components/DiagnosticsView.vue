@@ -9,6 +9,7 @@ import { useStation } from '../devices/core/stations'
 import RawRegisters, { SETTINGS_NAMES, STATUS_NAMES } from './RawRegisters.vue'
 import StationAbout from './StationAbout.vue'
 import { locale } from '../i18n/lang'
+import { tr } from '../i18n/tr'
 
 const { id, status, settings, rejected, log } = useStation()
 
@@ -37,36 +38,36 @@ async function download() {
 <template>
   <div class="stack">
     <section class="card" aria-labelledby="about-h">
-      <h2 id="about-h">Про станцію</h2>
+      <h2 id="about-h">{{ tr`Про станцію` }}</h2>
       <StationAbout :status="status" :settings="settings" />
     </section>
     <RawRegisters :status="status?.raw ?? null" :settings="settings?.raw ?? null" :rejected="rejected" />
     <section class="card rec" aria-labelledby="rec-h">
       <div>
-        <h2 id="rec-h">Запис регістрів</h2>
+        <h2 id="rec-h">{{ tr`Запис регістрів` }}</h2>
         <p class="note">
-          Сайт сам записує всі регістри щохвилини, поки станцію підключено, і тримає 7 днів.
-          <template v-if="rec">Записано <span class="nw">{{ formatDuration(rec.n) }}</span>, перший запис — {{ FROM.format(rec.from) }}.</template>
-          <template v-else>Поки нічого не записано.</template>
+          {{ tr`Сайт сам записує всі регістри щохвилини, поки станцію підключено, і тримає 7 днів.` }}
+          <template v-if="rec">{{ tr`Записано` }} <span class="nw">{{ formatDuration(rec.n) }}</span>{{ tr`, перший запис — ${FROM.format(rec.from)}.` }}</template>
+          <template v-else>{{ tr`Поки нічого не записано.` }}</template>
         </p>
-        <p v-if="persisted" class="note">Браузер не зітре ці записи, навіть коли на диску мало місця.</p>
+        <p v-if="persisted" class="note">{{ tr`Браузер не зітре ці записи, навіть коли на диску мало місця.` }}</p>
         <p v-else-if="persisted === false" class="note warn">
-          Браузер може стерти записи, коли на диску мало місця, — завантажуйте CSV одразу після цікавого моменту.
+          {{ tr`Браузер може стерти записи, коли на диску мало місця, — завантажуйте CSV одразу після цікавого моменту.` }}
         </p>
         <p class="note">
-          Описано {{ named(STATUS_NAMES) }} з 80 регістрів статусу і {{ named(SETTINGS_NAMES) }} з 80 налаштувань. Кілька днів запису в різних
-          режимах — заряд, розряд, <span class="nw">100 %</span>, ніч — покажуть, що означають інші: зокрема чи станція позначає повну
-          батарею і балансування комірок.
+          {{ tr`Описано ${named(STATUS_NAMES)} з 80 регістрів статусу і ${named(SETTINGS_NAMES)} з 80 налаштувань. Кілька днів запису в різних
+          режимах — заряд, розряд,` }} <span class="nw">100 %</span>{{ tr`, ніч — покажуть, що означають інші: зокрема чи станція позначає повну
+          батарею і балансування комірок.` }}
         </p>
       </div>
-      <button v-if="rec" type="button" class="ghost" @click="download">Завантажити CSV</button>
+      <button v-if="rec" type="button" class="ghost" @click="download">{{ tr`Завантажити CSV` }}</button>
     </section>
     <section class="card">
-      <h2>Журнал підключення</h2>
+      <h2>{{ tr`Журнал підключення` }}</h2>
       <ol v-if="log.length">
         <li v-for="(line, i) in log" :key="i">{{ line }}</li>
       </ol>
-      <p v-else class="muted">Порожньо — записи з’являться, коли сайт підключатиметься до станції.</p>
+      <p v-else class="muted">{{ tr`Порожньо — записи з’являться, коли сайт підключатиметься до станції.` }}</p>
     </section>
   </div>
 </template>

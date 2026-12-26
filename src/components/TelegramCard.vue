@@ -3,6 +3,7 @@
 // then the chat that sent it this card's one-time code — and kept only once both are known.
 import { ref } from 'vue'
 import { chatCode, findChat, sendTelegram, telegram } from '../devices/core/telegram'
+import { tr } from '../i18n/tr'
 
 const token = ref('')
 const said = ref('')
@@ -18,14 +19,14 @@ async function find() {
   else {
     telegram.value = { token: asked, ...r }
     token.value = ''
-    said.value = 'Чат знайдено — надішліть пробне, щоб перевірити.'
+    said.value = tr`Чат знайдено — надішліть пробне, щоб перевірити.`
   }
 }
 async function test() {
   busy.value = true
-  const why = await sendTelegram('Пробне сповіщення — так у Telegram приходитимуть сповіщення сценаріїв')
+  const why = await sendTelegram(tr`Пробне сповіщення — так у Telegram приходитимуть сповіщення сценаріїв`)
   busy.value = false
-  said.value = why ?? 'Надіслано — перевірте Telegram.'
+  said.value = why ?? tr`Надіслано — перевірте Telegram.`
 }
 function off() {
   telegram.value = { token: '', chat: '', name: '' }
@@ -37,24 +38,24 @@ function off() {
   <section class="card stack" aria-labelledby="tg-h">
     <h3 id="tg-h">Telegram</h3>
     <p class="muted">
-      Ті самі сповіщення — ще й у Telegram, від вашого бота. Сайт надсилає їх сам, поки відкритий. Через Telegram підуть назва
-      станції, заряд і час відключень.
+      {{ tr`Ті самі сповіщення — ще й у Telegram, від вашого бота. Сайт надсилає їх сам, поки відкритий. Через Telegram підуть назва
+      станції, заряд і час відключень.` }}
     </p>
     <ol v-if="!telegram.chat" class="steps">
       <li>
-        <label for="tg-token">У Telegram відкрийте @BotFather, надішліть /newbot і вставте сюди токен, який він дасть:</label>
+        <label for="tg-token">{{ tr`У Telegram відкрийте @BotFather, надішліть /newbot і вставте сюди токен, який він дасть:` }}</label>
         <input id="tg-token" v-model="token" class="token" type="text" autocomplete="off" spellcheck="false" placeholder="123456789:AAH…" />
       </li>
       <li>
-        Надішліть своєму боту повідомлення <b class="code">/{{ code }}</b> (у групі — теж), потім
-        <button type="button" :disabled="busy || !token.trim()" @click="find">Знайти чат</button>
+        {{ tr`Надішліть своєму боту повідомлення` }} <b class="code">/{{ code }}</b> {{ tr`(у групі — теж), потім` }}
+        <button type="button" :disabled="busy || !token.trim()" @click="find">{{ tr`Знайти чат` }}</button>
       </li>
     </ol>
     <template v-else>
-      <p>Надсилає в чат «{{ telegram.name }}».</p>
+      <p>{{ tr`Надсилає в чат «${telegram.name}».` }}</p>
       <div class="buttons">
-        <button type="button" :disabled="busy" @click="test">Надіслати пробне в Telegram</button>
-        <button type="button" class="ghost" @click="off">Вимкнути Telegram</button>
+        <button type="button" :disabled="busy" @click="test">{{ tr`Надіслати пробне в Telegram` }}</button>
+        <button type="button" class="ghost" @click="off">{{ tr`Вимкнути Telegram` }}</button>
       </div>
     </template>
     <p v-if="said" class="note" role="status">{{ said }}</p>

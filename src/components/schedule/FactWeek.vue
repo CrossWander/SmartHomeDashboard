@@ -2,6 +2,7 @@
 // The week against the schedule, kept a day at a time; shown once a day before today is kept.
 import { computed } from 'vue'
 import { factWeek, loadFactDays } from '../../devices/core/actual'
+import { tr } from '../../i18n/tr'
 
 const props = defineProps<{ now: number }>()
 const week = computed(() => factWeek(loadFactDays(), props.now))
@@ -13,7 +14,7 @@ const shown = computed(() => week.value.rows.some((r) => !r.today))
     <p>{{ week.line }}</p>
     <table>
       <thead>
-        <tr><th scope="col">День</th><th scope="col">За графіком</th><th scope="col">Фактично</th><th scope="col">Різниця</th></tr>
+        <tr><th scope="col">{{ tr`День` }}</th><th scope="col">{{ tr`За графіком` }}</th><th scope="col">{{ tr`Фактично` }}</th><th scope="col">{{ tr`Різниця` }}</th></tr>
       </thead>
       <tbody>
         <tr v-for="r in week.rows" :key="r.key">

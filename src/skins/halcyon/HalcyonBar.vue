@@ -13,12 +13,13 @@ import { stationLabels, useStationInputs } from '../../devices/core/overview'
 import { useStations } from '../../devices/core/stations'
 import LookButton from '../LookButton.vue'
 import HalcyonIcon from './HalcyonIcon.vue'
+import { tr } from '../../i18n/tr'
 
 const mode = defineModel<'simple' | 'detail'>('mode', { required: true })
 const props = defineProps<{ page: string; editable?: Screen | null }>()
 
 const ICONS = { home: 'home', energy: 'bolt', devices: 'list', rooms: 'rooms', site: 'gear' } as const
-const SHORT: Partial<Record<string, string>> = { site: 'Налашт.' } // five under one another's elbows on a phone
+const SHORT: Partial<Record<string, string>> = { site: tr`Налашт.` } // five under one another's elbows on a phone
 const section = computed(() => (props.page === 'device' ? 'devices' : props.page))
 
 const edits = computed(() => !!props.editable && editing.value === props.editable)
@@ -34,20 +35,20 @@ const stations = computed(() => {
 <template>
   <EditBar v-if="edits" />
   <header class="hbar" :class="{ edits }">
-    <a class="logo" href="#" aria-label="Розумний дім — на Огляд"><span class="mark"><HalcyonIcon name="house" /></span><b>Розумний дім</b></a>
-    <nav class="rail" aria-label="Розділи">
+    <a class="logo" href="#" :aria-label="tr`Розумний дім — на Огляд`"><span class="mark"><HalcyonIcon name="house" /></span><b>{{ tr`Розумний дім` }}</b></a>
+    <nav class="rail" :aria-label="tr`Розділи`">
       <a v-for="n in NAV" :key="n.id" :href="n.href" :aria-label="n.label" :title="n.label" :aria-current="section === n.id ? 'page' : undefined">
         <HalcyonIcon :name="ICONS[n.id]" /><span>{{ SHORT[n.id] ?? n.label }}</span>
       </a>
     </nav>
-    <nav v-if="!edits" class="pills" aria-label="Швидкий перехід">
-      <a class="twice" href="#" :aria-current="page === 'home' ? 'page' : undefined">Огляд</a>
+    <nav v-if="!edits" class="pills" :aria-label="tr`Швидкий перехід`">
+      <a class="twice" href="#" :aria-current="page === 'home' ? 'page' : undefined">{{ tr`Огляд` }}</a>
       <a v-for="s in stations" :key="s.st.id.value!" href="#station" :aria-current="page === 'device' && s.st === current ? 'page' : undefined" @click="select(s.st)">{{ s.name }}</a>
-      <a class="twice" href="#energy" :aria-current="page === 'energy' ? 'page' : undefined">Енергія</a>
-      <a href="#wall">Стіна</a>
+      <a class="twice" href="#energy" :aria-current="page === 'energy' ? 'page' : undefined">{{ tr`Енергія` }}</a>
+      <a href="#wall">{{ tr`Стіна` }}</a>
     </nav>
     <div v-if="!edits" class="tools">
-      <button type="button" class="rb" aria-label="Деталі" title="Деталі — усі цифри" :aria-pressed="mode === 'detail'" @click="mode = mode === 'detail' ? 'simple' : 'detail'">
+      <button type="button" class="rb" :aria-label="tr`Деталі`" :title="tr`Деталі — усі цифри`" :aria-pressed="mode === 'detail'" @click="mode = mode === 'detail' ? 'simple' : 'detail'">
         <HalcyonIcon name="sliders" />
       </button>
       <LookButton class="rb" />
@@ -55,8 +56,8 @@ const stations = computed(() => {
         v-if="editable"
         type="button"
         class="rb pencil"
-        aria-label="Змінити розкладку"
-        title="Змінити розкладку"
+        :aria-label="tr`Змінити розкладку`"
+        :title="tr`Змінити розкладку`"
         @click="startEditing(editable)"
       >
         <HalcyonIcon name="pen" />

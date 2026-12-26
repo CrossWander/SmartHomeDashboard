@@ -13,10 +13,10 @@ const parts = (sub: string) => sub.split(' · ').map((x, i, all) => (i < all.len
 <template>
   <div class="panel" :class="{ apart, old: stale }">
     <div class="tiles">
-      <div v-for="t in tiles" :key="t.label" class="tile" :class="{ card: apart }">
+      <div v-for="(t, i) in tiles" :key="i" class="tile" :class="{ card: apart }">
         <div class="t-label">{{ t.label }}</div>
         <div class="t-value" :class="{ warn: t.warn, warm: t.warm }">{{ t.value }}</div>
-        <div v-if="apart" class="t-sub"><template v-for="x in parts(t.sub)" :key="x"><span>{{ x }}</span>{{ ' ' }}</template></div>
+        <div v-if="apart" class="t-sub"><template v-for="(x, k) in parts(t.sub)" :key="k"><span>{{ x }}</span>{{ ' ' }}</template></div>
         <div v-else class="t-sub">{{ t.sub }}</div>
       </div>
     </div>
