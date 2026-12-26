@@ -5,8 +5,9 @@ import { MOST } from './place'
 
 /** Twelfths of the page. */
 export type Width = 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12
-/** What the user picks of a block that can be shown in several ways: how, and how large. The block names the values. */
-export type OptionKey = 'show' | 'size'
+/** What the user picks of a block that can be shown in several ways: how, how large, what on a calm day. The block names the values. */
+export type OptionKey = 'show' | 'size' | 'calm'
+const OPTIONS: OptionKey[] = ['show', 'size', 'calm']
 export type Choice = Partial<Record<OptionKey, string>>
 /**
  * station: the id (Bluetooth name) of the station the block shows; none — the current one.
@@ -59,7 +60,7 @@ export function readLayouts(raw: string | null): Layouts {
 }
 
 /** Whatever is set, also a value of a later version: what this one can draw is judged when the block is drawn. */
-const choiceOf = (p: Placed): Choice => ({ ...(typeof p.show === 'string' && { show: p.show }), ...(typeof p.size === 'string' && { size: p.size }) })
+const choiceOf = (p: Placed): Choice => Object.fromEntries(OPTIONS.flatMap((k) => (typeof p[k] === 'string' ? [[k, p[k]]] : [])))
 
 const whole = (v: unknown, from: number, to: number): v is number => Number.isInteger(v) && (v as number) >= from && (v as number) <= to
 const placeOf = (p: Placed) => ({ ...(whole(p.x, 0, 11) && { x: p.x }), ...(whole(p.top, 1, MOST) && { top: p.top }), ...(whole(p.h, 1, MOST) && { h: p.h }) })

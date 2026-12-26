@@ -7,8 +7,9 @@ import { computed, ref, useId, watch } from 'vue'
 import { clock } from '../../devices/core/runway'
 import type { Station } from '../../devices/core/station'
 import HalcyonIcon from '../../skins/halcyon/HalcyonIcon.vue'
-import { compactStatus, dayEndOf } from '../scheduleCompact'
+import { cap, compactStatus, dayEndOf } from '../scheduleCompact'
 import { scheduleFolded } from '../scheduleFolded'
+import CalmDay from './calm/CalmDay.vue'
 import ChargePlans from './ChargePlans.vue'
 import FactWeek from './FactWeek.vue'
 import QueueForm from './QueueForm.vue'
@@ -18,8 +19,8 @@ import { SHOWS } from './shows'
 import type { LegendKey, Size } from './types'
 import { useScheduleDay } from './useScheduleDay'
 
-const props = defineProps<{ stations: Station[]; askQueue?: boolean; show: string; size: Size }>()
-const { queue, fetched, now, f, limit, plans, offPlan, asks, dayIdx, view, fact, factToday, problem, why, note: seenOrWhy, nowTag, footnote, noTomorrow, emergency } = useScheduleDay(() => props.stations)
+const props = defineProps<{ stations: Station[]; askQueue?: boolean; show: string; size: Size; calm: string }>()
+const { queue, fetched, now, f, limit, plans, offPlan, asks, dayIdx, view, fact, factToday, problem, why, note: seenOrWhy, nowTag, footnote, noTomorrow, emergency, quiet: calmToday, due } = useScheduleDay(() => props.stations)
 const id = useId()
 
 const compact = computed(() => props.size === 'compact')
@@ -33,6 +34,8 @@ const drawn = computed(() => SHOWS.find((s) => s.id === props.show) ?? SHOWS[0])
 const day = computed(() => (full.value ? view.value : f.value.days[0]))
 watch(full, () => (dayIdx.value = 0))
 const status = computed(() => compactStatus(f.value, now.value))
+/** What the picture of a calm day says; null on another, and with no picture picked. */
+const quiet = computed(() => (props.calm === 'none' ? null : calmToday.value))
 
 const picture = computed(() => ({
   day: day.value, now: now.value, f: f.value, limit: limit.value, status: status.value, size: props.size, nowTag: nowTag.value, offPlan: offPlan.value,
@@ -46,7 +49,12 @@ const needs = computed(() => {
 })
 // The footnote of full says when an old charge was seen; elsewhere it stands on its own.
 const note = computed(() => (full.value ? why.value : seenOrWhy.value))
-const warns = computed(() => [compact.value ? status.value.warn : null, emergency.value].filter((w) => w !== null))
+/** The advice about the nearest trouble: without its time where the picture's own line has just said it. */
+const advice = computed(() => {
+  const [when, tip] = status.value.warn?.split(' — ') ?? []
+  return tip && quiet.value?.note === when.replace('Завтра', 'Завтра без світла') ? cap(tip) : status.value.warn
+})
+const warns = computed(() => [compact.value ? advice.value : null, emergency.value].filter((w) => w !== null))
 
 const FACT: Record<string, LegendKey> = { off: 'factOff', on: 'factOn', unseen: 'factUnseen' }
 const legend = computed(() => {
@@ -89,8 +97,8 @@ const legend = computed(() => {
     <QueueForm v-else-if="!compact && asking" @close="editing = false" />
     <p v-if="queue && problem" class="say">{{ problem }}</p>
     <template v-else-if="queue">
-      <div v-if="folded || (compact && !drawn.ownState)" class="state">
-        <b>{{ status.title }}</b>
+      <div v-if="folded || (compact && (!drawn.ownState || quiet))" class="state">
+        <b>{{ quiet?.title ?? status.title }}</b>
         <span v-if="status.pill" class="pill" :class="{ ok: status.pill.ok, bad: status.pill.ok === false }">{{ status.pill.text }}</span>
       </div>
       <template v-if="!folded">
@@ -98,13 +106,15 @@ const legend = computed(() => {
           {{ f.lead }}
           <template v-if="f.verdict"><b :class="f.verdict.ok ? 'ok' : 'bad'">{{ f.verdict.head }}</b> {{ f.verdict.text }}</template>
         </p>
-        <ReturnAsk v-if="asks && !compact" :off-plan="offPlan" :now="now" />
+        <ReturnAsk v-if="asks && !compact" :off-plan="offPlan" :now="now">{{ due }}</ReturnAsk>
         <div v-if="full && f.days.length > 1" class="seg">
           <button v-for="(d, i) in f.days" :key="d.start" type="button" :aria-pressed="view === d" @click="dayIdx = i">{{ d.label }}</button>
         </div>
-        <component :is="drawn.picture" v-bind="picture" />
-        <ReturnAsk v-if="asks && compact" class="small" :off-plan="offPlan" :now="now">Поза графіком.</ReturnAsk>
-        <ScheduleLegend v-if="full && legend.length" :keys="legend" :limit="limit" :off-plan="offPlan" />
+        <CalmDay :picture="calm" :calm="quiet" :other="day !== f.days[0]" :today="f.days[0]" :now="now" :room="compact">
+          <component :is="drawn.picture" v-bind="picture" />
+          <ScheduleLegend v-if="full && legend.length" :keys="legend" :limit="limit" :off-plan="offPlan" />
+        </CalmDay>
+        <ReturnAsk v-if="asks && compact" class="small" :off-plan="offPlan" :now="now">{{ due || 'Поза графіком.' }}</ReturnAsk>
         <p v-if="full && factToday" class="fact">{{ factToday.text }}</p>
         <ul v-if="needs.length" class="needs">
           <li v-for="n in needs" :key="n.when" :class="{ short: !n.ok }">

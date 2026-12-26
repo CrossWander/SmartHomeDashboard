@@ -96,7 +96,7 @@ const onStation = (e: Event) => emit('station', (e.target as HTMLSelectElement).
 
 <style scoped>
 .away { position: fixed; inset: 0; z-index: 7; }
-.bmenu { position: fixed; z-index: 9; width: 268px; max-height: calc(100dvh - 28px); overflow-y: auto; padding: 12px; border-radius: 22px; background: var(--surface-solid); border: 1px solid var(--line-2); box-shadow: 0 24px 60px rgb(0 0 0 / 45%); }
+.bmenu { position: fixed; z-index: 9; width: 284px; max-height: calc(100dvh - 28px); overflow-y: auto; padding: 12px; border-radius: 22px; background: var(--surface-solid); border: 1px solid var(--line-2); box-shadow: 0 24px 60px rgb(0 0 0 / 45%); }
 h3 { margin: 2px 6px 10px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .sizes { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px; margin-bottom: 8px; border-radius: 16px; background: var(--raised-solid); }
 .sizes button { display: flex; flex-direction: column; align-items: center; gap: 7px; min-width: 0; padding: 10px 2px 8px; border-radius: 13px; background: transparent; color: var(--text-2); font-size: 12.5px; }

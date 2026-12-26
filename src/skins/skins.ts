@@ -35,7 +35,7 @@ export const SKINS: Record<SkinId, Skin> = {
     title: 'Halcyon',
     blocks: {
       now: { component: HalcyonNow, widths: [8, 9, 12] },
-      schedule: { choice: { show: 'bars', size: 'compact' } },
+      schedule: { choice: { show: 'bars', size: 'compact', calm: 'house' } },
       devices: { component: HalcyonDevices, widths: [6, 8, 9, 12] },
       energyWeek: { component: HalcyonEnergyWeek, widths: [4, 6, 8, 9, 12], grows: true },
       attention: { component: HalcyonAttention, widths: [4, 6, 8, 9, 12] },
@@ -107,13 +107,13 @@ export function presets(skin: Skin, id: string, picked: Choice): (Preset & { tit
 }
 /**
  * How a skin draws a block on the wall; undefined — no such block there. The wall has nowhere to pick a choice, so what the
- * skin would make smaller stays in full: nothing is left out for good.
+ * skin would make smaller stays in full, and as its hours: nothing is left out for good.
  */
 export function wallView(skin: Skin, id: string): { component: Component; choice: Choice } | undefined {
   const def = Object.hasOwn(BLOCKS, id) ? BLOCKS[id] : undefined
   if (!def || !(def.screens ?? ['wall']).includes('wall')) return undefined
   const own = skin.blocks[id]
-  return { component: own?.component ?? def.component, choice: { ...def.choice, ...own?.choice, ...(def.choice?.size && { size: def.choice.size }) } }
+  return { component: own?.component ?? def.component, choice: { ...def.choice, ...own?.choice, ...(def.choice?.size && { size: def.choice.size }), ...(def.choice?.calm && { calm: def.choice.calm }) } }
 }
 export const defaultsOf = (skin: Skin, screen: Screen): Placed[] => skin.defaults[screen] ?? DEFAULTS[screen]
 

@@ -32,9 +32,9 @@ test('layoutOf drops unknown blocks and keeps the widths as the user set them', 
   expect(layoutOf(ls, 'home', (b) => b === 'now').map((p) => p.width)).toEqual([4, 12]) // no width at all — the whole row
 })
 
-test('a block’s show and size travel with it, those of a later version too', () => {
-  const home = [{ block: 'schedule', width: 4, show: 'heatmap', size: 'compact' }, { block: 'now', width: 12, show: 7 }] as unknown as Placed[]
-  expect(layoutOf({ v: 2, home }, 'home', () => true)).toEqual([{ block: 'schedule', width: 4, show: 'heatmap', size: 'compact' }, { block: 'now', width: 12 }])
+test('what the user picked of a block travels with it, of a later version too', () => {
+  const home = [{ block: 'schedule', width: 4, show: 'heatmap', size: 'compact', calm: 'cat' }, { block: 'now', width: 12, show: 7, calm: null }] as unknown as Placed[]
+  expect(layoutOf({ v: 2, home }, 'home', () => true)).toEqual([{ block: 'schedule', width: 4, show: 'heatmap', size: 'compact', calm: 'cat' }, { block: 'now', width: 12 }])
 })
 test('setOption changes one choice of one block and not the input', () => {
   const was: Placed[] = [{ block: 'schedule', width: 4, show: 'heatmap' }, { block: 'schedule', width: 6 }]

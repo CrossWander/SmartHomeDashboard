@@ -10,6 +10,9 @@ import { lightAt, plannedAt, useSchedule } from '../../devices/core/schedule'
 import type { Station } from '../../devices/core/station'
 import { chargeWhy, scheduleProblem, seenNote } from '../scheduleCompact'
 import { useHouseForecast } from '../useHouseForecast'
+import { calmDay, dueSince } from './calm/calm'
+
+const STALE = 2 * 3_600_000 // a schedule not read again for so long promises no calm
 
 export function useScheduleDay(stations: () => Station[]) {
   const { queue, days, fetched, state } = useSchedule()
@@ -40,6 +43,17 @@ export function useScheduleDay(stations: () => Station[]) {
     return today ? actualDay(stations().map((st) => st.history.value), today.start, now.value, (t) => lightAt(days.value, t)) : null
   })
   const factToday = computed(() => (view.value === f.value.days[0] ? fact.value : null))
+
+  /** The light stays till the end of today; null when it does not or cannot be promised. */
+  const quiet = computed(() =>
+    state.value === 'emergency' || (state.value === 'error' && now.value - (fetched.value ?? 0) > STALE) ? null
+      : calmDay(f.value, now.value, { offPlan: offPlan.value, wasOff: !!fact.value?.segments.some((g) => g.kind === 'off') }),
+  )
+  /** Out of light when the schedule has just given it back; '' otherwise. */
+  const due = computed(() => {
+    const t = dark.value && offPlan.value ? dueSince(days.value, now.value) : null
+    return t === null ? '' : `За графіком світло є з ${clock(new Date(t))}, ${many.value ? 'станції його не бачать' : 'станція його не бачить'}.`
+  })
 
   const problem = computed(() => scheduleProblem(state.value, queue.value, !!fetched.value, f.value.days.length > 0))
   const why = computed(() => chargeWhy(f.value.charge, stations().some((st) => st.deviceName.value), many.value, !!view.value?.unknown))
@@ -77,5 +91,5 @@ export function useScheduleDay(stations: () => Station[]) {
     const soc = f.value.socNow === null ? '' : `${f.value.socNow} %`
     return seen.value ? `${seen.value} · ${soc.replace(' ', '\u00a0')}` : `зараз ${soc}`.trim()
   })
-  return { queue, fetched, state, now, batteries, f, limit, seen, plans, offPlan, asks, dayIdx, view, fact, factToday, problem, why, note, nowTag, footnote, noTomorrow, emergency }
+  return { queue, fetched, state, now, batteries, f, limit, seen, plans, offPlan, asks, dayIdx, view, fact, factToday, problem, why, note, nowTag, footnote, noTomorrow, emergency, quiet, due }
 }

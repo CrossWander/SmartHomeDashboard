@@ -21,10 +21,15 @@ test('an unknown or wall-only block is no block in any skin', () => {
 })
 const schedule = (skin: SkinId, c?: Choice) => blockView(SKINS[skin], 'schedule', c)!
 test('the schedule is drawn the skin’s way until the user picks; a choice of a later version is no choice', () => {
-  expect(schedule('classic').choice).toEqual({ show: 'rows', size: 'full' })
-  expect(schedule('halcyon').choice).toEqual({ show: 'bars', size: 'compact' })
-  expect(schedule('classic', { show: 'bars' }).choice).toEqual({ show: 'bars', size: 'full' })
-  expect(schedule('halcyon', { show: 'heatmap', size: 'constructor' }).choice).toEqual({ show: 'bars', size: 'compact' })
+  expect(schedule('classic').choice).toEqual({ show: 'rows', size: 'full', calm: 'none' })
+  expect(schedule('halcyon').choice).toEqual({ show: 'bars', size: 'compact', calm: 'house' })
+  expect(schedule('classic', { show: 'bars' }).choice).toEqual({ show: 'bars', size: 'full', calm: 'none' })
+  expect(schedule('halcyon', { show: 'heatmap', size: 'constructor', calm: 'dog' }).choice).toEqual({ show: 'bars', size: 'compact', calm: 'house' })
+})
+test('a calm day has a picture to pick, or none', () => {
+  const option = BLOCKS.schedule.options!.find((o) => o.key === 'calm')!
+  expect(option.values.map((v) => v.id)).toEqual(['house', 'cat', 'wires', 'none'])
+  for (const calm of ['cat', 'wires', 'none']) expect(schedule('halcyon', { calm }).choice.calm).toBe(calm)
 })
 test('only today’s card needs half a page', () => {
   expect(schedule('classic').widths).toEqual([6, 8, 9, 12])
@@ -45,8 +50,8 @@ test('the wall draws the skin’s own block, or the site’s; not one of the gri
   }
 })
 test('on the wall a block with a choice of sizes is in full: there is nowhere to pick another', () => {
-  expect(wallView(SKINS.halcyon, 'schedule')!.choice).toEqual({ show: 'bars', size: 'full' })
-  expect(wallView(SKINS.classic, 'schedule')!.choice).toEqual({ show: 'rows', size: 'full' })
+  expect(wallView(SKINS.halcyon, 'schedule')!.choice).toEqual({ show: 'bars', size: 'full', calm: 'none' })
+  expect(wallView(SKINS.classic, 'schedule')!.choice).toEqual({ show: 'rows', size: 'full', calm: 'none' })
 })
 test('what stands on a skin’s wall until the user lays it out: the wall’s own blocks', () => {
   for (const s of Object.values(SKINS)) for (const id of s.wall) expect(BLOCKS[id]?.screens, id).toEqual(['wall'])

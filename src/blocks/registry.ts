@@ -19,6 +19,7 @@ import NowCard from '../components/NowCard.vue'
 import OutagesCard from '../components/OutagesCard.vue'
 import PortsCard from '../components/PortsCard.vue'
 import ScenarioTiles from '../components/ScenarioTiles.vue'
+import { PICTURES } from '../components/schedule/calm/scenes'
 import ScheduleBlock from '../components/schedule/ScheduleBlock.vue'
 import { SHOWS, SIZES } from '../components/schedule/shows'
 import { scheduleFolded } from '../components/scheduleFolded'
@@ -88,8 +89,8 @@ export const BLOCKS: Record<string, BlockDef> = Object.fromEntries(
       { id: 'attention', title: 'Потребує уваги', about: 'Що зі станціями потребує уваги; коли нічого — не видно', component: AttentionCard, station: false, widths: ANY, sizes: sizes(4, 6, 12) },
       {
         id: 'schedule', title: 'Графік відключень', about: 'Графік ДТЕК і заряд станцій по годинах', component: ScheduleBlock, station: false, widths: HALF, props: ({ stations }) => ({ stations, askQueue: true }),
-        options: [{ key: 'show', title: 'Показ', values: SHOWS }, { key: 'size', title: 'Вигляд', values: SIZES }],
-        choice: { show: 'rows', size: 'full' },
+        options: [{ key: 'show', title: 'Показ', values: SHOWS }, { key: 'size', title: 'Вигляд', values: SIZES }, { key: 'calm', title: 'Спокійний день', values: PICTURES }],
+        choice: { show: 'rows', size: 'full', calm: 'none' },
         // Folded, as it is until the user unfolds it, it would look the same whatever they pick.
         picked: () => (scheduleFolded.value = false),
         // Only the site's own card needs the room: the others are laid out by their box.

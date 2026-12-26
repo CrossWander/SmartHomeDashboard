@@ -8,6 +8,7 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { clock } from '../devices/core/runway'
 import type { Station } from '../devices/core/station'
+import CalmDay from './schedule/calm/CalmDay.vue'
 import ChargePlans from './schedule/ChargePlans.vue'
 import FactWeek from './schedule/FactWeek.vue'
 import QueueForm from './schedule/QueueForm.vue'
@@ -16,8 +17,9 @@ import { useScheduleDay } from './schedule/useScheduleDay'
 import { dayEndOf, dayPos } from './scheduleCompact'
 import { scheduleFolded } from './scheduleFolded'
 
-const props = defineProps<{ stations: Station[]; askQueue?: boolean }>()
-const { queue, fetched, state, now, f, seen, plans, offPlan, asks, dayIdx, view, fact, factToday, problem, why, footnote, noTomorrow } = useScheduleDay(() => props.stations)
+/** calm: the picture in place of the hours on a day with no outages left; none — always the hours. */
+const props = withDefaults(defineProps<{ stations: Station[]; askQueue?: boolean; calm?: string }>(), { calm: 'none' })
+const { queue, fetched, state, now, f, seen, plans, offPlan, asks, dayIdx, view, fact, factToday, problem, why, footnote, noTomorrow, quiet } = useScheduleDay(() => props.stations)
 
 const editing = ref(false)
 // The queue field is open; what is typed goes with it (a cancelled or folded edit leaves nothing behind).
@@ -116,49 +118,51 @@ const KEYS = [
       <div v-if="f.days.length > 1" class="seg">
         <button v-for="(d, i) in f.days" :key="d.start" type="button" :aria-pressed="view === d" @click="dayIdx = i">{{ d.label }}</button>
       </div>
-      <div ref="scroller" class="scroll" :style="{ '--rows': factToday ? 3 : 2 }" data-grows>
-        <div class="tl">
-          <div class="area" aria-hidden="true">
-            <template v-for="o in view.outages" :key="o.from">
-              <div class="tint" :style="{ left: at(o.from), width: span(o.from, o.to) }" />
-              <div class="otitle" :class="{ first: o.from <= view.start, last: o.to >= dayEnd }" :style="{ left: at(o.from), width: span(o.from, o.to) }">{{ o.title }}</div>
-            </template>
-            <template v-if="view.unknown">
-              <div class="tint unknown" :style="{ left: 0, width: at(view.unknown.to) }" />
-              <!-- Shorter, it would run into the title of the outage after it; the «?» say it. -->
-              <div v-if="view.unknown.to - view.unknown.from >= 7_200_000" class="otitle first unknown" :style="{ left: 0, width: at(view.unknown.to) }">Невідомо</div>
-            </template>
-            <div v-if="nowAt" class="shade" :style="{ width: nowAt }" />
-            <div v-if="nowAt" class="now" :class="{ start: parseFloat(nowAt) < 7, end: parseFloat(nowAt) > 93 }" :style="{ left: nowAt }">
-              <span>{{ nowLabel }}<template v-if="f.socNow !== null"> · {{ f.socNow }} %</template></span>
-            </div>
-          </div>
-          <div class="cells">
-            <div class="rl" /><div class="titles" />
-            <div class="rl" />
-            <div v-for="(h, i) in view.hours" :key="`h${h.t}`" class="hour">{{ pad(i) }}</div>
-            <div class="rl">Світло</div>
-            <div v-for="(h, i) in view.hours" :key="`l${h.t}`" class="icon">
-              <span v-if="h.light === null" role="img" :aria-label="`${pad(i)}:00 — невідомо`">?</span>
-              <svg v-else width="20" height="20" viewBox="0 0 24 24" fill="none" :stroke="h.light ? 'var(--ok)' : 'var(--warn)'" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" role="img" :aria-label="`${pad(i)}:00 — ${h.light ? 'світло є' : 'без світла'}`">
-                <path :d="BULB" />
-                <path v-if="!h.light" d="M4 4l16 16" />
-              </svg>
-            </div>
-            <template v-if="factToday">
-              <div class="rl">Фактично</div>
-              <div class="fact" aria-hidden="true">
-                <div v-for="g in factToday.segments" :key="g.from" :class="`k-${g.kind}`" :style="{ left: at(g.from), width: span(g.from, g.to) }" />
+      <CalmDay :picture="calm" :calm="quiet" :other="view !== f.days[0]" :today="f.days[0]" :now="now">
+        <div ref="scroller" class="scroll" :style="{ '--rows': factToday ? 3 : 2 }" data-grows>
+          <div class="tl">
+            <div class="area" aria-hidden="true">
+              <template v-for="o in view.outages" :key="o.from">
+                <div class="tint" :style="{ left: at(o.from), width: span(o.from, o.to) }" />
+                <div class="otitle" :class="{ first: o.from <= view.start, last: o.to >= dayEnd }" :style="{ left: at(o.from), width: span(o.from, o.to) }">{{ o.title }}</div>
+              </template>
+              <template v-if="view.unknown">
+                <div class="tint unknown" :style="{ left: 0, width: at(view.unknown.to) }" />
+                <!-- Shorter, it would run into the title of the outage after it; the «?» say it. -->
+                <div v-if="view.unknown.to - view.unknown.from >= 7_200_000" class="otitle first unknown" :style="{ left: 0, width: at(view.unknown.to) }">Невідомо</div>
+              </template>
+              <div v-if="nowAt" class="shade" :style="{ width: nowAt }" />
+              <div v-if="nowAt" class="now" :class="{ start: parseFloat(nowAt) < 7, end: parseFloat(nowAt) > 93 }" :style="{ left: nowAt }">
+                <span>{{ nowLabel }}<template v-if="f.socNow !== null"> · {{ f.socNow }} %</template></span>
               </div>
-            </template>
-            <div class="rl">Заряд, %</div>
-            <div v-for="h in view.hours" :key="`c${h.t}`" class="soc" :class="{ warn: h.empty }">
-              {{ h.soc === null ? '—' : h.t > now ? `≈${h.soc}` : h.soc }}
             </div>
-            <div class="rl" /><div class="tab" />
+            <div class="cells">
+              <div class="rl" /><div class="titles" />
+              <div class="rl" />
+              <div v-for="(h, i) in view.hours" :key="`h${h.t}`" class="hour">{{ pad(i) }}</div>
+              <div class="rl">Світло</div>
+              <div v-for="(h, i) in view.hours" :key="`l${h.t}`" class="icon">
+                <span v-if="h.light === null" role="img" :aria-label="`${pad(i)}:00 — невідомо`">?</span>
+                <svg v-else width="20" height="20" viewBox="0 0 24 24" fill="none" :stroke="h.light ? 'var(--ok)' : 'var(--warn)'" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" role="img" :aria-label="`${pad(i)}:00 — ${h.light ? 'світло є' : 'без світла'}`">
+                  <path :d="BULB" />
+                  <path v-if="!h.light" d="M4 4l16 16" />
+                </svg>
+              </div>
+              <template v-if="factToday">
+                <div class="rl">Фактично</div>
+                <div class="fact" aria-hidden="true">
+                  <div v-for="g in factToday.segments" :key="g.from" :class="`k-${g.kind}`" :style="{ left: at(g.from), width: span(g.from, g.to) }" />
+                </div>
+              </template>
+              <div class="rl">Заряд, %</div>
+              <div v-for="h in view.hours" :key="`c${h.t}`" class="soc" :class="{ warn: h.empty }">
+                {{ h.soc === null ? '—' : h.t > now ? `≈${h.soc}` : h.soc }}
+              </div>
+              <div class="rl" /><div class="tab" />
+            </div>
           </div>
         </div>
-      </div>
+      </CalmDay>
       <div v-if="factToday" class="factsum">
         <p>{{ factToday.text }}</p>
         <div class="keys">

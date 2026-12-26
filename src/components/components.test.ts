@@ -1207,6 +1207,52 @@ describe('Halcyon’s «Огляд»', () => {
     expect(html).toMatch(/class="limit" style="bottom:10%/)
     expect(html).toMatch(/class="now" style="left:63\.8/) // 15:19 of the 24 hours
   })
+  describe('a calm day: a picture over the chart', () => {
+    const lit = () => ({ ...station(), status: ref(status({ soc: 90, gridHz: 50, acIn: 200, inTotal: 200, outTotal: 200 })) }) as unknown as Station
+    const calm = { show: 'bars', size: 'compact', calm: 'house' }
+    const clear = { '2026-12-24': off(), '2026-12-25': off([8, 12]) }
+    const picture = (html: string) => /<svg[^>]*class="[^"]*\bscene\b[^>]*>/.exec(html)?.[0]
+    test('says till when the light is and what of tomorrow, the chart is a button away', async () => {
+      const html = await show(ScheduleBlock, { ...calm, stations: [lit()] }, lit(), clear)
+      expect(text(html)).toMatch(/черга 14\.1.* Світло є до кінця дня .*Завтра без світла 08:00–12:00 Графік /)
+      expect(picture(html)).toMatch(/role="img" aria-label="Світло є до кінця дня\. Завтра без світла 08:00–12:00"/)
+      expect(barsOf(html)).toHaveLength(24) // under the picture, to turn into
+    })
+    test('tomorrow’s outage under the picture is not said again by the advice about it', async () => {
+      const low = () => ({ ...lit(), status: ref(status({ soc: 90, gridHz: 50, acIn: 900, inTotal: 900, outTotal: 900 })) }) as unknown as Station
+      const said = async (days: Record<string, boolean[]>) => text(await show(ScheduleBlock, { ...calm, stations: [low()] }, low(), days))
+      expect(await said(clear)).toMatch(/Завтра без світла 08:00–12:00 Графік Тримайте навантаження/)
+      expect(await said({ ...clear, '2026-12-25': off([8, 12], [16, 20]) })).toMatch(/Графік Завтра 08:00–12:00 — тримайте навантаження/)
+    })
+    test('with outages ahead: the chart, and nothing of the calm', async () => {
+      const html = await show(ScheduleBlock, { ...calm, stations: [station()] }, station())
+      expect(text(html)).toMatch(/Без світла до 17:00/)
+      expect(text(html)).not.toMatch(/до кінця дня|Графік /)
+      expect(picture(html)).toMatch(/aria-hidden="true"/)
+    })
+    test('emergency outages are declared: no calm', async () => {
+      expect(text(await show(ScheduleBlock, { ...calm, stations: [lit()] }, lit(), { '2026-12-24': off() }, 'emergency'))).not.toMatch(/до кінця дня/)
+    })
+    test('without a picture the card is as it was', async () => {
+      const was = await show(ScheduleBlock, { show: 'bars', size: 'compact', stations: [lit()] }, lit(), clear)
+      expect(picture(was)).toBeUndefined()
+      expect(text(was)).toMatch(/Світло є до завтра 08:00/)
+      expect(await show(ScheduleBlock, { ...calm, calm: 'none', stations: [lit()] }, lit(), clear)).toBe(was)
+    })
+    test('a show that says the state itself has it said when the picture is over it', async () => {
+      expect(text(await show(ScheduleBlock, { ...calm, show: 'dial', stations: [lit()] }, lit(), clear))).toMatch(/Світло є до кінця дня/)
+    })
+    test('in the site’s own card too', async () => {
+      const html = await show(ScheduleBlock, { show: 'rows', size: 'full', calm: 'cat', stations: [lit()] }, lit(), clear)
+      expect(picture(html)).toBeDefined()
+      expect(text(html)).toMatch(/Завтра без світла 08:00–12:00 Графік /)
+    })
+    test('light by the schedule that the station does not see: since when', async () => {
+      const days = { '2026-12-24': off([11, 15]) }
+      expect(text(await show(ScheduleBlock, { ...calm, stations: [station()] }, station(), days))).toMatch(/За графіком світло є з 15:00, станція його не бачить\. Причина й час/)
+      expect(text(await show(ScheduleBlock, { ...calm, stations: [station()] }, station(), { '2026-12-24': off([5, 9]) }))).toMatch(/Поза графіком\. Причина й час/)
+    })
+  })
   test('no station: the light by the schedule still shows, and how to see the charge', async () => {
     const html = await show(ScheduleBlock, { show: 'bars', size: 'compact', stations: [], askQueue: true })
     expect(text(html)).toMatch(/За графіком без світла до 17:00 .*Підключіть станцію — і тут буде її заряд по годинах\./)
