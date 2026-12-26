@@ -1,6 +1,7 @@
 // Web Bluetooth link to a FOSSiBOT station: it sends only the two read commands.
 import type { Resumed, Support, Transport } from '../core/driver'
 import { NOTIFY_UUID, SERVICE_UUID, WRITE_UUID, readCommand } from './protocol'
+import { plural } from '../../i18n/tr'
 
 // TypeScript's DOM lib has no Web Bluetooth types; only what we use.
 declare global {
@@ -201,7 +202,7 @@ export function createWebBluetoothTransport(): Transport {
       // By the device, not the name: every F2400 is «POWER-0084», and the browser may keep a neighbour's from the list.
       const same = kept.filter((x) => x.name === name).length
       if (!deviceId && same) {
-        logCb(`Браузер пам’ятає ${same > 1 ? `${same} ${same < 5 ? 'станції' : 'станцій'} ${name}` : `станцію ${name}`}, а котра ваша — ще не сказано: виберіть її у списку`)
+        logCb(`Браузер пам’ятає ${same > 1 ? `${same} ${plural(same, 'станцію|станції|станцій')} ${name}` : `станцію ${name}`}, а котра ваша — ще не сказано: виберіть її у списку`)
         return 'unbound'
       }
       const d = kept.find((x) => x.id === deviceId)

@@ -4,7 +4,8 @@ import { computed } from 'vue'
 import { dailyEnergy } from '../../devices/core/history'
 import { formatDuration } from '../../devices/core/runway'
 import { useStation } from '../../devices/core/stations'
-import { dayName, num, useMinute } from './shared'
+import { num } from '../../i18n/tr'
+import { dayName, useMinute } from './shared'
 
 const { history } = useStation()
 const now = useMinute()
@@ -21,8 +22,8 @@ const days = computed(() => dailyEnergy(history.value, now.value))
       <tbody>
         <tr v-for="d in days" :key="d.day">
           <th scope="row">{{ dayName(d.day, now) }}<span>{{ d.recordedMin ? `записано ${formatDuration(d.recordedMin)}` : 'немає даних' }}</span></th>
-          <td>{{ d.recordedMin ? num(d.outKWh) : '—' }}</td>
-          <td>{{ d.recordedMin ? num(d.inKWh) : '—' }}</td>
+          <td>{{ d.recordedMin ? num(d.outKWh, 2) : '—' }}</td>
+          <td>{{ d.recordedMin ? num(d.inKWh, 2) : '—' }}</td>
           <td>{{ d.recordedMin || d.offMin ? formatDuration(d.offMin) : '—' }}</td>
         </tr>
       </tbody>

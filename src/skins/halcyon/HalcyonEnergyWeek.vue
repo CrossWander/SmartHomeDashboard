@@ -1,11 +1,13 @@
 <script setup lang="ts">
 // «Енергія»: what the station gave in seven days, a bar a day, and one day in figures — today until another is picked.
 import { computed, ref } from 'vue'
-import { dayName, kwh, num, useMinute } from '../../components/energy/shared'
+import { dayName, kwh, useMinute } from '../../components/energy/shared'
 import { cap } from '../../components/scheduleCompact'
 import { dailyEnergy } from '../../devices/core/history'
 import { formatDuration } from '../../devices/core/runway'
 import { useStation } from '../../devices/core/stations'
+import { locale } from '../../i18n/lang'
+import { num } from '../../i18n/tr'
 
 const { history, status, live } = useStation()
 const now = useMinute()
@@ -14,7 +16,7 @@ const picked = ref<number | null>(null)
 const day = computed(() => days.value.find((d) => d.day === picked.value) ?? days.value.at(-1)!)
 const total = computed(() => (days.value.some((d) => d.recordedMin) ? days.value.reduce((a, d) => a + d.outKWh, 0) : null))
 
-const SHORT = new Intl.DateTimeFormat('uk-UA', { weekday: 'short' })
+const SHORT = new Intl.DateTimeFormat(locale, { weekday: 'short' })
 const bars = computed(() => {
   const top = Math.max(...days.value.map((d) => d.outKWh)) || 1
   return days.value.map((d) => ({
@@ -39,7 +41,7 @@ const rows = computed(() => {
   <section class="card" aria-labelledby="week-h">
     <div class="head"><h2 id="week-h">Енергія</h2><span class="side">за 7 днів</span></div>
     <p class="total">
-      <b>{{ total === null ? '—' : num(total) }}</b> <span v-if="total !== null" class="u">kWh</span> <span class="tag">віддала станція</span>
+      <b>{{ total === null ? '—' : num(total, 2) }}</b> <span v-if="total !== null" class="u">kWh</span> <span class="tag">віддала станція</span>
       <span v-if="live && status" class="tag"><i class="dot" />{{ status.outTotal }} W зараз</span>
     </p>
     <div class="bars" data-grows>

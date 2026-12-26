@@ -4,6 +4,7 @@ import { computed } from 'vue'
 import { cloud } from '../devices/core/cloud/cloud'
 import { homeOverview, useStationInputs } from '../devices/core/overview'
 import { useStation } from '../devices/core/stations'
+import { num } from '../i18n/tr'
 
 defineProps<{ mode: 'simple' | 'detail' }>()
 const { id } = useStation()
@@ -13,7 +14,6 @@ const home = computed(() => homeOverview(inputs.value.map((x) => x.input)))
 const banner = computed(() => home.value.banner)
 const stats = computed(() => home.value.stats)
 
-const num = (v: number, digits?: number) => (digits === undefined ? String(v) : v.toFixed(digits)).replace('.', ',')
 </script>
 
 <template>

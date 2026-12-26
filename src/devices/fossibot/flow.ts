@@ -2,6 +2,7 @@
 import { storedKWh } from '../core/energy'
 import { CAPACITY_WH, acOutW, dcOutW } from './energy'
 import type { Status } from './protocol'
+import { num } from '../../i18n/tr'
 
 export interface FlowPart {
   label: string
@@ -42,7 +43,7 @@ export function flowOf(s: Status, limit = 100): Flow {
       { label: 'Вихід 12 V', short: '12 V', on: s.outputs.dc, text: offOn(s.outputs.dc), live: s.outputs.dc && dcOutW(s) > 2 }, // a couple of W is rounding
     ],
     soc: Math.round(s.soc),
-    kwh: storedKWh(s.soc, CAPACITY_WH).toFixed(2).replace('.', ','),
+    kwh: num(storedKWh(s.soc, CAPACITY_WH), 2),
     net: full ? 0 : s.inTotal - s.outTotal,
     inW: s.inTotal,
     outW: s.outTotal,

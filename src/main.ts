@@ -1,3 +1,4 @@
+import { lang } from './i18n/lang' // first: the language is picked before anything else runs
 import { createApp } from 'vue'
 import App from './App.vue'
 import { editing } from './blocks/editing'
@@ -14,6 +15,8 @@ import './skins/halcyon/halcyon.css'
 import './skins/halcyon/station.css'
 import './skins/halcyon/wall.css'
 import './components/theme'
+
+document.documentElement.lang = lang
 
 // The blocks of a page being edited: nothing reloads the page till it is done.
 async function free() {

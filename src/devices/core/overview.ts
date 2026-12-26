@@ -9,6 +9,8 @@ import { ctxOf, gridSince, litSince } from './scenarios'
 import { useSchedule } from './schedule'
 import type { ConnState, Station } from './station'
 import { useStation, useStations } from './stations'
+import { locale } from '../../i18n/lang'
+import { num, plural } from '../../i18n/tr'
 
 // What the home overview ("Огляд дому") says, worked out from the stations there are.
 
@@ -33,7 +35,7 @@ export interface Input {
 }
 
 const MIN = 60_000
-const DAY_MONTH = new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'long' })
+const DAY_MONTH = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' })
 /** «о 14:05», «вчора о 14:05», «27 листопада о 14:05»: data from the cloud can be days old. */
 function seenAt(t: number, nowMs: number): string {
   const d = new Date(t)
@@ -41,7 +43,6 @@ function seenAt(t: number, nowMs: number): string {
   return `${days === 0 ? '' : days === 1 ? 'вчора ' : `${DAY_MONTH.format(d)} `}о ${clock(d)}`
 }
 const TWO_DAYS = 48 * 60
-const pct = (v: number) => String(v).replace('.', ',')
 export const ago = (i: Input) => {
   const min = i.lastUpdate === null ? null : Math.floor((i.now - i.lastUpdate) / MIN)
   return min === null ? null : min < 1 ? 'щойно' : `${formatDuration(min)} тому`
@@ -66,7 +67,7 @@ export function homeBanner(i: Input): Banner {
     return bannerOf('none', linking ? 'Підключення до станції…' : 'Станцію не підключено', 'Підключіть станцію — тут буде видно, чи є світло і на скільки вистачить заряду.')
   }
   if (i.state !== 'connected')
-    return bannerOf('none', i.state === 'idle' ? 'Станцію не підключено' : 'Немає зв’язку зі станцією', i.lastUpdate === null ? 'Даних ще немає.' : `Останні дані ${seenAt(i.lastUpdate, i.now)}: заряд ${pct(s.soc)} %.`)
+    return bannerOf('none', i.state === 'idle' ? 'Станцію не підключено' : 'Немає зв’язку зі станцією', i.lastUpdate === null ? 'Даних ще немає.' : `Останні дані ${seenAt(i.lastUpdate, i.now)}: заряд ${num(s.soc)} %.`)
   const r = runwayOf(s, i.now)
   if (s.gridHz === 0) {
     const dur = i.offSince === null ? '' : ` ${formatDuration(Math.floor((i.now - i.offSince) / MIN))}`
@@ -159,7 +160,7 @@ export function homeOverview(list: Input[]) {
   if (!many || list[0].state === 'unsupported') return { banner: homeBanner(list[0]), attention, stats, since }
   // Several, none on line: about all of them, each with what was seen last, not the first one alone.
   if (!live.length) {
-    const seen = list.map((i) => `${label(i)} — ${i.status && i.lastUpdate !== null ? `${seenAt(i.lastUpdate, i.now)}, ${pct(i.status.soc)} %` : 'даних ще немає'}`)
+    const seen = list.map((i) => `${label(i)} — ${i.status && i.lastUpdate !== null ? `${seenAt(i.lastUpdate, i.now)}, ${num(i.status.soc)} %` : 'даних ще немає'}`)
     return { banner: bannerOf('none', 'Жодна станція не на зв’язку', `Останні дані: ${seen.join(' · ')}.`), attention, stats, since }
   }
 
@@ -167,9 +168,7 @@ export function homeOverview(list: Input[]) {
   const gridOn = seeing.length > 0
   const parts = live.map((i) => `${label(i)} — ${partOf(i, i.status!, gridOn)}`).join(' · ')
   const offline = list.length - live.length
-  const ten = offline % 100 >= 11 && offline % 100 <= 14
-  const word = offline % 10 === 1 && !ten ? 'станція' : offline % 10 >= 2 && offline % 10 <= 4 && !ten ? 'станції' : 'станцій'
-  const tail = offline ? ` ${offline} ${word} не на зв’язку.` : ''
+  const tail = offline ? ` ${offline} ${plural(offline, 'станція|станції|станцій')} не на зв’язку.` : ''
   if (gridOn) return { banner: bannerOf('on', 'Світло є', `${parts}.${tail}`), attention, stats, since }
   const dur = since === null ? '' : ` ${formatDuration(Math.floor((now - since) / MIN))}`
   const due = live[0].returnAt ? ` За графіком світло повернеться ~${dayClock(live[0].returnAt, now)}.` : ''
@@ -206,9 +205,9 @@ export function stationCard(i: Input): DeviceCard {
   const details: DeviceCard['details'] = [
     { k: 'Вхід', v: `${s.inTotal} W`, flow: true },
     { k: 'Вихід', v: `${s.outTotal} W`, flow: true },
-    { k: 'Мережа', v: s.gridHz > 0 ? `є, ${pct(s.gridHz)} Hz` : 'немає' },
+    { k: 'Мережа', v: s.gridHz > 0 ? `є, ${num(s.gridHz)} Hz` : 'немає' },
   ]
-  const card = (rest: string, power = ''): DeviceCard => ({ ...base, value: `${pct(s.soc)} %`, note: power + rest, rest, details })
+  const card = (rest: string, power = ''): DeviceCard => ({ ...base, value: `${num(s.soc)} %`, note: power + rest, rest, details })
   if (i.state !== 'connected') return card(i.lastUpdate === null ? 'немає зв’язку' : `дані ${ago(i)}`)
   const r = runwayOf(s, i.now)
   if (r.kind === 'discharging') {

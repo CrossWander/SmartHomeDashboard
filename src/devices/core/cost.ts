@@ -2,6 +2,7 @@
 // minutes the site recorded, as the rest of the page: a charge while the site was closed is not in it.
 import { ref, watch } from 'vue'
 import type { Point } from './history'
+import { num } from '../../i18n/tr'
 
 const KEY = 'smd-tariff'
 const ZONES = 'smd-tariff-zones'
@@ -92,7 +93,7 @@ export function gridKWh(points: Point[], nowMs: number): GridIn {
   }
 }
 
-const num = (v: number) => v.toFixed(2).replace('.', ',')
+const two = (v: number) => num(v, 2)
 const hh = (h: number) => `${String(h).padStart(2, '0')}:00`
 
 /** The week's kWh in each zone and outside them, and what charging only in the cheapest hours would have saved. */
@@ -102,12 +103,12 @@ function zoneLines(g: GridIn, base: number | null, zs: Zone[]): string[] {
   const own = owners(a)
   const prices = hourPrices(base, a)
   const kwhOf = (i: number) => g.weekHours.reduce((s, kwh, h) => (own[h] === i ? s + kwh : s), 0)
-  const lines = [`За тиждень: ${[...a.map((z, i) => `${hh(z.from)}–${hh(z.to)} — ${num(kwhOf(i))} kWh`), `решта — ${num(kwhOf(-1))} kWh`].join(' · ')}`]
+  const lines = [`За тиждень: ${[...a.map((z, i) => `${hh(z.from)}–${hh(z.to)} — ${two(kwhOf(i))} kWh`), `решта — ${two(kwhOf(-1))} kWh`].join(' · ')}`]
   const cheapest = Math.min(...prices)
   const saved = costOf(g.weekHours, prices) - cheapest * g.weekHours.reduce((s, kwh) => s + kwh, 0)
   if (saved >= 0.005) {
     const i = own[prices.indexOf(cheapest)]
-    lines.push(`Якби вся зарядка була ${i < 0 ? 'поза зонами' : `з ${hh(a[i].from)} до ${hh(a[i].to)}`} — дешевше на ${num(saved)} грн`)
+    lines.push(`Якби вся зарядка була ${i < 0 ? 'поза зонами' : `з ${hh(a[i].from)} до ${hh(a[i].to)}`} — дешевше на ${two(saved)} грн`)
   }
   return lines
 }
@@ -122,7 +123,7 @@ export function costCard(
   overall: number | null,
   zs: Zone[] = [],
 ): { stats: { k: string; v: string; n: string }[]; zones: string[]; note: string } {
-  const money = (v: number | null) => (v === null ? '—' : `≈ ${num(v)} грн`)
+  const money = (v: number | null) => (v === null ? '—' : `≈ ${two(v)} грн`)
   const prices = base === null ? null : hourPrices(base, zs)
   const cost = (hours: number[]) => (prices === null ? null : costOf(hours, prices))
   const week = cost(g.weekHours)
@@ -130,8 +131,8 @@ export function costCard(
   const mean = week !== null && g.week > 0 ? week / g.week : base
   return {
     stats: [
-      { k: 'За тиждень', v: money(week), n: `${num(g.week)} kWh з мережі` },
-      { k: 'Сьогодні', v: money(cost(g.todayHours)), n: `${num(g.today)} kWh з мережі` },
+      { k: 'За тиждень', v: money(week), n: `${two(g.week)} kWh з мережі` },
+      { k: 'Сьогодні', v: money(cost(g.todayHours)), n: `${two(g.today)} kWh з мережі` },
       overall === null
         ? { k: 'На втрати', v: '—', n: 'з’явиться, коли сайт порахує «Втрати за тиждень»' }
         : { k: 'На втрати', v: money(mean === null ? null : g.intoBattery * (1 - overall) * mean), n: 'за тиждень: зарядка, інвертор і сама станція' },

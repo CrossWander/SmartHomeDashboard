@@ -7,6 +7,7 @@ import { useStationHead } from '../../components/useStationHead'
 import { runwayOf } from '../../devices/core/runway'
 import { useStation } from '../../devices/core/stations'
 import HalcyonIcon from './HalcyonIcon.vue'
+import { num } from '../../i18n/tr'
 
 const props = defineProps<{ mode: 'simple' | 'detail'; metrics: number }>()
 const tab = defineModel<Tab>('tab', { required: true })
@@ -20,7 +21,7 @@ const tone = computed(() => (health.value.level === 'ok' && kind.value === 'warm
 const what = computed(() =>
   [
     name.value !== driver.model && driver.model,
-    `${(driver.capacityWh / 1000).toFixed(2).replace('.', ',')} kWh`,
+    `${num(driver.capacityWh / 1000, 2)} kWh`,
     [source.value !== 'cloud' && 'Bluetooth', props.mode === 'detail' && deviceName.value].filter(Boolean).join(' '),
     'лише читання',
   ]

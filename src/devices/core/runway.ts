@@ -1,4 +1,6 @@
 import type { Reading } from './types'
+import { tr } from '../../i18n/tr'
+import { locale } from '../../i18n/lang'
 
 export type Runway =
   | { kind: 'discharging'; minutesLeft: number; until: Date }
@@ -60,11 +62,11 @@ export function formatDuration(min: number): string {
   const all = Math.round(min) // rounded first: 119.7 is «2 год», not «1 год 60 хв»
   const h = Math.floor(all / 60)
   const m = all % 60
-  if (!h) return `${m} хв`
-  return m ? `${h} год ${m} хв` : `${h} год`
+  if (!h) return tr`${m} хв`
+  return m ? tr`${h} год ${m} хв` : tr`${h} год`
 }
 
-const HM = new Intl.DateTimeFormat('uk-UA', { hour: '2-digit', minute: '2-digit' }) // one formatter, reused: building one per call is slow on phones
+const HM = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }) // one formatter, reused: building one per call is slow on phones
 export const clock = (d: Date) => HM.format(d)
 
 const TWO_DAYS_MIN = 48 * 60

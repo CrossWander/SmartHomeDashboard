@@ -2,9 +2,10 @@
 // The wall's clock and date, to be read from across the room.
 import { clock } from '../../devices/core/runway'
 import { useWall } from './useWall'
+import { locale } from '../../i18n/lang'
 
 const { now } = useWall()
-const DATE = new Intl.DateTimeFormat('uk-UA', { weekday: 'long', day: 'numeric', month: 'long' })
+const DATE = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long' })
 </script>
 
 <template>

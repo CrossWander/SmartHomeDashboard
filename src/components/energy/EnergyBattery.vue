@@ -3,13 +3,14 @@
 import { computed } from 'vue'
 import { capacityLog, capacityTile } from '../../devices/core/capacity'
 import { useStation } from '../../devices/core/stations'
+import { num } from '../../i18n/tr'
 import { dayName, kwh, useMinute } from './shared'
 
 const { driver, wear, id } = useStation()
 const now = useMinute()
 // Read again every minute: the station records it while connected, a page open meanwhile sees the day's value.
 const capacity = computed(() => (now.value && id.value ? capacityTile(capacityLog(id.value)) : null))
-const cycles = computed(() => wear.value && (wear.value.pct / 100).toFixed(wear.value.pct < 1000 ? 2 : 1).replace('.', ','))
+const cycles = computed(() => wear.value && num(wear.value.pct / 100, wear.value.pct < 1000 ? 2 : 1))
 </script>
 
 <template>

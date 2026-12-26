@@ -6,6 +6,7 @@ import { addSample, smoothed, type EtaSample } from './eta'
 import { MinuteAggregator, loadHistory, mergePoints, saveHistory, saveRaw, trimHistory, type Point } from './history'
 import type { Reading, StationSettings } from './types'
 import { addWear, loadWear, saveWear, type Wear } from './wear'
+import { locale } from '../../i18n/lang'
 
 export type ConnState = 'unsupported' | 'idle' | 'connecting' | 'connected' | 'reconnecting'
 
@@ -127,7 +128,7 @@ export function createStation<S extends Reading, C extends StationSettings>(
   // happens on a phone with no developer console.
   const log = shallowRef<string[]>([])
   function note(line: string) {
-    const time = new Date().toLocaleTimeString('uk-UA')
+    const time = new Date().toLocaleTimeString(locale)
     log.value = [...log.value.slice(-39), `${time} ${line}`]
   }
   t.onLog?.(note)

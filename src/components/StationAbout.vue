@@ -2,14 +2,14 @@
 // What the station says about itself on «Діагностика»: its battery, the full capacity it counts now, the firmware.
 import { computed } from 'vue'
 import type { Settings, Status } from '../devices/fossibot/protocol'
+import { num } from '../i18n/tr'
 
 const p = defineProps<{ status: Status | null; settings: Settings | null }>()
-const dec = (v: number) => String(v).replace('.', ',')
 const full = computed(() => {
   const ah = p.status?.fullAh
   if (!ah) return null
   const of = p.settings?.battery?.ah
-  return `${dec(ah)} А·год${of ? ` · ${Math.round((ah / of) * 100)} % паспортної` : ''}`
+  return `${num(ah)} А·год${of ? ` · ${Math.round((ah / of) * 100)} % паспортної` : ''}`
 })
 </script>
 

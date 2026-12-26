@@ -18,6 +18,7 @@ import { follow, longPress } from './gesture'
 import { add, columnsFor, drawnWidth, move, placed, remove, setOption, setStation, span, type Columns, type OptionKey, type Placed, type Screen, type Width } from './layout'
 import { freeze, MOST, moveTo, narrow, pack, putNew, ROW as STEP, rowsFor, sizeTo, stack, stepTo, trim, type Need, type Rect } from './place'
 import { BLOCKS } from './registry'
+import { plural } from '../i18n/tr'
 
 const props = defineProps<{ screen: Screen; mode: 'simple' | 'detail' }>()
 const { list } = useStations()
@@ -273,14 +274,12 @@ function sized(i: number, w: number, h: number | null): Draft[] {
 }
 /** The height of a block in rows of 40 px, at any number of columns. */
 const tall = (i: number) => (needs.value[i].folded ? needs.value[i].rows : Math.max(needs.value[i].rows, draft.value[i].h ?? 0))
-const ROWS = new Intl.PluralRules('uk-UA')
 function tellSize(k: number) {
   const i = indexOf(k)
   const { width } = items.value[i]
   const h = items.value[i].folded ? 0 : draft.value[i].h
-  const rows = { one: 'ряд', few: 'ряди' }[ROWS.select(h ?? 0) as 'one'] ?? 'рядів'
   const across = free.value ? `ширина ${rects.value[i].w} із 12` : span(width, cols.value) > 1 ? 'на обидві колонки' : 'на одну колонку'
-  say(`Блок «${items.value[i].title}»: ${across}, ${h ? `висота ${h} ${rows}` : 'висота за вмістом'}`)
+  say(`Блок «${items.value[i].title}»: ${across}, ${h ? `висота ${h} ${plural(h, 'ряд|ряди|рядів')}` : 'висота за вмістом'}`)
 }
 
 // Pulling a block by its corner. The frame goes with the pointer, the block and those it pushes take the nearest step.

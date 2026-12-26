@@ -5,6 +5,7 @@ import { returnMoment } from '../devices/core/powerReturn'
 import { formatDuration, headline, runwayOf } from '../devices/core/runway'
 import { CAPACITY_WH, dcOutW } from '../devices/fossibot/energy'
 import type { Settings, Status } from '../devices/fossibot/protocol'
+import { num } from '../i18n/tr'
 
 /** warm: goes out of the battery now. */
 export type Tile = { label: string; value: string; sub: string; warn?: boolean; warm?: boolean }
@@ -16,8 +17,7 @@ export type Tile = { label: string; value: string; sub: string; warn?: boolean; 
 export type TilesOf = { status: Status; settings: Settings | null; stale?: boolean; draw?: BatteryDraw | null; asOf?: number | null }
 
 const LONG = 48 * 60
-const dec = (v: number, digits: number) => v.toFixed(digits).replace('.', ',')
-const trim = (v: number) => String(Math.round(v * 10) / 10).replace('.', ',')
+const trim = (v: number) => num(Math.round(v * 10) / 10)
 
 function remain(p: TilesOf, now: number): Tile {
   const r = runwayOf(p.status, now)
@@ -48,17 +48,17 @@ export function detailTiles(p: TilesOf, plain = false): Tile[] {
   const now = p.asOf ?? Date.now() // old numbers: their time left runs from when they were read
   const sockets = plain ? 'Розетки' : 'AC-вихід'
   return [
-    { label: 'Заряд', value: `${trim(s.soc)} %`, sub: `${dec(storedKWh(s.soc, CAPACITY_WH), 2)} / ${dec(CAPACITY_WH / 1000, 2)} kWh`, warn: attentionOf(s, p.settings, Date.now(), p.stale ? null : returnMoment(Date.now())) !== null },
+    { label: 'Заряд', value: `${trim(s.soc)} %`, sub: `${num(storedKWh(s.soc, CAPACITY_WH), 2)} / ${num(CAPACITY_WH / 1000, 2)} kWh`, warn: attentionOf(s, p.settings, Date.now(), p.stale ? null : returnMoment(Date.now())) !== null },
     remain(p, now),
     { label: 'Вхід', value: `${s.inTotal} W`, sub: plain ? `мережа ${s.acIn} · сонце ${s.dcIn}` : `AC ${s.acIn} · DC ${s.dcIn}` },
     { label: 'Вихід', value: `${s.outTotal} W`, sub: outSub(s, plain), warm: plain && !p.stale && s.outTotal > 0 && runwayOf(s, now).kind === 'discharging' },
     s.outputs.ac
-      ? { label: sockets, value: `${dec(s.acOutV, 1)} V`, sub: `${dec(s.acOutHz, 1)} Hz` }
+      ? { label: sockets, value: `${num(s.acOutV, 1)} V`, sub: `${num(s.acOutHz, 1)} Hz` }
       : { label: sockets, value: 'вимк.', sub: 'розетки вимкнено' },
     // The mockup's "Власне споживання" has no register: it is counted from the charge, and only without the grid,
     // so during an outage it takes the grid tile, which would only say «немає».
     s.gridHz > 0
-      ? { label: 'Мережа', value: `${dec(s.gridV, 1)} V`, sub: `${dec(s.gridHz, 1)} Hz` }
+      ? { label: 'Мережа', value: `${num(s.gridV, 1)} V`, sub: `${num(s.gridHz, 1)} Hz` }
       : p.draw && !p.stale
         ? { label: 'Власне споживання', value: `~${p.draw.lossW} W`, sub: `з батареї ~${p.draw.fromBatteryW} W` }
         : { label: 'Мережа', value: 'немає', sub: 'світла немає' },

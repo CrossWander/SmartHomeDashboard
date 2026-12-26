@@ -12,6 +12,7 @@ import { renderSVG } from 'uqr'
 import ScenariosView from './ScenariosView.vue'
 import { FLOW_VIEWS, flowView } from './flowView'
 import { THEMES, theme } from './theme'
+import { locale } from '../i18n/lang'
 
 defineProps<{ mode: 'simple' | 'detail' }>()
 
@@ -31,7 +32,7 @@ const scheduleNote = computed(() => {
 // A backup of all the site keeps in this browser. Restoring replaces it and reloads, so every page reads it afresh.
 const backupNote = ref('')
 const fileInput = ref<HTMLInputElement>()
-const WHEN = new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
+const WHEN = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
 async function saveBackup() {
   try {
     const url = URL.createObjectURL(new Blob([JSON.stringify(await makeBackup(Date.now()))], { type: 'application/json' }))

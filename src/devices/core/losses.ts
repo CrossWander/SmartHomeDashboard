@@ -2,6 +2,7 @@
 // stretches the site recorded whole (while it is closed nothing is recorded, and nothing is guessed).
 import type { Point } from './history'
 import { formatDuration } from './runway'
+import { num } from '../../i18n/tr'
 
 const GAP = 2 * 60_000
 /** Below this a step of the charge (0,1 % is 2 Wh) or a single minute weighs too much to tell a percentage. */
@@ -68,7 +69,7 @@ export function losses(points: Point[], capacityWh: number): Losses {
   }
 }
 
-const kwh = (wh: number) => (wh / 1000).toFixed(2).replace('.', ',')
+const kwh = (wh: number) => num(wh / 1000, 2)
 const share = (s: Side) => s.outWh / s.inWh
 const told = (s: Side) => s.inWh >= ENOUGH_WH
 
@@ -94,7 +95,7 @@ export function lossCard({ charge, discharge }: Losses): { stats: { k: string; v
       tile('Зарядка', charge, 'з мережі', 'у батарею', ['зарядку', 'зарядки']),
       tile('Розряд', discharge, 'з батареї', 'приладам', ['відключення', 'відключення']),
       both
-        ? { k: 'З мережі до приладів', v: `≈${Math.round(total * 100)} %`, n: `з кожного 1 kWh доходить ~${total.toFixed(2).replace('.', ',')} kWh` }
+        ? { k: 'З мережі до приладів', v: `≈${Math.round(total * 100)} %`, n: `з кожного 1 kWh доходить ~${num(total, 2)} kWh` }
         : { k: 'З мережі до приладів', v: '—', n: `з’явиться, коли сайт побачить ${missing} від початку до кінця` },
     ],
     note: [

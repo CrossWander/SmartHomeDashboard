@@ -5,6 +5,8 @@ import { costOf, hourKWh, hourPrices, type Zone } from './cost'
 import { dailyEnergy, stamp, type Point } from './history'
 import { formatDuration } from './runway'
 import type { Station } from './station'
+import { locale } from '../../i18n/lang'
+import { num, plural } from '../../i18n/tr'
 
 /**
  * off and rec: minutes without the grid and recorded; out, in and grid (taken from the grid): kWh; hours: the grid kWh by
@@ -79,9 +81,7 @@ export function dropDays(id: string) {
   }
 }
 
-const MONTH = new Intl.DateTimeFormat('uk-UA', { month: 'long' })
-const num = (v: number) => v.toFixed(2).replace('.', ',')
-const daysWord = (n: number) => (n % 10 === 1 && n % 100 !== 11 ? 'день' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'дні' : 'днів')
+const MONTH = new Intl.DateTimeFormat(locale, { month: 'long' })
 
 export type MonthRow = { key: string; month: string; days: string; off: string; out: string; in: string; cost: string }
 
@@ -113,11 +113,11 @@ export function monthRows(days: Record<string, DayTotals>, base: number | null, 
       return {
         key,
         month: `${name[0].toUpperCase()}${name.slice(1)}${y === new Date(nowMs).getFullYear() ? '' : ` ${y}`}`,
-        days: `записано ${m.n} ${daysWord(m.n)}`,
+        days: `записано ${m.n} ${plural(m.n, 'день|дні|днів')}`,
         off: formatDuration(m.off),
-        out: num(m.out),
-        in: num(m.in),
-        cost: base === null ? '—' : `≈ ${num(costOf(m.hours, hourPrices(base, zs)) + m.flat * base)} грн`,
+        out: num(m.out, 2),
+        in: num(m.in, 2),
+        cost: base === null ? '—' : `≈ ${num(costOf(m.hours, hourPrices(base, zs)) + m.flat * base, 2)} грн`,
       }
     })
 }

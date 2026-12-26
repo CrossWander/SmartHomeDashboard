@@ -7,6 +7,8 @@ import type { Reading, StationSettings } from './types'
 import { atClock, clock, dayClock, formatDuration, runwayOf, vsPowerReturn } from './runway'
 import type { ConnState, Station } from './station'
 import { sendTelegram } from './telegram'
+import { locale } from '../../i18n/lang'
+import { num } from '../../i18n/tr'
 
 // Scenarios: notifications the site sends by itself when something changes — a fixed list of nine, each with
 // its switch and threshold. The engine checks "when all conditions hold"; with Home Assistant the rules can
@@ -54,7 +56,6 @@ export interface Ctx {
 }
 
 const MIN = 60_000
-const pct = (v: number) => String(v).replace('.', ',')
 const mins = (ms: number) => formatDuration(Math.floor(ms / MIN))
 
 /**
@@ -91,9 +92,9 @@ export function checkCondition(c: Condition, x: Ctx): { ok: boolean | null; why:
   if (x.state !== 'connected') return { ok: null, why: x.state === 'idle' ? 'станцію не підключено' : 'немає зв’язку зі станцією' }
   switch (c.kind) {
     case 'socBelow':
-      return s.soc <= c.pct ? { ok: true, why: `заряд ${pct(s.soc)} %` } : { ok: false, why: `заряд ${pct(s.soc)} %, спрацює на ${c.pct} %` }
+      return s.soc <= c.pct ? { ok: true, why: `заряд ${num(s.soc)} %` } : { ok: false, why: `заряд ${num(s.soc)} %, спрацює на ${c.pct} %` }
     case 'socAbove':
-      return s.soc >= c.pct ? { ok: true, why: `заряд ${pct(s.soc)} %` } : { ok: false, why: `заряд ${pct(s.soc)} %, спрацює на ${c.pct} %` }
+      return s.soc >= c.pct ? { ok: true, why: `заряд ${num(s.soc)} %` } : { ok: false, why: `заряд ${num(s.soc)} %, спрацює на ${c.pct} %` }
     case 'gridOff': {
       if (s.gridHz > 0) return { ok: false, why: 'світло є' }
       const since = x.gridOffSince
@@ -139,9 +140,9 @@ export function checkCondition(c: Condition, x: Ctx): { ok: boolean | null; why:
     case 'charged': {
       // The limit comes with the settings, read a minute or so after the status: until then it cannot be told, or a
       // station full at its limit would seem below 100 % and «get charged» at every opening.
-      if (!x.settings) return { ok: null, why: `заряд ${pct(s.soc)} %, межа ще невідома` }
+      if (!x.settings) return { ok: null, why: `заряд ${num(s.soc)} %, межа ще невідома` }
       const limit = x.settings.chargeLimit ?? 100
-      return s.soc >= limit ? { ok: true, why: `заряджено до ${pct(limit)} %` } : { ok: false, why: `заряд ${pct(s.soc)} %, межа ${pct(limit)} %` }
+      return s.soc >= limit ? { ok: true, why: `заряджено до ${num(limit)} %` } : { ok: false, why: `заряд ${num(s.soc)} %, межа ${num(limit)} %` }
     }
     case 'fault': {
       const f = s.faults ?? []
@@ -182,7 +183,7 @@ export function messageOf(c: Condition, s: Reading | null = null, last: Outage |
       return 'Зникло світло — станція працює від батареї'
     case 'gridOn':
       if (!last) return 'Світло повернулося'
-      return `Світло повернулося. Його не було ${formatDuration(last.minutes)}: витрачено ${last.usedKWh.toFixed(2).replace('.', ',')} kWh, ` +
+      return `Світло повернулося. Його не було ${formatDuration(last.minutes)}: витрачено ${num(last.usedKWh, 2)} kWh, ` +
         `заряд ${Math.round(last.socFrom)} → ${Math.round(last.socTo)} %`
     case 'shortOfReturn': return 'Станція сяде раніше, ніж дадуть світло — зменште навантаження'
     case 'charged': return 'Станцію заряджено до межі'
@@ -221,7 +222,7 @@ export function stepRules(rules: Rule[], was: Record<string, boolean>, firedAt: 
 }
 
 /** "сьогодні о 12:05", "вчора о 22:32", "28 листопада о 22:32". */
-const DAY = new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'long' })
+const DAY = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' })
 export function when(t: number, nowMs: number): string {
   const midnight = (ms: number) => new Date(new Date(ms).toDateString()).getTime()
   const days = Math.round((midnight(nowMs) - midnight(t)) / 86_400_000)

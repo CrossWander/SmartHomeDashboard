@@ -1,5 +1,6 @@
 // What the cards of «Енергія» share: a clock that moves once a minute and the way they write figures and days.
 import { onMounted, onUnmounted, ref } from 'vue'
+import { num } from '../../i18n/tr'
 import { day } from '../OutagesCard.vue'
 import './energy.css'
 
@@ -12,8 +13,7 @@ export function useMinute() {
   return now
 }
 
-export const num = (v: number, digits = 2) => v.toFixed(digits).replace('.', ',')
-export const kwh = (v: number) => `${num(v)} kWh`
+export const kwh = (v: number) => `${num(v, 2)} kWh`
 /** «Сьогодні», «Учора», «Пн, 8 груд.»: the day of a moment, capitalised. */
 export function dayName(t: number, now: number) {
   const w = day(t, now)

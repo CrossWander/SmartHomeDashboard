@@ -8,6 +8,7 @@ import { formatDuration } from '../devices/core/runway'
 import { useStation } from '../devices/core/stations'
 import RawRegisters, { SETTINGS_NAMES, STATUS_NAMES } from './RawRegisters.vue'
 import StationAbout from './StationAbout.vue'
+import { locale } from '../i18n/lang'
 
 const { id, status, settings, rejected, log } = useStation()
 
@@ -24,7 +25,7 @@ onMounted(() => {
 })
 onUnmounted(() => clearInterval(tick))
 const named = (names: object) => Object.keys(names).length
-const FROM = new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
+const FROM = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
 
 async function download() {
   const url = URL.createObjectURL(new Blob([rawCsv(await loadRaw(id.value!))], { type: 'text/csv;charset=utf-8' }))

@@ -1,4 +1,5 @@
 import type { Reading } from './types'
+import { locale } from '../../i18n/lang'
 
 /** One minute of station data; t is the start of the minute (ms). grid: was the grid present (undefined in points saved before it was recorded). */
 export type Point = { t: number; soc: number; inW: number; outW: number; grid?: boolean }
@@ -179,7 +180,7 @@ export function stamp(t: number): string {
 /** A number cell, or empty: stored days can come from a restored file, and text there could be an Excel formula. */
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? String(v) : '')
 
-/** The minutes as CSV for Excel set to Ukrainian: ";" between columns, decimal comma, BOM so the Cyrillic header opens right. */
+/** The minutes as CSV for Excel set to Ukrainian: ";" between columns, decimal comma, BOM so the Cyrillic header opens right. In every language of the site: Excel goes by the settings of Windows. */
 export function historyCsv(points: Point[]): string {
   const grid = (g?: boolean) => (g === undefined ? '' : g ? 'так' : 'ні')
   const rows = points.map((p) => [stamp(p.t), num(p.soc).replace('.', ','), num(p.inW), num(p.outW), grid(p.grid)].join(';') + '\r\n')
@@ -201,7 +202,7 @@ export function tickStepMin(spanMs: number, plotW: number): number {
 const WEEKDAY = ['нд', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб']
 
 // One formatter for all labels: building one per call costs more than the whole chart.
-const HM = new Intl.DateTimeFormat('uk-UA', { hour: '2-digit', minute: '2-digit' })
+const HM = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' })
 
 /** "14:00", or "пн 30" when the labels are a day or more apart. */
 export function tickLabel(t: number, stepMin: number): string {

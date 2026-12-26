@@ -16,6 +16,7 @@ import { editing, startEditing } from '../blocks/editing'
 import type { Screen } from '../blocks/layout'
 import LookButton from '../skins/LookButton.vue'
 import AccountButton from './AccountButton.vue'
+import { locale } from '../i18n/lang'
 
 const mode = defineModel<'simple' | 'detail'>('mode', { required: true })
 // page: as in App.vue; a station's own page («device») is among the devices. editable: the screen whose blocks the pencil
@@ -27,8 +28,8 @@ const now = ref(new Date())
 let tick = 0
 onMounted(() => (tick = window.setInterval(() => (now.value = new Date()), 15_000)))
 onUnmounted(() => clearInterval(tick))
-const TIME = new Intl.DateTimeFormat('uk-UA', { hour: '2-digit', minute: '2-digit' })
-const DATE = new Intl.DateTimeFormat('uk-UA', { weekday: 'short', day: 'numeric', month: 'long' })
+const TIME = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' })
+const DATE = new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'long' })
 const time = computed(() => TIME.format(now.value))
 const date = computed(() => DATE.format(now.value))
 </script>

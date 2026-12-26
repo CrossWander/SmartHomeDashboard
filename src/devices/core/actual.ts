@@ -3,6 +3,7 @@ import { outages, stamp, type Point } from './history'
 import { clock, formatDuration } from './runway'
 import { lightAt, type ScheduleDays } from './schedule'
 import type { Station } from './station'
+import { locale } from '../../i18n/lang'
 
 // «Фактично»: what the stations saw of the grid today until now, against the schedule. The house has power while any
 // station sees the grid. A gap the site did not record counts as off when the station was off on both sides of it and
@@ -149,7 +150,7 @@ export function watchFactDays(stations: () => Station[], days: () => ScheduleDay
   watch([() => stations().map((s) => s.history.value), days], ([histories, d]) => recordFactDays(histories, (t) => lightAt(d, t), Date.now()))
 }
 
-const WEEKDAY = new Intl.DateTimeFormat('uk-UA', { weekday: 'short' })
+const WEEKDAY = new Intl.DateTimeFormat(locale, { weekday: 'short' })
 const signed = (min: number) => (Math.abs(min) < 5 ? 'як за графіком' : `${min > 0 ? '+' : '−'}${formatDuration(Math.abs(min))}`)
 
 /** The last seven days kept, the newest first, and the week in a line. */

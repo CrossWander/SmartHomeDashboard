@@ -3,6 +3,8 @@
 import { watch } from 'vue'
 import { stamp } from './history'
 import type { Station } from './station'
+import { locale } from '../../i18n/lang'
+import { num } from '../../i18n/tr'
 
 /** rated: the capacity on the label, Ah (null until the settings were read); days in time order. */
 export type CapacityLog = { rated: number | null; days: { day: string; ah: number }[] }
@@ -51,18 +53,17 @@ export function dropCapacity(id: string) {
   }
 }
 
-const DATE = new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'long' })
+const DATE = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' })
 const date = (day: string) => {
   const [y, m, d] = day.split('-').map(Number)
   return DATE.format(new Date(y, m - 1, d))
 }
-const ah = (v: number) => String(v).replace('.', ',')
 
 /** «Ємність» on «Енергія → Батарея»: now, its share of the rated capacity, and the first day recorded if it differs. */
 export function capacityTile(log: CapacityLog): { v: string; n: string } | null {
   const first = log.days[0]
   const last = log.days.at(-1)
   if (!first || !last) return null
-  const since = first.ah === last.ah ? `записується з ${date(first.day)}` : `${date(first.day)} було ${ah(first.ah)}`
-  return { v: `${ah(last.ah)} А·год`, n: [log.rated && `${Math.round((last.ah / log.rated) * 100)} % паспортної`, since].filter(Boolean).join(' · ') }
+  const since = first.ah === last.ah ? `записується з ${date(first.day)}` : `${date(first.day)} було ${num(first.ah)}`
+  return { v: `${num(last.ah)} А·год`, n: [log.rated && `${Math.round((last.ah / log.rated) * 100)} % паспортної`, since].filter(Boolean).join(' · ') }
 }

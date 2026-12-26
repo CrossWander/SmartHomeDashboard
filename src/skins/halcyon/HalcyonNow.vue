@@ -9,6 +9,8 @@ import { homeOverview, useNow, useStationInputs } from '../../devices/core/overv
 import { clock } from '../../devices/core/runway'
 import { useStation } from '../../devices/core/stations'
 import HalcyonIcon from './HalcyonIcon.vue'
+import { locale } from '../../i18n/lang'
+import { num } from '../../i18n/tr'
 
 const props = defineProps<{ mode: 'simple' | 'detail' }>()
 const { id } = useStation()
@@ -24,10 +26,9 @@ const { batteries, f } = useHouseForecast(() => inputs.value.map((x) => x.st))
 const next = computed(() => nextNeed(f.value))
 
 const now = useNow(15_000)
-const DATE = new Intl.DateTimeFormat('uk-UA', { weekday: 'long', day: 'numeric', month: 'long' })
+const DATE = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long' })
 const date = computed(() => `${cap(DATE.format(now.value))} · ${clock(new Date(now.value))}`)
 
-const num = (v: number, digits?: number) => (digits === undefined ? String(v) : v.toFixed(digits)).replace('.', ',')
 const chips = computed(() => {
   const s = home.value.stats
   const chip = (icon: 'batt' | 'plug' | 'sun', name: string, value: string | undefined, note: string) => ({ icon, name, value: value ?? '—', note: props.mode === 'detail' ? note : '' })

@@ -10,6 +10,7 @@ import { computed, onMounted, onUnmounted } from 'vue'
 import { downsample, historyCsv, lastBefore, outages, stamp, tickLabel } from '../devices/core/history'
 import { clock, formatDuration } from '../devices/core/runway'
 import { useStation } from '../devices/core/stations'
+import { num } from '../i18n/tr'
 import LineChart, { type Series } from './LineChart.vue'
 
 const { history, id } = useStation()
@@ -43,7 +44,7 @@ const POWER: Series[] = [
 ]
 const wMax = computed(() => Math.max(100, Math.ceil(Math.max(0, ...points.value.map((p) => Math.max(p.outW, p.inW))) / 100) * 100))
 
-const kWh = (key: 'outW' | 'inW') => (minutes.value.reduce((a, p) => a + p[key], 0) / 60 / 1000).toFixed(2).replace('.', ',')
+const kWh = (key: 'outW' | 'inW') => num(minutes.value.reduce((a, p) => a + p[key], 0) / 60 / 1000, 2)
 
 // By hour for a day, by local day for a week.
 const table = computed(() => {

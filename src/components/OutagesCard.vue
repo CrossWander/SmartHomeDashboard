@@ -3,8 +3,10 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { outages, type Outage } from '../devices/core/history'
 import { clock, formatDuration } from '../devices/core/runway'
 import { useStation } from '../devices/core/stations'
+import { locale } from '../i18n/lang'
+import { num } from '../i18n/tr'
 
-const kwh = (v: number) => v.toFixed(2).replace('.', ',')
+const kwh = (v: number) => num(v, 2)
 
 /** "сьогодні", "вчора" or a date, so a bare time never means another day. */
 export function day(t: number, nowMs: number): string {
@@ -14,7 +16,7 @@ export function day(t: number, nowMs: number): string {
   if (days === 1) return 'вчора'
   return DATE.format(t)
 }
-const DATE = new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'long' })
+const DATE = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' })
 
 /**
  * An outage in parts. kwh: all the battery gave; split: as the draw line of «Потоки енергії», to the appliances and to

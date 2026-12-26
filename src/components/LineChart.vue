@@ -7,6 +7,7 @@ let touchTimer = 0
 import { computed, onMounted, onUnmounted, ref, useId } from 'vue'
 import { gapKind, gapNote, splitGaps, tickLabel, timeTicks, type Point } from '../devices/core/history'
 import { clock, formatDuration } from '../devices/core/runway'
+import { num } from '../i18n/tr'
 
 export interface Series {
   name: string
@@ -170,7 +171,6 @@ const bandRects = computed(() => {
 
 const last = computed(() => props.points.at(-1) ?? null)
 const hovered = computed(() => (props.hover === null ? null : props.points.find((p) => p.t === props.hover) ?? null))
-const num = (v: number) => String(v).replace('.', ',')
 // What a screen reader hears instead of the picture: each line from its lowest to its highest value, and its last one.
 const summary = computed(() => {
   const span = `${props.label} за ${formatDuration(Math.round((props.to - props.from) / 60_000))}`

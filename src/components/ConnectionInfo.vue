@@ -2,6 +2,7 @@
 // No props: reads the link state and counters from useStation().
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useStation } from '../devices/core/stations'
+import { locale } from '../i18n/lang'
 
 const { state, share, source, live, deviceName, mac, lastUpdate, bytesIn, rejected, crcIgnored, disconnect } = useStation()
 
@@ -42,7 +43,7 @@ const ago = computed(() => {
       <div><dt>Опитування</dt><dd>{{ share ? 'раз на хвилину, між читаннями станція вільна' : 'кожні 3 с' }}</dd></div>
       <div><dt>Читання налаштувань</dt><dd>{{ share ? 'раз на 5 хв' : 'раз на хвилину' }}</dd></div>
       <div><dt>Остання відповідь</dt><dd>{{ ago }}</dd></div>
-      <div><dt>Отримано</dt><dd>{{ bytesIn.toLocaleString('uk-UA') }} байт</dd></div>
+      <div><dt>Отримано</dt><dd>{{ bytesIn.toLocaleString(locale) }} байт</dd></div>
       <div><dt>Відкинуто кадрів</dt><dd>{{ rejected }}</dd></div>
       <div>
         <dt>Контрольна сума</dt>

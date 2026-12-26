@@ -8,6 +8,7 @@ import { useStation, useStations } from '../devices/core/stations'
 import type { Status } from '../devices/fossibot/protocol'
 import { dialPoint, dialTicks } from './dial'
 import { useRunway } from './useRunway'
+import { num } from '../i18n/tr'
 
 const { status, settings, lastUpdate, live, deviceName, driver } = useStation()
 const name = useStationName(deviceName, driver.model)
@@ -19,7 +20,6 @@ const { runway, head, state, sub } = useRunway(reactive({ status: status as Ref<
 const ticks = computed(() => dialTicks(status.value!.soc, { cx: 120, cy: 120, r: 110 }))
 const end = computed(() => dialPoint(status.value!.soc / 100, { cx: 120, cy: 120, r: 82 }))
 
-const num = (v: number) => String(v).replace('.', ',')
 const time = computed(() => {
   if (!live.value) return '' // «до 17:45» of old data would read as today
   const [r, h] = [runway.value, head.value]
@@ -29,7 +29,7 @@ const time = computed(() => {
   return `${what} ${h.by}`
 })
 // Breaks, when it must, after the dot.
-const line = computed(() => [time.value, `${storedKWh(status.value!.soc, driver.capacityWh).toFixed(2).replace('.', ',')}\u00a0kWh`].filter(Boolean).join('\u00a0· '))
+const line = computed(() => [time.value, `${num(storedKWh(status.value!.soc, driver.capacityWh), 2)}\u00a0kWh`].filter(Boolean).join('\u00a0· '))
 </script>
 
 <template>

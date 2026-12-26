@@ -1,11 +1,11 @@
 <script lang="ts">
 import type { Settings, Status } from '../devices/fossibot/protocol'
+import { num } from '../i18n/tr'
 
 type Row = { name: string; reg: string; value: string; on?: boolean; key?: boolean }
 export type Group = { title: string; settings: boolean; rows: Row[] }
 
-const fixed = (v: number, digits: number) => v.toFixed(digits).replace('.', ',')
-const trim = (v: number) => String(Math.round(v * 10) / 10).replace('.', ',')
+const trim = (v: number) => num(Math.round(v * 10) / 10)
 const yesNo = (b: boolean) => (b ? 'увімкнено' : 'вимкнено')
 const LIGHT = { off: 'вимкнено', on: 'увімкнено', sos: 'SOS', flash: 'мигання' } as const
 
@@ -45,8 +45,8 @@ export function metricGroups(s: Status | null, st: Settings | null): Group[] {
         { name: 'AC (мережа)', reg: '3', key: true, value: v((x) => `${x.acIn} W`) },
         { name: 'DC (сонце, авто)', reg: '4', key: true, value: v((x) => `${x.dcIn} W`) },
         { name: 'Разом', reg: '6', value: v((x) => `${x.inTotal} W`) },
-        { name: 'Напруга мережі', reg: '21', key: true, value: v((x) => `${fixed(x.gridV, 1)} V`) },
-        { name: 'Частота мережі', reg: '22', key: true, value: v((x) => `${fixed(x.gridHz, 2)} Hz`) },
+        { name: 'Напруга мережі', reg: '21', key: true, value: v((x) => `${num(x.gridV, 1)} V`) },
+        { name: 'Частота мережі', reg: '22', key: true, value: v((x) => `${num(x.gridHz, 2)} Hz`) },
       ],
     },
     {
@@ -54,8 +54,8 @@ export function metricGroups(s: Status | null, st: Settings | null): Group[] {
       settings: false,
       rows: [
         { name: 'Разом', reg: '39', key: true, value: v((x) => `${x.outTotal} W`) },
-        { name: 'AC напруга', reg: '18', key: true, value: v((x) => `${fixed(x.acOutV, 1)} V`) },
-        { name: 'AC частота', reg: '19', key: true, value: v((x) => `${fixed(x.acOutHz, 1)} Hz`) },
+        { name: 'AC напруга', reg: '18', key: true, value: v((x) => `${num(x.acOutV, 1)} V`) },
+        { name: 'AC частота', reg: '19', key: true, value: v((x) => `${num(x.acOutHz, 1)} Hz`) },
       ],
     },
     {
