@@ -105,15 +105,22 @@ describe('the language of a device', () => {
     vi.stubGlobal('localStorage', { getItem: no })
     expect((await import('./lang')).lang).toBe('ru')
   })
-  test('a choice is stored and the page opens anew; the language that is on already does nothing', () => {
+  test('a choice is stored and the page opens anew; the language that is on already is stored alone', () => {
     const set = vi.fn()
     const reload = vi.fn()
     vi.stubGlobal('localStorage', { setItem: set })
     vi.stubGlobal('location', { reload })
-    setLang('uk')
+    // On, but another may be the stored one: its dictionary did not come, and the next visit would be in it.
+    expect(setLang('uk')).toBe(true)
     expect(reload).not.toHaveBeenCalled()
-    setLang('en')
-    expect([set.mock.calls, reload.mock.calls.length]).toEqual([[['smd-lang', 'en']], 1])
+    expect(setLang('en')).toBe(true)
+    expect([set.mock.calls, reload.mock.calls.length]).toEqual([[['smd-lang', 'uk'], ['smd-lang', 'en']], 1])
+  })
+  test('a choice that cannot be kept says so, and the page does not reload for nothing', () => {
+    const reload = vi.fn()
+    vi.stubGlobal('localStorage', { setItem: () => { throw new DOMException('QuotaExceededError') } })
+    vi.stubGlobal('location', { reload })
+    expect([setLang('en'), reload.mock.calls.length]).toEqual([false, 0])
   })
 })
 

@@ -26,11 +26,11 @@ function remain(p: TilesOf, now: number): Tile {
   const charging = r.kind === 'charging'
   const min = charging ? r.minutesToFull : r.minutesLeft
   const limit = charging ? (p.settings?.chargeLimit ?? 100) : (p.settings?.dischargeLimit ?? 10)
-  // headline gives "15:20" or "завтра 09:40", and "понад 2 доби" past two days.
+  // headline gives "15:20" or "завтра 09:40", past two days no clock.
   return {
     label: charging ? (limit < 100 ? tr`До межі заряду` : tr`До повного заряду`) : tr`Залишок часу`,
     value: formatDuration(min),
-    sub: `${min > LONG ? h.value : tr`до ${h.value}`} · ${charging ? tr`ціль ${trim(limit)} %` : tr`поріг ${trim(limit)} %`}`,
+    sub: `${min > LONG ? tr`понад 2 доби` : tr`до ${h.value}`} · ${charging ? tr`ціль ${trim(limit)} %` : tr`поріг ${trim(limit)} %`}`,
   }
 }
 

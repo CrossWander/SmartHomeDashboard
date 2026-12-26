@@ -31,6 +31,7 @@ const scheduleNote = computed(() => {
 })
 
 // A backup of all the site keeps in this browser. Restoring replaces it and reloads, so every page reads it afresh.
+const langLost = ref(false)
 const backupNote = ref('')
 const fileInput = ref<HTMLInputElement>()
 const WHEN = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
@@ -105,8 +106,9 @@ async function restore(e: Event) {
       <h2>{{ tr`Мова · Language` }}</h2>
       <p class="muted">{{ tr`Лише для цього пристрою. Сторінка перезавантажиться: станцію, можливо, доведеться підключити знову.` }}</p>
       <div class="seg langs" role="group" :aria-label="tr`Мова · Language`">
-        <button v-for="l in LANGS" :key="l.id" type="button" :lang="l.id" :aria-pressed="lang === l.id" @click="setLang(l.id)">{{ l.name }}</button>
+        <button v-for="l in LANGS" :key="l.id" type="button" :lang="l.id" :aria-pressed="lang === l.id" @click="langLost = !setLang(l.id)">{{ l.name }}</button>
       </div>
+      <p v-if="langLost" class="error" role="alert">{{ tr`Браузер не дає сайту зберегти вибір, тому мова не змінилася.` }}</p>
     </section>
 
     <section class="card stack">

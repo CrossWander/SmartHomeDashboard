@@ -93,13 +93,15 @@ export function nearClock(d: Date, nowMs: number): string {
 
 /**
  * The big answer on the station screen; null when the battery is neither used nor charged. limit: the charge limit, %.
- * long: past two days, with no clock in value; by: value in a sentence, «завтра о 09:40» or «за понад 2 доби».
+ * long: past two days, with no clock in value; by: value in a sentence, «завтра о 09:40» or «за понад 2 доби». The value goes
+ * on with the label, so the label of a charge ends in no «о»: it may be «завтра 06:00» or «за понад 2 доби».
  */
 export function headline(r: Runway, nowMs: number, limit = 100): { label: string; value: string; long: boolean; by: string } | null {
   if (r.kind === 'idle') return null
   const [minutes, at] = r.kind === 'discharging' ? [r.minutesLeft, r.until] : [r.minutesToFull, r.fullAt]
   const long = minutes > TWO_DAYS_MIN
-  const said = long ? { value: tr`понад 2 доби`, long, by: tr`за понад 2 доби` } : { value: dayClock(at, nowMs), long, by: atClock(at, nowMs) }
+  const by = long ? tr`за понад 2 доби` : atClock(at, nowMs)
+  const said = { value: !long ? dayClock(at, nowMs) : r.kind === 'charging' ? by : tr`понад 2 доби¦вистачить`, long, by }
   if (r.kind === 'discharging') return { label: long ? tr`Заряду вистачить` : tr`Заряду вистачить до`, ...said }
-  return { label: r.balancing ? tr`Вирівнює комірки — закінчить` : limit < 100 ? tr`Заряджається — дійде до ${limit} % о` : tr`Заряджається — буде повною`, ...said }
+  return { label: r.balancing ? tr`Вирівнює комірки — закінчить` : limit < 100 ? tr`Заряджається — дійде до ${limit} %` : tr`Заряджається — буде повною`, ...said }
 }

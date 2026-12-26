@@ -1,5 +1,7 @@
 // The language of this device, and its dictionary: loaded here, before any module that says something (they all import this
 // one). So lists and date formats made once at start are made in the right language, and to change it the page reloads.
+import { closed } from '../storage'
+
 export type Lang = 'uk' | 'en' | 'ru'
 export type Dict = Record<string, string>
 
@@ -48,10 +50,18 @@ function chosen(): Lang {
   return l
 }
 
-/** The page opens anew, in the same place: its lists and formats are made once, at the start. */
-export function setLang(l: Lang): void {
-  if (l === lang) return
-  localStorage.setItem(KEY, l)
+/** The page opens anew, in the same place: its lists and formats are made once, at the start. false: the browser does not let
+ *  the site keep the choice, and a reload would lose it. The one that is on is stored too: when the dictionary did not come,
+ *  another is the stored one. */
+export function setLang(l: Lang): boolean {
+  try {
+    localStorage.setItem(KEY, l)
+  } catch {
+    return false
+  }
+  if (l === lang) return true
+  if (closed) return false
   location.reload()
+  return true
 }
 await speak(chosen())

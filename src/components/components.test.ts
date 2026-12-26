@@ -202,7 +202,7 @@ describe('RunwayCard', () => {
   test('charging to a limit below 100 % names the limit', async () => {
     withReturn('')
     const s = status({ soc: 60, inTotal: 1100, outTotal: 150, minutesToFull: 15 })
-    expect(text(await render(RunwayCard, { status: s, stale: false, asOf: null, limit: 80 }))).toMatch(/Заряджається — дійде до 80 % о/)
+    expect(text(await render(RunwayCard, { status: s, stale: false, asOf: null, limit: 80 }))).toMatch(/Заряджається — дійде до 80 % \d\d:\d\d/)
   })
 })
 

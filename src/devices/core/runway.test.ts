@@ -57,11 +57,15 @@ describe('headline', () => {
   })
   test('with a charge limit below 100 % it says the limit, not "повною"', () => {
     const r = runwayOf(status({ inTotal: 300, minutesToFull: 600 }), at(20, 0))
-    expect(headline(r, at(20, 0), 80)).toMatchObject({ label: 'Заряджається — дійде до 80 % о', value: 'завтра 06:00', by: 'завтра о 06:00' })
+    expect(headline(r, at(20, 0), 80)).toMatchObject({ label: 'Заряджається — дійде до 80 %', value: 'завтра 06:00', by: 'завтра о 06:00' })
   })
   test('charging full after midnight', () => {
     const r = runwayOf(status({ inTotal: 300, minutesToFull: 600 }), at(20, 0))
     expect(headline(r, at(20, 0))).toMatchObject({ label: 'Заряджається — буде повною', value: 'завтра 06:00' })
+  })
+  test('charging slower than two days: the value goes on with the label', () => {
+    const r = runwayOf(status({ inTotal: 20, minutesToFull: 4000 }), now)
+    expect(headline(r, now, 80)).toMatchObject({ label: 'Заряджається — дійде до 80 %', value: 'за понад 2 доби', long: true })
   })
   test('at 100 % still taking power: the BMS evens out the cells, not «буде повною»', () => {
     const r = runwayOf(status({ soc: 100, gridHz: 50, acIn: 112, inTotal: 112, minutesToFull: 1, balancing: true }), at(21, 5))

@@ -24,7 +24,7 @@ const time = computed(() => {
   if (!live.value) return '' // «до 17:45» of old data would read as today
   const [r, h] = [runway.value, head.value]
   if (r.kind === 'idle' || !h) return ''
-  if (r.kind === 'discharging') return h.long ? h.value : tr`до ${h.value}`
+  if (r.kind === 'discharging') return h.long ? tr`понад 2 доби` : tr`до ${h.value}`
   return r.balancing ? tr`закінчить ${h.by}` : (limit.value ?? 100) < 100 ? tr`до ${limit.value} % ${h.by}` : tr`повна ${h.by}`
 })
 // Breaks, when it must, after the dot.
