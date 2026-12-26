@@ -1,5 +1,6 @@
 import { createApp } from 'vue'
 import App from './App.vue'
+import { editing } from './blocks/editing'
 import { startCloud } from './devices/core/cloud/cloud'
 import { loadFirebase } from './devices/core/cloud/config'
 import { watchNewBuild } from './devices/core/newBuild'
@@ -13,6 +14,13 @@ import './skins/halcyon/halcyon.css'
 import './skins/halcyon/station.css'
 import './skins/halcyon/wall.css'
 import './components/theme'
+
+// The blocks of a page being edited: nothing reloads the page till it is done.
+async function free() {
+  const wait = editing.value !== null
+  while (editing.value !== null) await new Promise((r) => setTimeout(r, 1000))
+  return wait
+}
 
 // A settings link from another device: asked, put in place, and the site opens afresh on its «Налаштування».
 async function takeSettings() {
@@ -28,10 +36,11 @@ if (location.hash.startsWith(LINK)) void takeSettings()
 else {
   void keepData() // the recordings and the week of history must not go when the disk fills up
   createApp(App).mount('#app')
-  watchNewBuild(() => location.reload())
+  watchNewBuild(() => void free().then(() => location.reload()))
   // The account, after the page is up: a device that never signed in does not even fetch the Firebase code.
   void startCloud(loadFirebase, {
     recording: () => useStations().list.value.some((s) => s.state.value === 'connected'),
     reload: () => location.reload(),
+    free,
   })
 }

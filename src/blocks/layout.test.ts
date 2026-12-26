@@ -1,5 +1,7 @@
 import { expect, test } from 'vitest'
-import { add, columnsFor, layoutOf, move, nearest, placed, readLayouts, remove, setOption, setStation, setWidth, span, type Placed, type Width } from './layout'
+import { add, columnsFor, drawnWidth, layoutOf, move, placed, readLayouts, remove, setOption, setStation, span, type Placed, type Width } from './layout'
+import { BLOCKS } from './registry'
+import { SKINS } from '../skins/skins'
 
 const TWELFTHS: Width[] = [3, 4, 6, 8, 9, 12]
 
@@ -42,15 +44,22 @@ test('setOption changes one choice of one block and not the input', () => {
 
 test('a choice of a later version stays in the draft while the rest of it changes', () => {
   const home: Placed[] = [{ block: 'schedule', width: 4, show: 'heatmap' }]
-  const draft = setOption(setWidth(layoutOf({ v: 2, home }, 'home', () => true), 0, 6), 0, 'size', 'normal')
-  expect(readLayouts(JSON.stringify({ v: 2, home: draft })).home).toEqual([{ block: 'schedule', width: 6, show: 'heatmap', size: 'normal' }])
+  const draft = setOption(layoutOf({ v: 2, home }, 'home', () => true), 0, 'size', 'normal')
+  expect(readLayouts(JSON.stringify({ v: 2, home: draft })).home).toEqual([{ block: 'schedule', width: 4, show: 'heatmap', size: 'normal' }])
 })
 
-test('nearest: the width a card allows that is closest to the one set', () => {
-  expect(nearest([6, 8, 12], 4)).toBe(6)
-  expect(nearest([6, 8, 12], 9)).toBe(8)
-  expect(nearest([3, 4], 12)).toBe(4)
-  expect(nearest([3, 12], 9)).toBe(12)
+test('drawnWidth: as set, no narrower than the card holds and no wider than the page', () => {
+  expect(drawnWidth([6, 8, 9, 12], 4)).toBe(6)
+  expect([5, 7, 10, 11].map((w) => drawnWidth([3, 4, 6, 8, 9, 12], w as Width))).toEqual([5, 7, 10, 11])
+  expect(drawnWidth([3, 4, 6, 8, 9, 12], 15 as Width)).toBe(12)
+})
+
+test('a width saved before any could be set is drawn as it was: the closest of those the card allows', () => {
+  const all = [...Object.values(BLOCKS), ...Object.values(SKINS).flatMap((s) => Object.values(s.blocks))].flatMap((b) => (b?.widths ? [b.widths] : []))
+  expect(all.length).toBeGreaterThan(20)
+  for (const widths of all)
+    for (const was of [3, 4, 6, 8, 9, 12] as Width[])
+      expect(drawnWidth(widths, was)).toBe(widths.reduce((best, w) => (Math.abs(w - was) < Math.abs(best - was) ? w : best)))
 })
 
 test('layoutOf takes the defaults it is given while the screen is not saved', () => {
@@ -70,13 +79,12 @@ test('layoutOf falls back to the defaults', () => {
   ])
 })
 
-test('move / setWidth / setStation / add / remove do not touch the input', () => {
+test('move / setStation / add / remove do not touch the input', () => {
   const a: Placed = { block: 'a', width: 12 }
   const b: Placed = { block: 'b', width: 6 }
   const c: Placed = { block: 'c', width: 3 }
   const list = [a, b, c]
   expect(move(list, 0, 2)).toEqual([b, c, a])
-  expect(setWidth(list, 1, 12)[1]).toEqual({ block: 'b', width: 12 })
   expect(setStation(list, 0, 'POWER-1')[0]).toEqual({ block: 'a', width: 12, station: 'POWER-1' })
   expect(setStation([{ ...a, station: 'POWER-1' }], 0, undefined)[0]).toEqual({ block: 'a', width: 12 })
   expect(add(list, { block: 'd', width: 12 }).map((p) => p.block)).toEqual(['a', 'b', 'c', 'd'])

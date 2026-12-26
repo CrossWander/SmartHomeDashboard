@@ -61,9 +61,10 @@ function relist<T extends Placed>(list: T[], at: Rect[]): T[] {
     const next = left.findIndex((i) => !left.some((j) => at[j].y < at[i].y && crosses(at[j], at[i])))
     const [i] = left.splice(next, 1)
     const { top: _, ...p } = list[i]
-    const top = at[i].y - under(at[i], taken)
+    const over = under(at[i], taken)
+    const top = Math.min(MOST, at[i].y - over)
     out.push({ x: at[i].x, ...p, ...(top > 0 && { top }) } as unknown as T) // its own x stays: another skin's card may be narrower
-    taken.push(at[i])
+    taken.push({ ...at[i], y: over + top })
   }
   return out
 }
@@ -103,20 +104,20 @@ export function moveTo<T extends Placed>(list: T[], needs: Need[], i: number, x:
   const order = list.map((_, j) => j).filter((j) => j !== i)
   const k = order.findIndex((j) => at[j].y > m.y || (at[j].y === m.y && at[j].x > m.x))
   order.splice(k < 0 ? order.length : k, 0, i)
-  return relist(order.map((j) => (j === i ? { ...list[j], x: m.x } : list[j])), order.map((j) => at[j]))
+  return relist(order.map((j) => (j === i && m.x !== own.x ? { ...list[j], x: m.x } : list[j])), order.map((j) => at[j]))
 }
 
-/** A new block, p, put in the first place free from row `from` down, or else under them all; the others stand. */
-export function putNew<T extends Placed>(list: T[], needs: Need[], p: T, need: Need, from: number): T[] {
+/** A new block, p, put in the first place free that begins in the rows from..to, or else at the end of the left columns; the others stand. */
+export function putNew<T extends Placed>(list: T[], needs: Need[], p: T, need: Need, from: number, to = Infinity): T[] {
   const all = [...list, { ...p, x: 0 }]
   const n = [...needs, need]
   const there = stack(list, needs).filter((o) => o.h)
   const low = Math.max(0, ...there.map((o) => o.y + o.h))
   const r = box(p, need)
-  for (let y = from; y < low; y++)
+  for (let y = from; y < Math.min(low, to); y++)
     for (let x = 0; x + r.w <= COLS; x++)
       if (!there.some((o) => crosses(o, { ...r, x }) && o.y < y + r.h && y < o.y + o.h)) return moveTo(all, n, list.length, x, y)
-  return moveTo(all, n, list.length, 0, low)
+  return moveTo(all, n, list.length, 0, under({ ...r, x: 0 }, there))
 }
 
 /** Block i one cell over; where that does not bring it on, further past the neighbour. The same list — there is nowhere to go. */
@@ -131,11 +132,12 @@ export function stepTo<T extends Placed>(list: T[], needs: Need[], i: number, dx
   return list
 }
 
-/** Block i made w columns by h rows, its left edge at x; h within its content — by its content. */
-export function sizeTo<T extends Placed>(list: T[], needs: Need[], i: number, to: { x: number; w: number; h: number }): T[] {
+/** Block i made h rows high, within its content — by its content; and w columns wide, its left edge at x: with no w both stay as saved. */
+export function sizeTo<T extends Placed>(list: T[], needs: Need[], i: number, to: { h: number; x: number; w: number } | { h: number; w?: undefined }): T[] {
   const { h: was_h, ...p } = list[i]
   const h = needs[i].folded ? was_h : to.h > needs[i].rows ? to.h : undefined
-  const sized = { ...p, width: Math.min(COLS, Math.max(needs[i].min, to.w)) as Width, x: to.x, ...(h && { h }) } as unknown as T
+  const across = to.w === undefined ? {} : { width: Math.min(COLS, Math.max(needs[i].min, to.w)) as Width, x: to.x }
+  const sized = { ...p, ...across, ...(h && { h }) } as unknown as T
   const was = stack(list, needs)
   // Those that stood under it, at once or through others, follow its lower edge with the empty rows they had.
   const tail = [was[i]]

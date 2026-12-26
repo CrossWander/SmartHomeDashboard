@@ -96,6 +96,7 @@ beforeEach(() => {
   session = fakeStorage()
   reload = vi.fn<() => void>()
   recording = false
+  free = async () => false
   hist.days = {}
   hist.saved = []
   hist.broken = false
@@ -115,7 +116,9 @@ async function page() {
   vi.resetModules()
   return import('./cloud')
 }
-const deps = () => ({ recording: () => recording, reload })
+// free: resolves once nothing is being changed on the page, true — it had to wait.
+let free: () => Promise<boolean>
+const deps = () => ({ recording: () => recording, reload, free: () => free() })
 
 describe('cloud', () => {
   test('no keys for Firebase: nothing is loaded, the card is off', async () => {
@@ -162,6 +165,42 @@ describe('cloud', () => {
     await again.startCloud(fakeCloud({ 'smd-queue': { v: '2.1', at: 9 } }).load, deps())
     expect(local.getItem('smd-queue')).toBe('2.1')
     expect(reload).toHaveBeenCalledTimes(2)
+  })
+
+  test('while the page is being edited nothing is taken and nothing reloads it; after it — what is in the cloud by then', async () => {
+    local.setItem('smd-cloud-on', '1')
+    local.setItem('smd-queue', '3.1')
+    const cloudKeys = { 'smd-queue': { v: '1.2', at: 5 } }
+    const f = fakeCloud(cloudKeys)
+    let done = () => {}
+    let editing = true
+    free = () => (editing ? new Promise((r) => (done = () => ((editing = false), r(true)))) : Promise.resolve(false))
+    const c = await page()
+    void c.startCloud(f.load, deps())
+    await vi.advanceTimersByTimeAsync(11 * 60_000) // two turns of the 5-minute timer meanwhile
+    expect(local.getItem('smd-queue')).toBe('3.1')
+    expect(reload).not.toHaveBeenCalled()
+    cloudKeys['smd-queue'] = { v: '2.2', at: 6 }
+    done()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(local.getItem('smd-queue')).toBe('2.2')
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+
+  test('minutes that came in while the page is being edited reload it after', async () => {
+    local.setItem('smd-cloud-on', '1')
+    const f = fakeCloud({}, [{ key: 'history:A:2026-12-11', points: [p(at(9, 0))] }])
+    let done = () => {}
+    let calls = 0
+    free = () => (calls++ ? new Promise((r) => (done = () => r(true))) : Promise.resolve(false)) // the edit begins after the keys
+    const c = await page()
+    void c.startCloud(f.load, deps())
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(calls).toBe(2)
+    expect(reload).not.toHaveBeenCalled()
+    done()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(reload).toHaveBeenCalledTimes(1)
   })
 
   test('a device with no station connected keeps accumulated keys to itself', async () => {
@@ -408,6 +447,7 @@ describe('cloud', () => {
     await c.startCloud(f.load, deps())
     expect(c.cloud.state.value).toBe('error')
     listeners.online()
+    await vi.advanceTimersByTimeAsync(0)
     expect(reload).toHaveBeenCalledTimes(1)
     delete f.fail.load
     await vi.advanceTimersByTimeAsync(5 * MIN)

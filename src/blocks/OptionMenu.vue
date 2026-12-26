@@ -59,4 +59,5 @@ select { flex: 1; min-height: 40px; min-width: 0; padding: 0 8px; border-radius:
 .menu [aria-pressed='true'] b { color: var(--accent-text); }
 .menu [aria-pressed='true'] b::before { content: '✓ '; }
 .menu small { display: block; margin-top: 2px; font-size: 12px; line-height: 1.35; color: var(--muted); }
+.menu [aria-pressed='true'] small { color: var(--text-2); }
 </style>

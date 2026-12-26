@@ -1,4 +1,5 @@
 import { beforeEach, expect, test, vi } from 'vitest'
+import { layoutOf, readLayouts, type Placed } from '../../blocks/layout'
 import { applySettings, readSettingsLink, settingsLink, settingsQuestion } from './transfer'
 
 let saved: Record<string, string>
@@ -74,6 +75,13 @@ test('the link carries the layout of the screens, not the wall’s: that one is 
   const s = await readSettingsLink(hashOf(await settingsLink('https://x.github.io/SmartHomeDashboard/')))
   expect(s).toEqual({ 'smd-layout': '{"v":1}' })
   expect(settingsQuestion(s!, () => null)).toContain('розкладку')
+})
+
+test('the link carries places and heights of blocks', async () => {
+  const home: Placed[] = [{ block: 'now', width: 8, x: 0, h: 12 }, { block: 'battery', width: 4, x: 8, top: 3, size: 'full' }]
+  saved = { 'smd-layout': JSON.stringify({ v: 2, home }) }
+  const s = await readSettingsLink(hashOf(await settingsLink('https://x.github.io/SmartHomeDashboard/')))
+  expect(layoutOf(readLayouts(s!['smd-layout']), 'home', () => true)).toEqual(home)
 })
 
 test('a broken link, or one with anything but the settings, is refused', async () => {

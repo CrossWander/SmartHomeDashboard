@@ -34,7 +34,8 @@ export interface CloudBackend {
   api(uid: string): CloudApi
 }
 
-type Deps = { recording: () => boolean; reload: () => void }
+/** free: resolves once nothing is being changed on the page, true — it had to wait. A reload would lose the changes. */
+type Deps = { recording: () => boolean; reload: () => void; free: () => Promise<boolean> }
 
 const ON = 'smd-cloud-on' // this device signed in: only then is the Firebase code loaded at start
 const SENT = 'smd-cloud-sent'
@@ -60,7 +61,7 @@ export const cloud = {
 }
 
 let load: (() => Promise<CloudBackend>) | null = null
-let deps: Deps = { recording: () => false, reload: () => {} }
+let deps: Deps = { recording: () => false, reload: () => {}, free: async () => false }
 let backend: CloudBackend | null = null
 let loading: Promise<CloudBackend> | null = null
 /** The Firebase code, fetched once; a fetch that failed is tried afresh next time. */
@@ -142,7 +143,7 @@ async function start() {
     // import failed, so once the network is back the page also reloads (once a session).
     clearTimeout(retry)
     retry = setTimeout(() => void start(), EVERY)
-    if (!backend && !onlineHooked) globalThis.addEventListener?.('online', () => void reloadFor('online'), { once: true })
+    if (!backend && !onlineHooked) globalThis.addEventListener?.('online', () => void deps.free().then(() => reloadFor('online')), { once: true })
     onlineHooked = true
   }
 }
@@ -209,9 +210,12 @@ async function begin(user: CloudUser) {
   await sync()
 }
 
+let syncing: CloudApi | null = null // the 5-minute timer does not start a second one while this one waits
 // Every step checks `api` is still the one it started with: signing out meanwhile must not write anything after.
 async function sync() {
   const a = api!
+  if (syncing === a) return
+  syncing = a
   cloud.state.value = 'syncing'
   try {
     // The modules read their keys only on loading: what came in reloads the page at once, before one of them writes
@@ -235,6 +239,7 @@ async function sync() {
     } catch (e) {
       days.error = e
     }
+    if (days.changed) await deps.free()
     if (api !== a) return
     if (days.changed && reloadFor('days')) return done()
     daysOwed = days.error !== null
@@ -244,6 +249,8 @@ async function sync() {
   } catch (e) {
     if (api !== a) return
     fail(e)
+  } finally {
+    if (syncing === a) syncing = null
   }
 }
 
@@ -266,7 +273,9 @@ function reloadFor(what: string): boolean {
 
 /** Takes the cloud's newer keys; what came in, as a mark for reloadFor ('' for nothing). */
 async function pullKeys(a: CloudApi): Promise<string> {
-  const cloudKeys = await timed(a.readKeys())
+  let cloudKeys: CloudKeys
+  do cloudKeys = await timed(a.readKeys())
+  while (await deps.free()) // read again after the wait: by then they are old
   if (api !== a) return ''
   const { apply, sent } = planPull(syncedKeys(), readSent(), cloudKeys)
   for (const [k, v] of Object.entries(apply)) localStorage.setItem(k, v)

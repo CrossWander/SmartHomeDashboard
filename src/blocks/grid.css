@@ -51,5 +51,8 @@
 /* What is carried past the window's side, or flies back from there, does not widen the page. */
 :global(html:has(.blocks.editing)) { overflow-x: hidden; }
 /* Held long a block opens the edit mode, not the browser's selection. */
-@media (hover: none) { .cell { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } }
+@media (hover: none) {
+  .cell { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .cell :deep(:is(input, textarea)) { user-select: text; -webkit-user-select: text; } /* or Safari would not let one type */
+}
 @media (prefers-reduced-motion: reduce) { .editing > .cell, .editing > .cell.lifted, .minus, .arc, .frame.settles { transition: none; } }

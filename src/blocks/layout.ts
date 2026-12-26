@@ -67,7 +67,7 @@ const placeOf = (p: Placed) => ({ ...(whole(p.x, 0, 11) && { x: p.x }), ...(whol
 export const placed = (list: Placed[]): boolean => list.some((p) => p.x !== undefined)
 /**
  * The blocks of a screen that can be drawn; defaults: what the screen shows until the user changes it. The widths stay as
- * the user set them: how narrow a card holds is each skin's own, and `nearest` fits it when the block is drawn.
+ * the user set them: how narrow a card holds is each skin's own, and `drawnWidth` fits it when the block is drawn.
  */
 export function layoutOf(ls: Layouts, screen: Screen, known: (block: string) => boolean, defaults: Placed[] = DEFAULTS[screen]): Placed[] {
   const list = (ls[screen] ?? defaults).flatMap((p): Placed[] =>
@@ -77,15 +77,14 @@ export function layoutOf(ls: Layouts, screen: Screen, known: (block: string) => 
   )
   return placed(list) ? list.map((p) => ({ x: 0, ...p })) : list
 }
-/** Of the widths a card allows, the one closest to the one set. */
-export const nearest = (widths: Width[], want: Width): Width => widths.reduce((best, w) => (Math.abs(w - want) < Math.abs(best - want) ? w : best))
+/** The width a block is drawn: the one set, or the least its card holds. */
+export const drawnWidth = (widths: Width[], set: Width): Width => Math.min(12, Math.max(Math.min(...widths), set)) as Width
 
 export function move<T>(list: T[], from: number, to: number): T[] {
   const next = list.slice()
   next.splice(to, 0, ...next.splice(from, 1))
   return next
 }
-export const setWidth = <T extends Placed>(list: T[], i: number, width: Width): T[] => list.map((p, j) => (j === i ? { ...p, width } : p))
 export const setOption = <T extends Placed>(list: T[], i: number, key: OptionKey, value: string): T[] => list.map((p, j) => (j === i ? { ...p, [key]: value } : p))
 export function setStation<T extends Placed>(list: T[], i: number, station?: string): T[] {
   return list.map((p, j) => {

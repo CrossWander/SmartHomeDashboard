@@ -134,6 +134,16 @@ describe('a new block', () => {
   test('in the empty rows left above a block it takes from them', () => {
     expect(out(put(3, 0, L(['low', 0, 12, 9]), needs(4)))).toBe('new 0 4 0 0 | low 0 12 6 0')
   })
+  test('a free place below the window is not taken: it may be left empty on purpose', () => {
+    const holed = L(['a', 0, 12], ['b', 0, 8], ['c', 0, 12])
+    const into = (to: number) => out(putNew(holed, needs(10, 5, 4), L0(['new', 4])[0], { min: 3, rows: 3 }, 0, to))
+    expect(into(12)).toBe('a 0 12 0 0 | b 0 8 0 0 | new 8 4 0 0 | c 0 12 0 0')
+    expect(into(10)).toBe('a 0 12 0 0 | b 0 8 0 0 | c 0 12 0 0 | new 0 4 0 0')
+  })
+  test('at the end — right under the last one of its columns, with no empty rows of its own', () => {
+    const uneven = L(['a', 0, 8], ['b', 8, 4])
+    expect(out(putNew(uneven, needs(6, 10), L0(['new', 4])[0], { min: 3, rows: 3 }, 0, 5))).toBe('a 0 8 0 0 | b 8 4 0 0 | new 0 4 0 0')
+  })
   test('on an empty page — at its head', () => {
     expect(out(put(3, 5, [], []))).toBe('new 0 4 0 0')
   })
@@ -153,6 +163,17 @@ describe('sizing', () => {
   test('one far below in the new columns does not jump over what is between', () => {
     const list = L(['a', 0, 6], ['wide', 0, 12, 2], ['z', 6, 6])
     expect(out(sizeTo(list, needs(4, 3, 4), 0, { x: 0, w: 12, h: 4 }))).toBe('a 0 12 0 0 | wide 0 12 2 0 | z 6 6 0 0')
+  })
+  test('drawn wider than saved (the other skin): what is not changed on screen is not rewritten', () => {
+    const list = L(['a', 0, 9], ['d', 9, 3])
+    const n: Need[] = [{ min: 3, rows: 5 }, { min: 6, rows: 4 }] // d is drawn at x 6, 6 wide, under a
+    expect(out(sizeTo(list, n, 1, { h: 7 }))).toBe('a 0 9 0 0 | d 9 3 0 7')
+    expect(out(sizeTo(list, n, 1, { x: 6, w: 6, h: 4 }))).toBe('a 0 9 0 0 | d 6 6 0 0') // asked for
+    expect(out(moveTo(list, n, 1, 6, 0))).toBe('d 9 3 0 0 | a 0 9 0 0')
+    expect(out(moveTo(list, n, 1, 5, 5))).toBe('a 0 9 0 0 | d 5 3 0 0')
+  })
+  test('never more empty rows above a block than are read back', () => {
+    expect(out(sizeTo(L(['a', 8, 4], ['b', 8, 4], ['c', 0, 12]), needs(40, 40, 5), 2, { x: 0, w: 8, h: 5 }))).toBe('a 8 4 0 0 | b 8 4 0 0 | c 0 8 60 0')
   })
   test('no lower than the content, no narrower than the card holds', () => {
     expect(out(sizeTo(L(['a', 0, 6]), [{ min: 4, rows: 5 }], 0, { x: 0, w: 1, h: 2 }))).toBe('a 0 4 0 0')
