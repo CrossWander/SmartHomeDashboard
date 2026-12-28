@@ -1,6 +1,8 @@
 <script setup lang="ts">
-// «Виходи»: each output of the station and its lamp — on or off, and what it gives. Only shown: nothing here is a switch.
+// «Виходи»: each output of the station and its lamp — on or off, and what it gives; and what the station takes itself.
+// Only shown: nothing here is a switch.
 import { computed, reactive, type Ref } from 'vue'
+import { learned, ownSamples, sampleOf } from '../devices/core/ownDraw'
 import { useStation } from '../devices/core/stations'
 import { dcOutW } from '../devices/fossibot/energy'
 import { flowOf } from '../devices/fossibot/flow'
@@ -9,7 +11,7 @@ import HalcyonIcon from '../skins/halcyon/HalcyonIcon.vue'
 import { useRunway } from './useRunway'
 import { tr } from '../i18n/tr'
 
-const { status, settings, lastUpdate, live } = useStation()
+const { status, settings, lastUpdate, live, driver } = useStation()
 const { sub } = useRunway(reactive({ status: status as Ref<Status>, stale: computed(() => !live.value), asOf: lastUpdate }))
 
 const LAMP = { off: '', on: '', sos: 'SOS', flash: tr`мигання` } as const
@@ -23,6 +25,19 @@ const rows = computed(() => {
     { label: tr`Лампа`, on: s.outputs.light, icon: 'bulb', watts: `${s.lampW} W`, how: LAMP[settings.value?.lightMode ?? 'on'] },
   ] as const
 })
+
+// The station measures none of its parts, only the current of its battery. Its sockets' inverter is what it takes now
+// over what the site learned it takes without them. The screen: 0.15 A lit and dark alike, in steps of 0.01 A ≈ 0.5 W
+// (live 2026-12-28); the radios and the boards nothing tells apart. Not told on the grid: sampleOf gives none.
+const own = computed(() => {
+  const w = sampleOf(status.value!, driver.capacityWh)
+  if (w === null) return null
+  const others = tr`плати й перетворювачі, екран (до 0,5 W), Wi-Fi і Bluetooth`
+  if (!status.value!.outputs.ac) return { w, parts: [{ name: others, w: null }] }
+  const rest = learned(ownSamples(driver.id, false).value)
+  if (rest === null || rest >= w) return { w, parts: [{ name: tr`інвертор розеток, плати й перетворювачі, екран (до 0,5 W), Wi-Fi і Bluetooth`, w: null }] }
+  return { w, parts: [{ name: tr`інвертор розеток`, w: w - rest }, { name: others, w: rest }] }
+})
 </script>
 
 <template>
@@ -35,6 +50,12 @@ const rows = computed(() => {
         <b class="watts">{{ r.on ? r.watts : '—' }}</b>
       </li>
     </ul>
+    <div v-if="own" class="own" :class="{ on: live }">
+      <span class="ic" aria-hidden="true"><HalcyonIcon name="station" :size="18" /></span>
+      <span class="what"><b>{{ tr`Сама станція` }}</b></span>
+      <b class="watts">~{{ own.w }} W</b>
+      <span v-for="(p, i) in own.parts" :key="i" class="part"><span>{{ p.name }}</span><span v-if="p.w !== null">~{{ p.w }} W</span></span>
+    </div>
     <p v-if="sub.lost" class="lost">{{ sub.text }}</p>
     <p>{{ tr`Сайт лише дивиться на станцію: вмикати й вимикати — кнопками на самій станції.` }}</p>
   </section>
@@ -46,11 +67,14 @@ const rows = computed(() => {
 h2 { font-size: 17px; font-weight: 620; }
 .side { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--muted); }
 ul { display: grid; gap: 0 32px; margin: 0; padding: 0; list-style: none; }
-li { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 9px 0; }
+li, .own { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 9px 0; }
+.own { row-gap: 4px; padding-top: 14px; border-top: 1px solid var(--line); }
 .ic { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--surface-3); color: var(--muted); font-size: 12px; font-weight: 700; }
 .on .ic { background: color-mix(in srgb, var(--warn-fill) 14%, transparent); color: var(--warn); }
 .what b { display: block; font-size: 14px; font-weight: 600; }
-.state { font-size: 12px; color: var(--muted); }
+.state, .part { font-size: 12px; color: var(--muted); }
+.part { grid-column: 2 / -1; display: flex; justify-content: space-between; gap: 16px; line-height: 1.45; }
+.part span + span { white-space: nowrap; }
 .on .state { color: var(--ok); }
 .watts { font-size: 15px; font-weight: 620; color: var(--muted); white-space: nowrap; }
 .on .watts { color: var(--text); }

@@ -519,6 +519,21 @@ describe('PortsCard', () => {
     expect(text(await ports(all, { settings: ref({ ...settings, lightMode: 'sos' }) }))).toMatch(/Вихід 12 V увімкнено ≈ 12 W Лампа увімкнено · SOS 1 W/)
     expect(text(await ports(all, { settings: ref(null) }))).toMatch(/Лампа увімкнено 1 W/)
   })
+  // 28 W of its own over 50 W of load, as measured on 2026-12-28; without the sockets it took 11.
+  test('the station itself: the inverter of the sockets apart, as far as the site has seen it without them', async () => {
+    const run = { soc: 100, outTotal: 50, minutesLeft: 1575, minutesToFull: 0, inTotal: 0, gridHz: 0 }
+    const on = { ...run, acOutW: 50, outputs: { ...off, ac: true } }
+    const row = async (s: Partial<Status>) => text(await ports(s)).match(/Сама станція (.*?) Сайт лише/)?.[1]
+    const rest = 'плати й перетворювачі, екран (до 0,5 W), Wi-Fi і Bluetooth'
+    expect(await row(on)).toBe(`~28 W інвертор розеток, ${rest}`) // nothing learned yet
+    ownSamples('fossibot-f2400', false).value = Array(10).fill(11)
+    expect(await row(on)).toBe(`~28 W інвертор розеток ~17 W ${rest} ~11 W`)
+    expect(await row({ ...run, outputs: { ...off, usb: true } })).toBe(`~28 W ${rest}`)
+    ownSamples('fossibot-f2400', false).value = Array(10).fill(28)
+    expect(await row(on)).toBe(`~28 W інвертор розеток, ${rest}`) // no inverter of 0 W
+    expect(await row({ ...on, gridHz: 50 })).toBeUndefined() // from the grid it is not told
+    ownSamples('fossibot-f2400', false).value = []
+  })
   test('old numbers say when they are from, and nothing is lit as if now', async () => {
     vi.useFakeTimers({ now: new Date(2026, 11, 24, 15, 40).getTime() })
     const html = await ports({ outTotal: 405, acOutW: 405, outputs: { ...off, ac: true } }, { live: ref(false) })

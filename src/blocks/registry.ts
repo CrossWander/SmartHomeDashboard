@@ -104,7 +104,7 @@ export const BLOCKS: Record<string, BlockDef> = Object.fromEntries(
       { id: 'scenarios', title: tr`Сценарії`, about: tr`Головні сповіщення плитками: увімкнути чи вимкнути дотиком`, component: ScenarioTiles, station: false, widths: THIRD, sizes: sizes(4, 6, 12) },
       { id: 'battery', title: tr`Заряд батареї`, about: tr`Заряд шкалою, на скільки вистачить, вхід, вихід і межа`, component: BatteryDial, station: true, needsReading: true, widths: ANY, sizes: [{ w: 3 }, { w: 4, h: 13 }, { w: 6, h: 14 }], grows: () => true },
       { id: 'flow', title: tr`Потоки енергії`, about: tr`Схема потоків енергії станції`, component: StationFlowBlock, station: true, needsReading: true, widths: ANY, sizes: sizes(4, 8, 12) },
-      { id: 'ports', title: tr`Виходи`, about: tr`Розетки, USB, 12 V і лампа: що увімкнено і скільки бере`, component: PortsCard, station: true, needsReading: true, widths: ANY, sizes: sizes(3, 4, 6) },
+      { id: 'ports', title: tr`Виходи`, about: tr`Розетки, USB, 12 V, лампа й сама станція: що увімкнено і скільки бере`, component: PortsCard, station: true, needsReading: true, widths: ANY, sizes: sizes(3, 4, 6) },
       { id: 'outages', title: tr`Відключення`, about: tr`Останні відключення, які бачила станція`, component: OutagesCard, station: true, widths: ANY, sizes: sizes(3, 4, 6) },
       { id: 'glossary', title: tr`Словничок`, about: tr`Що означають слова на сторінці станції`, component: Glossary, station: false, widths: ANY, sizes: sizes(4, 8, 12) },
       { id: 'detailPanel', title: tr`Панель показників`, about: tr`Заряд, вхід, вихід, напруга — плитками`, component: DetailPanelBlock, station: true, needsReading: true, widths: WIDE, sizes: sizes(4, 8, 12) },
