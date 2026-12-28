@@ -32,11 +32,12 @@ const rows = computed(() => {
 const own = computed(() => {
   const w = sampleOf(status.value!, driver.capacityWh)
   if (w === null) return null
-  const others = tr`плати й перетворювачі, екран (до 0,5 W), Wi-Fi і Bluetooth`
+  const inverter = tr`інвертор розеток: робить 230 V із батареї`
+  const others = tr`плати керування й захисту батареї, перетворювачі USB і 12 V, вентилятор, екран (до 0,5 W), Wi-Fi і Bluetooth`
   if (!status.value!.outputs.ac) return { w, parts: [{ name: others, w: null }] }
   const rest = learned(ownSamples(driver.id, false).value)
-  if (rest === null || rest >= w) return { w, parts: [{ name: tr`інвертор розеток, плати й перетворювачі, екран (до 0,5 W), Wi-Fi і Bluetooth`, w: null }] }
-  return { w, parts: [{ name: tr`інвертор розеток`, w: w - rest }, { name: others, w: rest }] }
+  const split = rest !== null && rest < w
+  return { w, parts: [{ name: inverter, w: split ? w - rest : null }, { name: others, w: split ? rest : null }] }
 })
 </script>
 

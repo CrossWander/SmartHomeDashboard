@@ -33,6 +33,7 @@ import ScenarioList from './ScenarioList.vue'
 import ScenarioTiles from './ScenarioTiles.vue'
 import BatteryDial from './BatteryDial.vue'
 import PortsCard from './PortsCard.vue'
+import Glossary from './Glossary.vue'
 import { permission, useScenarios } from '../devices/core/scenarios'
 import SettingsView from './SettingsView.vue'
 import SiteSettingsView from './SiteSettingsView.vue'
@@ -524,15 +525,19 @@ describe('PortsCard', () => {
     const run = { soc: 100, outTotal: 50, minutesLeft: 1575, minutesToFull: 0, inTotal: 0, gridHz: 0 }
     const on = { ...run, acOutW: 50, outputs: { ...off, ac: true } }
     const row = async (s: Partial<Status>) => text(await ports(s)).match(/Сама станція (.*?) Сайт лише/)?.[1]
-    const rest = 'плати й перетворювачі, екран (до 0,5 W), Wi-Fi і Bluetooth'
-    expect(await row(on)).toBe(`~28 W інвертор розеток, ${rest}`) // nothing learned yet
+    const inverter = 'інвертор розеток: робить 230 V із батареї'
+    const rest = 'плати керування й захисту батареї, перетворювачі USB і 12 V, вентилятор, екран (до 0,5 W), Wi-Fi і Bluetooth'
+    expect(await row(on)).toBe(`~28 W ${inverter} ${rest}`) // nothing learned yet
     ownSamples('fossibot-f2400', false).value = Array(10).fill(11)
-    expect(await row(on)).toBe(`~28 W інвертор розеток ~17 W ${rest} ~11 W`)
+    expect(await row(on)).toBe(`~28 W ${inverter} ~17 W ${rest} ~11 W`)
     expect(await row({ ...run, outputs: { ...off, usb: true } })).toBe(`~28 W ${rest}`)
     ownSamples('fossibot-f2400', false).value = Array(10).fill(28)
-    expect(await row(on)).toBe(`~28 W інвертор розеток, ${rest}`) // no inverter of 0 W
+    expect(await row(on)).toBe(`~28 W ${inverter} ${rest}`) // no inverter of 0 W
     expect(await row({ ...on, gridHz: 50 })).toBeUndefined() // from the grid it is not told
     ownSamples('fossibot-f2400', false).value = []
+  })
+  test('the glossary under the flows tells what «сама станція» of the battery line is', async () => {
+    expect(text(await render(Glossary, {}))).toMatch(/Сама станція те, що станція бере на себе, а не віддає приладам\. Найбільше — інвертор розеток: .* Wi-Fi і Bluetooth\./)
   })
   test('old numbers say when they are from, and nothing is lit as if now', async () => {
     vi.useFakeTimers({ now: new Date(2026, 11, 24, 15, 40).getTime() })
