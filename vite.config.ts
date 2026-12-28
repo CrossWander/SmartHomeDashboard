@@ -84,6 +84,7 @@ export default defineConfig({
       },
     }),
   ],
-  // Styles are empty in tests; station.css and wall.css are read by their own.
-  test: { environment: 'node', setupFiles: 'src/i18n/testBrowser.ts', css: { include: [/(station|wall)\.css/] } },
+  // Styles are empty in tests; station.css and wall.css are read by their own. The clock is Kyiv's, as the site's users'
+  // is: on GitHub it is UTC, and the evening of a test was night there.
+  test: { environment: 'node', env: { TZ: 'Europe/Kyiv' }, setupFiles: 'src/i18n/testBrowser.ts', css: { include: [/(station|wall)\.css/] } },
 })
