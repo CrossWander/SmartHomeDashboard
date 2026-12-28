@@ -18,6 +18,7 @@ import HomeView from './HomeView.vue'
 import DevicesSection from './DevicesSection.vue'
 import EnergyFlowCard from './EnergyFlowCard.vue'
 import { metricGroups } from './MetricsTable.vue'
+import { useDrawLines } from './useDrawLines'
 import { flowView } from './flowView'
 import { SETTINGS_NAMES, STATUS_NAMES } from './RawRegisters.vue'
 import { scheduleFolded } from './scheduleFolded'
@@ -92,7 +93,7 @@ describe('FlowCard', () => {
     const s = status({ soc: 80.5, outTotal: 42, acOutW: 42, minutesLeft: 1016, outputs: { usb: false, dc: false, ac: true, light: false } })
     const instant = { fromBatteryW: 97, outW: 42, lossW: 55 }
     const t = text(await render(FlowCard, { status: s, instant, draw: { fromBatteryW: 98, outW: 50, lossW: 48 } }))
-    expect(t).toMatch(/З батареї йде ~97 W: 42 W приладам, ~55 W — на саму станцію; за 30 хв у середньому ~48 W/)
+    expect(t).toMatch(/З батареї йде ~97 W: USB 0 W, розетки 42 W, сама станція ~55 W \(за 30 хв у середньому ~48 W\)/)
     expect(t).toMatch(/Розетки віддають ~42 W, а станція сама бере ~55 W/)
     expect(text(await render(FlowCard, { status: s, instant, stale: true }))).not.toMatch(/З батареї йде|Розетки віддають/)
   })
@@ -715,20 +716,35 @@ describe('EnergyFlowCard', () => {
   test('the draw at once, from the station’s forecast, with the 30-minute average after it when there is one', async () => {
     const instant = { fromBatteryW: 97, outW: 42, lossW: 55 }
     const draw = { fromBatteryW: 98, outW: 50, lossW: 48 }
-    expect(text(await render(EnergyFlowCard, { status: discharging, instant, draw }))).toMatch(/З батареї йде ~97 W: 42 W приладам, ~55 W — на саму станцію; за 30 хв у середньому ~48 W/)
-    const alone = text(await render(EnergyFlowCard, { status: discharging, instant }))
-    expect(alone).toMatch(/~55 W — на саму станцію/)
+    const s = { ...discharging, outTotal: 42, acOutW: 27 }
+    expect(text(await render(EnergyFlowCard, { status: s, instant, draw }))).toMatch(/З батареї йде ~97 W: USB 15 W, розетки 27 W, сама станція ~55 W \(за 30 хв у середньому ~48 W\)/)
+    const alone = text(await render(EnergyFlowCard, { status: s, instant }))
+    expect(alone).toMatch(/сама станція ~55 W/)
     expect(alone).not.toMatch(/за 30 хв/)
     expect(text(await render(EnergyFlowCard, { status: discharging, instant, stale: true }))).not.toMatch(/З батареї йде/)
   })
 
+  test('who takes how much adds up to what the battery gives; what has no reading of its own is named by what is on', () => {
+    const line = (o: Partial<Status>, on2: Partial<Status['outputs']> = {}) => {
+      const s = status({ outTotal: 59, usbC: [58.5, 0, 0, 0], outputs: { usb: true, dc: false, ac: false, light: false, ...on2 }, ...o })
+      return useDrawLines({ status: s, instant: { fromBatteryW: s.outTotal + 4, outW: s.outTotal, lossW: 4 } }).drawLine.value
+    }
+    // The live case of 2026-12-28: a laptop on USB-C, the sockets off.
+    expect(line({})).toBe('З батареї йде ~63 W: USB 59 W, розетки 0 W, сама станція ~4 W')
+    expect(line({ outTotal: 60 }, { light: true })).toBe('З батареї йде ~64 W: USB 59 W, розетки 0 W, лампа ~1 W, сама станція ~4 W')
+    expect(line({ outTotal: 89 }, { dc: true })).toBe('З батареї йде ~93 W: USB 59 W, розетки 0 W, вихід 12 V ~30 W, сама станція ~4 W')
+    expect(line({ outTotal: 90 }, { dc: true, light: true })).toBe('З батареї йде ~94 W: USB 59 W, розетки 0 W, вихід 12 V і лампа ~31 W, сама станція ~4 W')
+    expect(line({ outTotal: 62 })).toBe('З батареї йде ~66 W: USB 59 W, розетки 0 W, інше ~3 W, сама станція ~4 W')
+    expect(line({}, { dc: true, light: true })).toBe('З батареї йде ~63 W: USB 59 W, розетки 0 W, сама станція ~4 W')
+  })
+
   test('the station page counts the draw from the forecast at once', async () => {
     const st = useStation()
-    st.status.value = { ...discharging, soc: 80.5, outTotal: 42, acOutW: 42, minutesLeft: 1016 }
+    st.status.value = { ...discharging, soc: 80.5, outTotal: 42, acOutW: 27, minutesLeft: 1016 }
     st.state.value = 'connected'
     const t = text(await render(StationView, { mode: 'simple' }))
     st.state.value = 'idle'
-    expect(t).toMatch(/З батареї йде ~97 W: 42 W приладам, ~55 W — на саму станцію/)
+    expect(t).toMatch(/З батареї йде ~97 W: USB 15 W, розетки 27 W, сама станція ~55 W/)
   })
 
   test('the card says how long the charge lasts, at the top', async () => {
