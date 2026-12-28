@@ -5,7 +5,7 @@ import { returnClock, returnIsScheduled, returnMoment, setReturnClock } from '..
 import { useSchedule } from '../devices/core/schedule'
 import { clock, dayClock, formatDuration, headline, runwayOf, vsPowerReturn } from '../devices/core/runway'
 import { when } from '../devices/core/scenarios'
-import type { BatteryDraw } from '../devices/core/energy'
+import { steadyOutW, type BatteryDraw } from '../devices/core/energy'
 import { flowOf } from '../devices/fossibot/flow'
 import type { Status } from '../devices/fossibot/protocol'
 import { tr } from '../i18n/tr'
@@ -43,7 +43,7 @@ export function useRunway(p: { status: Status; stale?: boolean; asOf?: number | 
     const now = Date.now()
     const moment = returnMoment(now)
     if (p.stale || r.kind !== 'discharging' || !moment) return null
-    return { ...vsPowerReturn(r.minutesLeft, p.status.outTotal, now, moment, p.instant?.lossW), when: dayClock(moment, now) }
+    return { ...vsPowerReturn(r.minutesLeft, steadyOutW(p.status), now, moment, p.instant?.lossW), when: dayClock(moment, now) }
   })
   // The line under the answer; lost: the numbers are old.
   const sub = computed(() => {

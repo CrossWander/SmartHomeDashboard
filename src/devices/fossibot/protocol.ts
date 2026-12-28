@@ -3,6 +3,7 @@
 // that can build a write or Wi-Fi command: the station has no auth and a bad
 // settings write has bricked stations before.
 import { tr } from '../../i18n/tr'
+import { usbOutW } from './energy'
 
 export const SERVICE_UUID = '0000a002-0000-1000-8000-00805f9b34fb'
 export const WRITE_UUID = '0000c304-0000-1000-8000-00805f9b34fb'
@@ -143,6 +144,8 @@ export interface Status {
   extra: [number | null, number | null]
   minutesToFull: number
   minutesLeft: number
+  /** The load over the minutes of minutesLeft, W (`Reading`). */
+  outSmoothed?: number
   /** The discharge limit, % (`Reading`). */
   floor?: number
   /** What the station reports wrong, said for the user, most urgent first. */
@@ -206,6 +209,8 @@ function faultsOf(r: number[]): string[] {
 }
 
 export function decodeStatus(r: number[]): Status {
+  const usbA: Status['usbA'] = [tenth(r[30]), tenth(r[31])]
+  const usbC: Status['usbC'] = [tenth(r[34]), tenth(r[35]), tenth(r[36]), tenth(r[37])]
   return {
     acIn: r[3],
     dcIn: r[4],
@@ -214,9 +219,11 @@ export function decodeStatus(r: number[]): Status {
     acOutHz: tenth(r[19]),
     gridV: tenth(r[21]),
     gridHz: r[22] / 100,
-    usbA: [tenth(r[30]), tenth(r[31])],
-    usbC: [tenth(r[34]), tenth(r[35]), tenth(r[36]), tenth(r[37])],
-    outTotal: r[39],
+    usbA,
+    usbC,
+    // With a laptop on USB-C the station's own total is less than its ports: 50 W against 59 in the same frame (live
+    // 2026-12-28; never in the 983 minutes recorded without one). The 12 V output and the lamp are only in the total.
+    outTotal: Math.max(r[39], r[20] + usbOutW({ usbA, usbC })),
     acOutW: r[20],
     outputs: { usb: bit(r[41], 9), dc: bit(r[41], 10), ac: bit(r[41], 11), light: bit(r[41], 12) },
     soc: tenth(r[56]),

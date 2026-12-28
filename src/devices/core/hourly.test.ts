@@ -337,6 +337,8 @@ describe('batteryOf', () => {
     expect(batteryOf(station(charging), at(11, 50), days)).toMatchObject({ soc: 62, chargeRate: 0.2, loadW: 50, chargeLimit: 100, dischargeLimit: 10, plugged: true })
     const onBattery = status({ soc: 80, outTotal: 50, minutesLeft: 1640 })
     expect(batteryOf(station(onBattery), at(11, 50), days)).toMatchObject({ ownW: 10 })
+    // Both over the minutes of the time left: together they are what the battery gives, whatever the load does now.
+    expect(batteryOf(station({ ...onBattery, outTotal: 35, outSmoothed: 50 }), at(11, 50), days)).toMatchObject({ loadW: 50, ownW: 10 })
     expect(batteryOf(station(onBattery, 'reconnecting'), at(11, 50), days)).toBeNull()
   })
 

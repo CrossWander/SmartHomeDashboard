@@ -62,6 +62,11 @@ describe('forecastDraw', () => {
   test('the station’s own «time left» tells the draw at once: 80.5 % of 2048 Wh for 16 h 56 min is ~97 W', () => {
     expect(forecastDraw(r(), 2048)).toEqual({ fromBatteryW: 97, outW: 42, lossW: 55 })
   })
+  // The live case of 2026-12-28, a laptop on USB-C: its load jumps every few seconds, the forecast is of three minutes.
+  test('the station’s own share is counted over the minutes of the forecast, and the load is what goes out now', () => {
+    expect(forecastDraw(r({ soc: 100, minutesLeft: 1755, outTotal: 50, outSmoothed: 63 }), 2048)).toEqual({ fromBatteryW: 57, outW: 50, lossW: 7 })
+    expect(forecastDraw(r({ soc: 100, minutesLeft: 1755, outTotal: 75, outSmoothed: 63 }), 2048)).toEqual({ fromBatteryW: 82, outW: 75, lossW: 7 })
+  })
   test('nothing while something comes in or the grid is there, nor without a forecast', () => {
     expect(forecastDraw(r({ dcIn: 300, inTotal: 300 }), 2048)).toBeNull()
     expect(forecastDraw(r({ gridHz: 50 }), 2048)).toBeNull()

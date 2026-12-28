@@ -46,9 +46,13 @@ export function batteryDraw(points: Point[], capacityWh: number, at: number): Ba
  * The same at once, from the station's own «time left»: it counts by the battery's real current (live check of
  * 2026-12-08: 16 h 56 min at 80.5 % ≈ 97 W against ~98 W measured), down to 0 %. Follows a change of load in about
  * a minute and a half, as the forecast is smoothed (`eta.ts`). null with something coming in, the grid, or no forecast.
+ * The station's own share is the forecast less the load of the same minutes; the load told is the one now.
  */
 export function forecastDraw(s: Reading, capacityWh: number): BatteryDraw | null {
   if (s.minutesLeft <= 0 || s.inTotal > 4 || s.gridHz > 0) return null
-  const fromBatteryW = Math.round(((s.soc / 100) * capacityWh * 60) / s.minutesLeft)
-  return fromBatteryW < s.outTotal ? null : { fromBatteryW, outW: s.outTotal, lossW: fromBatteryW - s.outTotal }
+  const lossW = Math.round(((s.soc / 100) * capacityWh * 60) / s.minutesLeft) - steadyOutW(s)
+  return lossW < 0 ? null : { fromBatteryW: s.outTotal + lossW, outW: s.outTotal, lossW }
 }
+
+/** The load the time left was counted with, W: goes with minutesLeft and lossW, while outTotal jumps under them. */
+export const steadyOutW = (s: Reading) => s.outSmoothed ?? s.outTotal

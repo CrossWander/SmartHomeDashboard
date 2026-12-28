@@ -1,5 +1,5 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { forecastDraw, storedKWh } from './energy'
+import { forecastDraw, steadyOutW, storedKWh } from './energy'
 import { SHORT_OF_RETURN, attentionOf, healthOf } from './health'
 import { stationName } from './name'
 import { returnMoment } from './powerReturn'
@@ -104,7 +104,7 @@ export function attentionList(i: Input, who = tr`Станція¦підмет`):
   if (!reason) return faults
   const r = runwayOf(s, i.now)
   if (reason.startsWith(SHORT_OF_RETURN) && r.kind === 'discharging' && i.returnAt) {
-    const vs = vsPowerReturn(r.minutesLeft, s.outTotal, i.now, i.returnAt, forecastDraw(s, i.capacityWh)?.lossW)
+    const vs = vsPowerReturn(r.minutesLeft, steadyOutW(s), i.now, i.returnAt, forecastDraw(s, i.capacityWh)?.lossW)
     const fix = vs.maxLoadW < 10 ? tr`Дотягнути не вийде навіть без навантаження.` : tr`Щоб дотягнути, навантаження має бути до ${vs.maxLoadW} W (зараз ${s.outTotal} W).`
     return [...faults, { tone: 'warn', title: tr`${who} сяде раніше, ніж дадуть світло`, text: tr`Вистачить до ${dayClock(r.until, i.now)}, світло ~${dayClock(i.returnAt, i.now)}. ${fix}` }]
   }

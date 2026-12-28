@@ -142,6 +142,20 @@ describe('createStation', () => {
     expect(st.status.value!.raw[59]).toBe(1620) // the station's own reading stays in the raw registers
   })
 
+  test('each reading carries what went out over the same minutes as its time left', async () => {
+    const t = fakeTransport()
+    const st = createStation(fossibotF2400, t, { support: ok })
+    await st.connect()
+    const read = (out: number) => t.emit(frame(0x04, regsFrom({ 56: 1000, 39: out, 59: 1755 })))
+    read(63)
+    await vi.advanceTimersByTimeAsync(3000)
+    read(63)
+    await vi.advanceTimersByTimeAsync(3000)
+    read(50)
+    expect(st.status.value!.outTotal).toBe(50)
+    expect(st.status.value!.outSmoothed).toBe(63)
+  })
+
   test('each reading carries the discharge limit set in the station, 10 % until its settings are read', async () => {
     const t = fakeTransport()
     const st = createStation(fossibotF2400, t, { support: ok })

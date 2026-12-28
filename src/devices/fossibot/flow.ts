@@ -1,6 +1,6 @@
 // What the energy-flow diagram draws from one reading: where power comes from, the battery, where it goes.
 import { storedKWh } from '../core/energy'
-import { CAPACITY_WH, acOutW, dcOutW } from './energy'
+import { CAPACITY_WH, acOutW, dcOutW, usbOutW } from './energy'
 import type { Status } from './protocol'
 import { num, tr } from '../../i18n/tr'
 
@@ -29,7 +29,7 @@ export interface Flow {
 /** limit: the charge limit, %; at it with the grid on, what comes in over what goes out is the station's own, not the battery's. */
 export function flowOf(s: Status, limit = 100): Flow {
   const ac = acOutW(s)
-  const usb = Math.round([...s.usbA, ...s.usbC].reduce((a, b) => a + b, 0))
+  const usb = usbOutW(s)
   const gridOn = s.gridHz > 0 || s.acIn > 0
 
   const full = s.gridHz > 0 && s.soc >= limit && !s.balancing

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { chargeEtaMin } from '../devices/core/energy'
-import { CAPACITY_WH, acOutW } from '../devices/fossibot/energy'
+import { CAPACITY_WH, acOutW, usbOutW } from '../devices/fossibot/energy'
 import type { Settings, Status } from '../devices/fossibot/protocol'
 import { formatDuration } from '../devices/core/runway'
 import type { BatteryDraw } from '../devices/core/energy'
@@ -12,7 +12,7 @@ import { tr } from '../i18n/tr'
 // stale, draw, instant: for what the battery really gives, said as in «Потоки енергії».
 const props = defineProps<{ status: Status; settings?: Settings | null; stale?: boolean; draw?: BatteryDraw | null; instant?: BatteryDraw | null }>()
 const { drawLine, idleHint } = useDrawLines(props)
-const usbW = computed(() => Math.round([...props.status.usbA, ...props.status.usbC].reduce((a, b) => a + b, 0)))
+const usbW = computed(() => usbOutW(props.status))
 const acW = computed(() => acOutW(props.status))
 const limit = computed(() => props.settings?.chargeLimit ?? 100)
 // At 100 % still taking power: the BMS evens out the cells before it stops.

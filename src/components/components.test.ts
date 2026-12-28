@@ -17,6 +17,7 @@ import DeviceHeader from './DeviceHeader.vue'
 import HomeView from './HomeView.vue'
 import DevicesSection from './DevicesSection.vue'
 import EnergyFlowCard from './EnergyFlowCard.vue'
+import { metricGroups } from './MetricsTable.vue'
 import { flowView } from './flowView'
 import { SETTINGS_NAMES, STATUS_NAMES } from './RawRegisters.vue'
 import { scheduleFolded } from './scheduleFolded'
@@ -164,6 +165,9 @@ describe('RunwayCard', () => {
     expect(html).toMatch(/class="(short panel|panel short)"/)
     expect(text(html)).toMatch(/Світло за графіком ~16:00 — станції не вистачить приблизно 40 хв/)
     expect(text(html)).toMatch(/навантаження має бути до 340 W \(зараз 420 W\)/)
+    // The load jumps, the time left does not: neither does the advice.
+    const jumped = await render(RunwayCard, { status: { ...s, outTotal: 380, outSmoothed: 420 }, stale: false, asOf: null })
+    expect(text(jumped)).toMatch(/навантаження має бути до 340 W \(зараз 380 W\)/)
   })
 
   const at1230 = new Date(2026, 10, 30, 12, 30).getTime()
@@ -567,6 +571,15 @@ describe('DevicesSection', () => {
     const detail = await render(DevicesSection, { mode: 'detail' })
     expect(detail).toMatch(/class="off"[^>]*>Потрібні всі цифри/)
     expect(detail).not.toMatch(/class="off"[^>]*>Показано всі цифри/)
+  })
+})
+
+describe('MetricsTable', () => {
+  test('the total out is the station’s own reading, as received, like the times', () => {
+    // A laptop on USB-C: the pages say 59 W, as the ports do; the table keeps register 39.
+    const s = decodeStatus(regsFrom({ 34: 587, 39: 50, 41: 0x0200, 56: 1000, 59: 1755 }))
+    expect(s.outTotal).toBe(59)
+    expect(metricGroups(s, null).flatMap((g) => g.rows).find((r) => r.reg === '39')!.value).toBe('50 W')
   })
 })
 

@@ -29,6 +29,7 @@ describe('smoothed time left', () => {
 
   test('not discharging now: 0, whatever came before', () => {
     expect(smoothed(readings([3000, 3000, 0]), now).left).toBe(0)
+    expect(smoothed(readings([3000, 3000, 0]), now).out).toBeUndefined()
   })
 
   test('the time to full is smoothed the same way', () => {
@@ -36,6 +37,26 @@ describe('smoothed time left', () => {
     const full = smoothed(readings(Array(30).fill(0), fulls), now).full
     expect(full).toBeGreaterThanOrEqual(25) // "26 min" said 40 s ago is 25 min now, not the jumpy 5
     expect(full).toBeLessThanOrEqual(26)
+  })
+
+  test('what goes out is taken over the same minutes as the time left: a jump of the load moves neither', () => {
+    let b: EtaSample[] = []
+    for (let i = 0; i < 60; i++) b = addSample(b, status({ minutesLeft: 1755, outTotal: i === 59 ? 50 : 63 }), now - (59 - i) * STEP)
+    expect(smoothed(b, now).out).toBe(63)
+  })
+
+  test('a step of the load moves the time left and the load in the same reading, up and down', () => {
+    // 2048 Wh, 7 W the station's own: what the time left says less the load is 7 W in every reading.
+    for (const [from, to] of [[50, 90], [90, 50]]) {
+      let b: EtaSample[] = []
+      for (let i = 0; i < 120; i++) {
+        const out = i < 60 ? from : to
+        const t = now + i * STEP
+        b = addSample(b, status({ minutesLeft: Math.round((2048 * 60) / (out + 7)), outTotal: out }), t)
+        const e = smoothed(b, t)
+        expect(Math.abs((2048 * 60) / e.left - e.out! - 7), `${from} → ${to}, ${i}`).toBeLessThan(1)
+      }
+    }
   })
 
   test('only the last 3 minutes are kept', () => {

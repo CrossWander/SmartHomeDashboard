@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { FrameAssembler, crc16modbus, decodeSettings, decodeStatus, readCommand } from './protocol'
+import { dcOutW } from './energy'
 import { frame, regsFrom } from './fixtures'
 
 describe('crc16modbus', () => {
@@ -141,6 +142,20 @@ describe('FrameAssembler', () => {
 describe('decodeStatus', () => {
   test('the full capacity of the battery, as the station counts it: input 54, 0.1 Ah', () => {
     expect(decodeStatus(regsFrom({ 54: 388 })).fullAh).toBe(38.8)
+  })
+
+  // Live, 2026-12-28 14:41 and 14:44: with a laptop on USB-C the station's total is less than its port alone.
+  test('the total is never less than the sockets and USB together', () => {
+    expect(decodeStatus(regsFrom({ 34: 654, 39: 54, 41: 0x0200 })).outTotal).toBe(65)
+    expect(decodeStatus(regsFrom({ 30: 1, 31: 1, 34: 585, 39: 50, 41: 0x0200 })).outTotal).toBe(59)
+  })
+  test('the 12 V output gets no watt out of the rounding of USB', () => {
+    expect(dcOutW(decodeStatus(regsFrom({ 30: 75, 39: 8, 41: 0x0600 })))).toBe(0)
+    expect(dcOutW(decodeStatus(regsFrom({ 30: 75, 39: 7, 41: 0x0600 })))).toBe(0)
+  })
+  test('the total stays when it is more: the 12 V output and the lamp have no part of their own', () => {
+    expect(decodeStatus(regsFrom({ 15: 10, 20: 25, 30: 75, 39: 33, 41: 0x1a00 })).outTotal).toBe(33)
+    expect(decodeStatus(regsFrom({ 20: 36, 39: 90, 41: 0x0c00 })).outTotal).toBe(90)
   })
 
   const s = decodeStatus(

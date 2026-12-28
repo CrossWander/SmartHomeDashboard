@@ -107,6 +107,11 @@ describe('attentionList', () => {
     ])
   })
 
+  test('the load that would make it stays while the load jumps: it is counted over the minutes of the time left', () => {
+    const s = onBattery({ outTotal: 280, outSmoothed: 300, minutesLeft: 200, soc: 64 })
+    expect(attentionList(input({ status: s, returnAt: new Date(now + 250 * MIN) }))[0].text).toMatch(/до 220 W \(зараз 280 W\)/)
+  })
+
   test('the station’s faults, each on its own, before the charge', () => {
     expect(attentionList(input({ status: onBattery({ soc: 15, minutesLeft: 100, faults: ['Перша', 'Друга'] }) }))).toEqual([
       { tone: 'err', title: 'Станція повідомляє про помилку', text: 'Перша' },

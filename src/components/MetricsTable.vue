@@ -53,7 +53,7 @@ export function metricGroups(s: Status | null, st: Settings | null): Group[] {
       title: tr`Вихід`,
       settings: false,
       rows: [
-        { name: tr`Разом`, reg: '39', key: true, value: v((x) => `${x.outTotal} W`) },
+        { name: tr`Разом`, reg: '39', key: true, value: v((x) => `${x.raw[39]} W`) },
         { name: tr`AC напруга`, reg: '18', key: true, value: v((x) => `${num(x.acOutV, 1)} V`) },
         { name: tr`AC частота`, reg: '19', key: true, value: v((x) => `${num(x.acOutHz, 1)} Hz`) },
       ],

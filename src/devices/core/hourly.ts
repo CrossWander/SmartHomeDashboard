@@ -1,3 +1,4 @@
+import { steadyOutW } from './energy'
 import { outages, type Point } from './history'
 import { stationName } from './name'
 import { ownNow } from './ownDraw'
@@ -153,7 +154,7 @@ export function batteryOf(st: Station, nowMs: number, days: ScheduleDays): Batte
     // ponytail: linear at the station's pace, or the set grid power when not charging now; no taper near full. Out of
     // the socket it does not charge when the power comes back.
     chargeRate: charging ? (limit - s.soc) / s.minutesToFull : plugged ? (((set?.acChargeW ?? 0) / cap) * 100) / 60 : 0,
-    loadW: s.outTotal,
+    loadW: steadyOutW(s),
     ownW: ownNow(s, cap, st.driver.id, st.driver.acOn?.(s), outages(st.history.value, nowMs, cap)),
     plugged,
   }

@@ -189,7 +189,7 @@ export function createStation<S extends Reading, C extends StationSettings>(
     eta = addSample(eta, s, l.t)
     const e = smoothed(eta, l.t)
     if (c) settings.value = c
-    status.value = { ...s, minutesLeft: e.left, minutesToFull: e.full, floor: floor() }
+    status.value = { ...s, minutesLeft: e.left, minutesToFull: e.full, outSmoothed: e.out, floor: floor() }
     lastUpdate.value = l.t
     source.value = 'cloud'
     const left = l.t + CLOUD_LIVE_MS - Date.now()
@@ -240,7 +240,7 @@ export function createStation<S extends Reading, C extends StationSettings>(
         eta = addSample(eta, s, now)
         const e = smoothed(eta, now)
         // Every page reads the smoothed times; the station's own readings stay in s.raw.
-        status.value = { ...s, minutesLeft: e.left, minutesToFull: e.full, floor: floor() }
+        status.value = { ...s, minutesLeft: e.left, minutesToFull: e.full, outSmoothed: e.out, floor: floor() }
         record(status.value)
         const live = { t: now, soc: s.soc, inW: s.inTotal, outW: s.outTotal, grid: s.gridHz > 0 || s.acIn > 0 }
         recent.value = [...recent.value.filter((p) => p.t >= now - 3600_000), live]

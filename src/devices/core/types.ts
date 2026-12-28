@@ -15,6 +15,8 @@ export interface Reading {
   /** The station's own estimates, minutes (smoothed by the station before pages see them); minutesLeft: to an empty battery. */
   minutesToFull: number
   minutesLeft: number
+  /** outTotal over the same minutes as minutesLeft (put in by station.ts): only this one may be counted together with it. */
+  outSmoothed?: number
   /** The discharge limit, %, where it switches its outputs off (put in by station.ts): the time left is told to it. */
   floor?: number
   /** What the station reports wrong, said for the user, most urgent first; absent when the brand does not say. */
