@@ -153,9 +153,17 @@ describe('decodeStatus', () => {
     expect(dcOutW(decodeStatus(regsFrom({ 30: 75, 39: 8, 41: 0x0600 })))).toBe(0)
     expect(dcOutW(decodeStatus(regsFrom({ 30: 75, 39: 7, 41: 0x0600 })))).toBe(0)
   })
-  test('the total stays when it is more: the 12 V output and the lamp have no part of their own', () => {
-    expect(decodeStatus(regsFrom({ 15: 10, 20: 25, 30: 75, 39: 33, 41: 0x1a00 })).outTotal).toBe(33)
+  test('the total stays when it is more: the 12 V output has no part of its own', () => {
     expect(decodeStatus(regsFrom({ 20: 36, 39: 90, 41: 0x0c00 })).outTotal).toBe(90)
+  })
+  // Live, 353 minutes of 21–25.12.2026 with the lamp on: input 15 is 10, and the total is the outputs and 1 W more.
+  test('the lamp: input 15, 0.1 W, a part of the total and none of the 12 V output', () => {
+    const on = decodeStatus(regsFrom({ 15: 10, 20: 43, 39: 44, 41: 0x1884 }))
+    expect([on.lampW, on.outTotal, dcOutW(on)]).toEqual([1, 44, 0])
+    const laptop = decodeStatus(regsFrom({ 15: 10, 34: 585, 39: 50, 41: 0x1200 }))
+    expect([laptop.lampW, laptop.outTotal, dcOutW(laptop)]).toEqual([1, 60, 0])
+    expect(dcOutW(decodeStatus(regsFrom({ 15: 10, 20: 36, 39: 67, 41: 0x1c00 })))).toBe(30)
+    expect(decodeStatus(regsFrom({ 20: 36, 39: 36, 41: 0x0800 })).lampW).toBe(0)
   })
 
   const s = decodeStatus(

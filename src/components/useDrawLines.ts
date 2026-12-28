@@ -9,15 +9,16 @@ import { CAPACITY_WH, acOutW, dcOutW, usbOutW } from '../devices/fossibot/energy
 import type { Status } from '../devices/fossibot/protocol'
 import { tr } from '../i18n/tr'
 
-// Who takes the watts now, in whole ones that add up to the total. The 12 V output and the lamp have no reading of
-// their own: they are the rest of it, named by what is on.
+// Who takes the watts now, in whole ones that add up to the total. The 12 V output has no reading of its own: it is
+// the rest of it.
 function takers(s: Status): string {
   const rest = dcOutW(s)
   const { dc, light } = s.outputs
   return [
     `USB ${usbOutW(s)} W`,
     tr`розетки ${acOutW(s) ?? 0} W`,
-    !rest ? '' : dc && light ? tr`вихід 12 V і лампа ~${rest} W` : dc ? tr`вихід 12 V ~${rest} W` : light ? tr`лампа ~${rest} W` : tr`інше ~${rest} W`,
+    !rest ? '' : dc ? tr`вихід 12 V ~${rest} W` : tr`інше ~${rest} W`,
+    light ? tr`лампа ${s.lampW} W` : '',
   ].filter(Boolean).join(', ')
 }
 

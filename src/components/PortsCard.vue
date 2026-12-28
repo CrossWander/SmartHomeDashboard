@@ -20,8 +20,7 @@ const rows = computed(() => {
     { ...ac, icon: 'plug', watts: ac.text, how: '' },
     { ...usb, icon: 'usb', watts: usb.text, how: '' },
     { ...dc, icon: null, watts: `≈ ${dcOutW(s)} W`, how: '' },
-    // What the lamp takes the station does not say.
-    { label: tr`Лампа`, on: s.outputs.light, icon: 'bulb', watts: '—', how: LAMP[settings.value?.lightMode ?? 'on'] },
+    { label: tr`Лампа`, on: s.outputs.light, icon: 'bulb', watts: `${s.lampW} W`, how: LAMP[settings.value?.lightMode ?? 'on'] },
   ] as const
 })
 </script>

@@ -2,7 +2,7 @@
 // What each register is, as far as the site knows; «Запис регістрів» counts them.
 import { tr } from '../i18n/tr'
 export const STATUS_NAMES: Record<number, string> = {
-  2: tr`рівень заряду від мережі`, 3: 'acIn', 4: 'dcIn', 6: 'inTotal', 18: 'acOutV ×0.1', 19: 'acOutHz ×0.1',
+  2: tr`рівень заряду від мережі`, 3: 'acIn', 4: 'dcIn', 6: 'inTotal', 15: 'lampW ×0.1', 18: 'acOutV ×0.1', 19: 'acOutHz ×0.1',
   20: tr`acOutW розетки`, 21: 'gridV ×0.1', 22: 'gridHz ×0.01', 30: 'usbA[0] ×0.1', 31: 'usbA[1] ×0.1',
   34: 'usbC[0] ×0.1', 35: 'usbC[1] ×0.1', 36: 'usbC[2] ×0.1', 37: 'usbC[3] ×0.1', 39: 'outTotal',
   41: tr`outputs: біти 9 USB, 10 DC, 11 AC, 12 лампа`, 43: 'faults', 44: 'faults', 45: 'faults', 46: 'faults',

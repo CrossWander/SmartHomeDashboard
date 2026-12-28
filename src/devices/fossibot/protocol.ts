@@ -139,6 +139,8 @@ export interface Status {
   outTotal: number
   /** The AC sockets alone, W (input 20 of Sydpower's protocol). */
   acOutW: number
+  /** What the lamp takes, whole W; 0 when it is off. */
+  lampW: number
   outputs: { usb: boolean; dc: boolean; ac: boolean; light: boolean }
   soc: number
   extra: [number | null, number | null]
@@ -211,6 +213,9 @@ function faultsOf(r: number[]): string[] {
 export function decodeStatus(r: number[]): Status {
   const usbA: Status['usbA'] = [tenth(r[30]), tenth(r[31])]
   const usbC: Status['usbC'] = [tenth(r[34]), tenth(r[35]), tenth(r[36]), tenth(r[37])]
+  // 0.1 W, though ha-fossibot takes it for whole ones: 10 with the lamp on, and the total is then 1 W over the outputs,
+  // not 10 (live, 353 minutes).
+  const lampW = Math.round(tenth(r[15]))
   return {
     acIn: r[3],
     dcIn: r[4],
@@ -222,9 +227,10 @@ export function decodeStatus(r: number[]): Status {
     usbA,
     usbC,
     // With a laptop on USB-C the station's own total is less than its ports: 50 W against 59 in the same frame (live
-    // 2026-12-28; never in the 983 minutes recorded without one). The 12 V output and the lamp are only in the total.
-    outTotal: Math.max(r[39], r[20] + usbOutW({ usbA, usbC })),
+    // 2026-12-28; never in the 983 minutes recorded without one). The 12 V output is only in the total.
+    outTotal: Math.max(r[39], r[20] + usbOutW({ usbA, usbC }) + lampW),
     acOutW: r[20],
+    lampW,
     outputs: { usb: bit(r[41], 9), dc: bit(r[41], 10), ac: bit(r[41], 11), light: bit(r[41], 12) },
     soc: tenth(r[56]),
     extra: [extraBattery(r[53]), extraBattery(r[55])],

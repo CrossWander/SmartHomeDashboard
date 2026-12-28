@@ -514,10 +514,10 @@ describe('PortsCard', () => {
     expect(html).not.toMatch(/<button|<input|role="switch"/)
     expect(html).toMatch(/aria-hidden="true"[^>]*>(?:<!--[^>]*-->)*12V/) // its name says it
   })
-  test('12 V is what is left over, so about; a lamp calling for help says so', async () => {
-    const all = { outTotal: 432, acOutW: 405, usbA: [15, 0] as [number, number], outputs: { ac: true, usb: true, dc: true, light: true } }
-    expect(text(await ports(all, { settings: ref({ ...settings, lightMode: 'sos' }) }))).toMatch(/Вихід 12 V увімкнено ≈ 12 W Лампа увімкнено · SOS —/)
-    expect(text(await ports(all, { settings: ref(null) }))).toMatch(/Лампа увімкнено —/)
+  test('12 V is what is left over, so about; the lamp takes its own watt, and says when it calls for help', async () => {
+    const all = { outTotal: 433, acOutW: 405, lampW: 1, usbA: [15, 0] as [number, number], outputs: { ac: true, usb: true, dc: true, light: true } }
+    expect(text(await ports(all, { settings: ref({ ...settings, lightMode: 'sos' }) }))).toMatch(/Вихід 12 V увімкнено ≈ 12 W Лампа увімкнено · SOS 1 W/)
+    expect(text(await ports(all, { settings: ref(null) }))).toMatch(/Лампа увімкнено 1 W/)
   })
   test('old numbers say when they are from, and nothing is lit as if now', async () => {
     vi.useFakeTimers({ now: new Date(2026, 11, 24, 15, 40).getTime() })
@@ -731,11 +731,11 @@ describe('EnergyFlowCard', () => {
     }
     // The live case of 2026-12-28: a laptop on USB-C, the sockets off.
     expect(line({})).toBe('З батареї йде ~63 W: USB 59 W, розетки 0 W, сама станція ~4 W')
-    expect(line({ outTotal: 60 }, { light: true })).toBe('З батареї йде ~64 W: USB 59 W, розетки 0 W, лампа ~1 W, сама станція ~4 W')
+    expect(line({ outTotal: 60, lampW: 1 }, { light: true })).toBe('З батареї йде ~64 W: USB 59 W, розетки 0 W, лампа 1 W, сама станція ~4 W')
     expect(line({ outTotal: 89 }, { dc: true })).toBe('З батареї йде ~93 W: USB 59 W, розетки 0 W, вихід 12 V ~30 W, сама станція ~4 W')
-    expect(line({ outTotal: 90 }, { dc: true, light: true })).toBe('З батареї йде ~94 W: USB 59 W, розетки 0 W, вихід 12 V і лампа ~31 W, сама станція ~4 W')
+    expect(line({ outTotal: 90, lampW: 1 }, { dc: true, light: true })).toBe('З батареї йде ~94 W: USB 59 W, розетки 0 W, вихід 12 V ~30 W, лампа 1 W, сама станція ~4 W')
     expect(line({ outTotal: 62 })).toBe('З батареї йде ~66 W: USB 59 W, розетки 0 W, інше ~3 W, сама станція ~4 W')
-    expect(line({}, { dc: true, light: true })).toBe('З батареї йде ~63 W: USB 59 W, розетки 0 W, сама станція ~4 W')
+    expect(line({ outTotal: 60, lampW: 1 }, { dc: true, light: true })).toBe('З батареї йде ~64 W: USB 59 W, розетки 0 W, лампа 1 W, сама станція ~4 W')
   })
 
   test('the station page counts the draw from the forecast at once', async () => {
