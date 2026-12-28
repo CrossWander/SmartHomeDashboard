@@ -91,7 +91,7 @@ test('an edit is the fill as chosen, and its text still reads', () => {
 
 test('a palette’s own colours are the fills, and a text that reads already is left alone', () => {
   const v = skinVars('modern', 'dark', {})
-  expect(v).toMatchObject({ '--bg': '#0b0e13', '--surface': '#151922', '--accent': '#8e9dff', '--ok-fill': '#7ee2a8', '--warn-fill': '#ffb36b', '--ok': '#7ee2a8', '--text': '#eef1f7' })
+  expect(v).toMatchObject({ '--bg': '#0b0e13', '--surface': '#151922', '--accent': '#8e9dff', '--ok-fill': '#7ee2a8', '--warn-fill': '#f7bd5c', '--ok': '#7ee2a8', '--text': '#eef1f7' })
   expect(skinVars('mission', 'dark', {})['--radius-card']).toBe('8.8px')
 })
 

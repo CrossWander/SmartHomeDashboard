@@ -6,6 +6,8 @@
 /* «Потоки енергії»: the answer large, what the battery does as a pill, when the light is back as another. */
 :root[data-skin='halcyon'] .card.flows { container-type: inline-size; padding: 20px; }
 :root[data-skin='halcyon'] body .card.flows .when { font-size: clamp(30px, 12cqi, 46px); font-weight: 660; line-height: 1.05; letter-spacing: -0.03em; }
+/* The orange dark enough to be read is brown when it is large: the pill says the state, the answer is plain text. */
+:root[data-skin='halcyon'] body :is(.card.flows .when, .card.runway .time).warn { color: var(--text); }
 :root[data-skin='halcyon'] body .card.flows .state { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: 999px; background: var(--surface-3); }
 :root[data-skin='halcyon'] body .card.flows .state.warn { background: var(--warn-bg); }
 :root[data-skin='halcyon'] body .card.flows .state.info { background: var(--info-bg); }

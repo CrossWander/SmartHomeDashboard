@@ -29,7 +29,8 @@ const say = computed(() => wallHead({ list: list.value, days: f.value.days, sche
 .badge { display: inline-flex; align-items: center; gap: 0.75em; margin: 0 0 calc(14 * var(--u)); padding: 0.45em 0.9em; border-radius: 99px; background: var(--ground); color: var(--c); font-size: max(12px, calc(16 * var(--s))); font-weight: 620; line-height: 1.3; }
 .badge i { width: 0.55em; height: 0.55em; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 0.3em color-mix(in srgb, currentColor 22%, transparent); margin-left: 0.2em; }
 h1 { margin: 0 0 calc(12 * var(--u)); font-family: var(--font); font-size: calc(72 * var(--u)); font-weight: 660; line-height: 1; letter-spacing: -0.03em; color: var(--c); }
-h1 span { display: block; color: var(--text); }
+h1 span, .off h1 { color: var(--text); } /* brown when large: the badge has the colour */
+h1 span { display: block; }
 .none h1 { font-size: calc(44 * var(--u)); line-height: 1.1; }
 .next { margin: 0; font-size: max(13px, calc(24 * var(--s))); line-height: 1.35; color: var(--text-2); }
 .next b { font-weight: 640; color: var(--text); }
