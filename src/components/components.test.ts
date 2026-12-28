@@ -520,21 +520,25 @@ describe('PortsCard', () => {
     expect(text(await ports(all, { settings: ref({ ...settings, lightMode: 'sos' }) }))).toMatch(/Вихід 12 V увімкнено ≈ 12 W Лампа увімкнено · SOS 1 W/)
     expect(text(await ports(all, { settings: ref(null) }))).toMatch(/Лампа увімкнено 1 W/)
   })
-  // 28 W of its own over 50 W of load, as measured on 2026-12-28; without the sockets it took 11.
-  test('the station itself: the inverter of the sockets apart, as far as the site has seen it without them', async () => {
-    const run = { soc: 100, outTotal: 50, minutesLeft: 1575, minutesToFull: 0, inTotal: 0, gridHz: 0 }
-    const on = { ...run, acOutW: 50, outputs: { ...off, ac: true } }
-    const row = async (s: Partial<Status>) => text(await ports(s)).match(/Сама станція (.*?) Сайт лише/)?.[1]
-    const inverter = 'інвертор розеток: робить 230 V із батареї'
-    const rest = 'плати керування й захисту батареї, перетворювачі USB і 12 V, вентилятор, екран (до 0,5 W), Wi-Fi і Bluetooth'
-    expect(await row(on)).toBe(`~28 W ${inverter} ${rest}`) // nothing learned yet
+  // As measured on 2026-12-28: 7 W with nothing plugged in, 12 with a laptop on USB, 28 with the sockets on as well.
+  test('the station itself, by what takes it: each part with its watts and what it is for', async () => {
+    const run = { soc: 100, outTotal: 50, minutesToFull: 0, inTotal: 0, gridHz: 0 }
+    const at = (own: number) => (2048 * 60) / (50 + own) // the time left that makes it so many watts
+    const row = async (s: Partial<Status>) => text(await ports({ ...run, ...s })).match(/Сама станція витрачає на себе, приладам це не йде (.*?) Сайт лише/)?.[1]
+    const inverter = (w: string) => `інвертор розеток${w} робить 230 V із батареї; бере своє, поки розетки ввімкнені, навіть порожні`
+    const converters = (w: string) => `перетворювачі USB і 12 V${w} втрати на тепло: що більше беруть прилади, то вони більші; сюди ж вентилятор`
+    const always = 'плати, екран, Wi-Fi і Bluetooth ~7 W керування, захист батареї й зв’язок: працюють завжди, навіть без приладів; екран бере до 0,5 W'
+    const usb = { ...off, usb: true }
+    const both = { ...usb, ac: true }
+    expect(await row({ minutesLeft: at(12), outputs: usb })).toBe(`~12 W ${converters(' ~5 W')} ${always}`)
+    expect(await row({ minutesLeft: at(28), outputs: both })).toBe(`~28 W ${inverter('')} ${converters('')} ${always}`) // which is which is not learned yet
     ownSamples('fossibot-f2400', false).value = Array(10).fill(11)
-    expect(await row(on)).toBe(`~28 W ${inverter} ~17 W ${rest} ~11 W`)
-    expect(await row({ ...run, outputs: { ...off, usb: true } })).toBe(`~28 W ${rest}`)
-    ownSamples('fossibot-f2400', false).value = Array(10).fill(28)
-    expect(await row(on)).toBe(`~28 W ${inverter} ${rest}`) // no inverter of 0 W
-    expect(await row({ ...on, gridHz: 50 })).toBeUndefined() // from the grid it is not told
+    expect(await row({ minutesLeft: at(28), outputs: both })).toBe(`~28 W ${inverter(' ~17 W')} ${converters(' ~4 W')} ${always}`)
+    expect(await row({ minutesLeft: at(24), outputs: { ...off, ac: true } })).toBe(`~24 W ${inverter(' ~17 W')} ${always}`) // no converter runs
     ownSamples('fossibot-f2400', false).value = []
+    expect(await row({ minutesLeft: at(5), outputs: usb })).toBe(`~5 W ${always.replace('~7', '~5')}`) // never more than all of it
+    expect(await row({ minutesLeft: at(9), outputs: { ...off, light: true } })).toBe(`~9 W ${always.replace('~7', '~9')}`) // nothing else is on
+    expect(await row({ minutesLeft: at(28), outputs: both, gridHz: 50 })).toBeUndefined() // from the grid it is not told
   })
   test('the glossary under the flows tells what «сама станція» of the battery line is', async () => {
     expect(text(await render(Glossary, {}))).toMatch(/Сама станція те, що станція бере на себе, а не віддає приладам\. Найбільше — інвертор розеток: .* Wi-Fi і Bluetooth\./)

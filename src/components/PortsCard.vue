@@ -4,7 +4,7 @@
 import { computed, reactive, type Ref } from 'vue'
 import { learned, ownSamples, sampleOf } from '../devices/core/ownDraw'
 import { useStation } from '../devices/core/stations'
-import { dcOutW } from '../devices/fossibot/energy'
+import { dcOutW, IDLE_W } from '../devices/fossibot/energy'
 import { flowOf } from '../devices/fossibot/flow'
 import type { Status } from '../devices/fossibot/protocol'
 import HalcyonIcon from '../skins/halcyon/HalcyonIcon.vue'
@@ -26,18 +26,24 @@ const rows = computed(() => {
   ] as const
 })
 
-// The station measures none of its parts, only the current of its battery. Its sockets' inverter is what it takes now
-// over what the site learned it takes without them. The screen: 0.15 A lit and dark alike, in steps of 0.01 A ≈ 0.5 W
-// (live 2026-12-28); the radios and the boards nothing tells apart. Not told on the grid: sampleOf gives none.
+// The station measures none of its parts, only the current of its battery. IDLE_W goes always; the sockets' inverter is
+// what it takes now over what the site learned it takes without them; the rest is the converters. The screen: 0.15 A lit
+// and dark alike, in steps of 0.01 A ≈ 0.5 W (live 2026-12-28); the radios and the boards nothing tells apart.
+// Not told on the grid: sampleOf gives none.
 const own = computed(() => {
   const w = sampleOf(status.value!, driver.capacityWh)
   if (w === null) return null
-  const inverter = tr`інвертор розеток: робить 230 V із батареї`
-  const others = tr`плати керування й захисту батареї, перетворювачі USB і 12 V, вентилятор, екран (до 0,5 W), Wi-Fi і Bluetooth`
-  if (!status.value!.outputs.ac) return { w, parts: [{ name: others, w: null }] }
-  const rest = learned(ownSamples(driver.id, false).value)
-  const split = rest !== null && rest < w
-  return { w, parts: [{ name: inverter, w: split ? w - rest : null }, { name: others, w: split ? rest : null }] }
+  const { ac, usb, dc } = status.value!.outputs
+  const conv = usb || dc
+  const seen = learned(ownSamples(driver.id, false).value)
+  // Without the inverter: all of it, the idle draw, or what was learned; null while that is not known.
+  const rest = !ac ? w : !conv ? Math.min(w, IDLE_W) : seen !== null && seen < w ? seen : null
+  const base = ac || conv ? Math.min(rest ?? w, IDLE_W) : w
+  const parts: { name: string; w: number | null; why: string }[] = []
+  if (ac) parts.push({ name: tr`інвертор розеток`, w: rest === null ? null : w - rest || null, why: tr`робить 230 V із батареї; бере своє, поки розетки ввімкнені, навіть порожні` })
+  if (conv && (rest === null || rest > base)) parts.push({ name: tr`перетворювачі USB і 12 V`, w: rest === null ? null : rest - base, why: tr`втрати на тепло: що більше беруть прилади, то вони більші; сюди ж вентилятор` })
+  parts.push({ name: tr`плати, екран, Wi-Fi і Bluetooth`, w: base, why: tr`керування, захист батареї й зв’язок: працюють завжди, навіть без приладів; екран бере до 0,5 W` })
+  return { w, parts }
 })
 </script>
 
@@ -53,9 +59,9 @@ const own = computed(() => {
     </ul>
     <div v-if="own" class="own" :class="{ on: live }">
       <span class="ic" aria-hidden="true"><HalcyonIcon name="station" :size="18" /></span>
-      <span class="what"><b>{{ tr`Сама станція` }}</b></span>
+      <span class="what"><b>{{ tr`Сама станція` }}</b><span class="note">{{ tr`витрачає на себе, приладам це не йде` }}</span></span>
       <b class="watts">~{{ own.w }} W</b>
-      <span v-for="(p, i) in own.parts" :key="i" class="part"><span>{{ p.name }}</span><span v-if="p.w !== null">~{{ p.w }} W</span></span>
+      <div v-for="(p, i) in own.parts" :key="i" class="part"><span>{{ p.name }}</span><span v-if="p.w !== null">~{{ p.w }} W</span><span class="note">{{ p.why }}</span></div>
     </div>
     <p v-if="sub.lost" class="lost">{{ sub.text }}</p>
     <p>{{ tr`Сайт лише дивиться на станцію: вмикати й вимикати — кнопками на самій станції.` }}</p>
@@ -69,13 +75,14 @@ h2 { font-size: 17px; font-weight: 620; }
 .side { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--muted); }
 ul { display: grid; gap: 0 32px; margin: 0; padding: 0; list-style: none; }
 li, .own { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 9px 0; }
-.own { row-gap: 4px; padding-top: 14px; border-top: 1px solid var(--line); }
+.own { row-gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
 .ic { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--surface-3); color: var(--muted); font-size: 12px; font-weight: 700; }
 .on .ic { background: color-mix(in srgb, var(--warn-fill) 14%, transparent); color: var(--warn); }
 .what b { display: block; font-size: 14px; font-weight: 600; }
-.state, .part { font-size: 12px; color: var(--muted); }
-.part { grid-column: 2 / -1; display: flex; justify-content: space-between; gap: 16px; line-height: 1.45; }
-.part span + span { white-space: nowrap; }
+.state, .note { font-size: 12px; color: var(--muted); }
+.note { display: block; line-height: 1.45; text-wrap: pretty; }
+.part { grid-column: 2 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 16px; font-size: 13px; line-height: 1.45; }
+.part .note { grid-column: 1 / -1; }
 .on .state { color: var(--ok); }
 .watts { font-size: 15px; font-weight: 620; color: var(--muted); white-space: nowrap; }
 .on .watts { color: var(--text); }
