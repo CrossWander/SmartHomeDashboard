@@ -1,6 +1,6 @@
 // A palette put on the site's own names of colours, so every card is in Halcyon's without knowing of it. Fills are the
 // palette's (or the user's) as they are; a text takes the nearest shade that reads on everything it can lie on.
-import { contrast, inkOn, mix, over, textShade } from '../contrast'
+import { contrast, hue, inkOn, mix, over, textShade } from '../contrast'
 import type { Edits, PaletteId } from '../look'
 import { PALETTES, type Font } from './palettes'
 
@@ -80,6 +80,7 @@ export function skinVars(id: PaletteId, mode: 'light' | 'dark', edits: Edits): R
     '--band': band,
     '--err': text(err),
     '--err-fill': err,
+    '--water': hue(t.accent) >= 200 && hue(t.accent) <= 265 ? t.accent : t.cyan, // blue in every palette
     '--info': infoText,
     '--info-fill': info,
     '--info-bg': infoPanel,

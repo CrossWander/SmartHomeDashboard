@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { contrast, over } from '../contrast'
+import { contrast, hue, over } from '../contrast'
 import { PALETTE_IDS, type Edits, type PaletteId } from '../look'
 import { PALETTES } from './palettes'
 import { fontStack, skinVars } from './tokens'
@@ -43,6 +43,14 @@ test.each(ALL)('%s %s: a tile filled with a status reads at both its ends, in an
   for (const edits of [{}, { ok: '#777777', warn: '#767676' }, { ok: '#ffffff', warn: '#000000' }]) {
     const v = skinVars(p, m, edits)
     for (const k of ['ok', 'warn']) for (const end of [`--${k}-fill`, `--${k}-lit`]) expect(contrast(v[`--on-${k}`], v[end]), `${end} ${v[end]}`).toBeGreaterThanOrEqual(4.5)
+  }
+})
+
+test('the water of a station is blue in every palette, grey in the one without colours', () => {
+  for (const [p, m] of ALL) {
+    const at = hue(skinVars(p, m, { accent: '#ff0000', info: '#ff0000' })['--water'])
+    if (p === 'monochrome') expect(at).toBe(0)
+    else expect(at >= 190 && at <= 265, `${p} ${m} ${at}`).toBe(true)
   }
 })
 

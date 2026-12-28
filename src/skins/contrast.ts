@@ -21,6 +21,14 @@ export function over(c: string, ground: string): string {
   return mix(hex(rgb), ground, a * 100)
 }
 
+/** 0 to 360; of a grey, or nearly one, — 0. */
+export function hue(c: string): number {
+  const [r, g, b] = parse(c).rgb
+  const [max, d] = [Math.max(r, g, b), Math.max(r, g, b) - Math.min(r, g, b)]
+  if (d < 50) return 0
+  return (60 * (max === r ? (g - b) / d : max === g ? (b - r) / d + 2 : (r - g) / d + 4) + 360) % 360
+}
+
 function luminance(c: string): number {
   const [r, g, b] = parse(c).rgb.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4))
   return 0.2126 * r + 0.7152 * g + 0.0722 * b

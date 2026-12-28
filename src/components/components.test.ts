@@ -1233,6 +1233,24 @@ describe('Halcyon’s «Огляд»', () => {
     expect(t).not.toMatch(/рег\./)
     expect(text(await show(HalcyonNow, { mode: 'detail' }, station()))).toMatch(/41 % Заряд 0,84 з 2,05 kWh · рег\. 56/)
   })
+  test('the room: lit by the grid or only by what the station feeds, each with its watts; the curtains drawn while no station is on line', async () => {
+    const at = async (s: Partial<Status>, over: object = {}) => show(HalcyonNow, { mode: 'simple' }, Object.assign(station(), { status: ref(status({ soc: 41, minutesLeft: 146, ...s })) }, over))
+    const off = { usb: false, dc: false, ac: false, light: false }
+    const dark = await at({ outTotal: 52, gridHz: 0, acOutW: 17, usbC: [34, 0, 0, 0], lampW: 1, outputs: { ...off, usb: true, ac: true, light: true } })
+    expect(dark).toMatch(/aria-label="Від станції живляться: USB 34 W, розетки 17 W, лампа 1 W"/)
+    expect(dark).toMatch(/class="room evening[ "]/) // 15:19 at the end of December
+    expect(dark).not.toMatch(/class="room[^"]*power/)
+    expect(await at({ outTotal: 0, gridHz: 0, acOutW: 0, usbC: [0, 0, 0, 0], outputs: { ...off, ac: true } })).toMatch(/aria-label="Станція зараз нічого не живить"/) // on, and nothing in it
+    expect(await at({ gridHz: 50, acIn: 400, inTotal: 400, minutesToFull: 60 })).toMatch(/class="room[^"]*power/)
+    const unseen = await at({}, { state: ref('idle'), live: ref(false) }) // is there power, nobody sees
+    expect(unseen).toMatch(/class="room evening unseen/)
+    expect(unseen).toMatch(/class="curtain"/)
+    expect(unseen).toMatch(/class="st asleep"/)
+    expect(unseen).not.toMatch(/живляться|живить|class="bulb"/)
+    const blank = await at({}, { status: ref(null), state: ref('idle'), live: ref(false), id: ref(null), deviceName: ref(null), history: ref([]) })
+    expect(blank).toMatch(/class="curtain"/)
+    expect(blank).not.toMatch(/class="st /) // no station yet: none in the room
+  })
   test('no station yet: the banner alone, dashes for the numbers, no next outage', async () => {
     const blank = Object.assign(station(), { status: ref(null), state: ref('idle'), live: ref(false), id: ref(null), deviceName: ref(null), history: ref([]) })
     const t = text(await show(HalcyonNow, { mode: 'simple' }, blank))
@@ -1659,22 +1677,26 @@ describe('Halcyon’s «Огляд»', () => {
 
   test('a tile per station: what it runs on, the charge and the power, for how long and by what link; «Додати станцію»', async () => {
     const html = await show(HalcyonDevices, { mode: 'simple' }, [station(), second()])
-    const tiles = [...html.matchAll(/<a class="([^"]*)" href="([^"]*)"[^>]*>(.*?)<\/a>/gs)].map((m) => [m[1].split(' ').sort().join(' '), m[2], text(m[3]).trim()])
+    const tiles = [...html.matchAll(/<a class="([^"]*)"[^>]* href="([^"]*)"[^>]*>(.*?)<\/a>/gs)].map((m) => [m[1].split(' ').sort().join(' '), m[2], text(m[3]).trim()])
     expect(tiles).toEqual([
-      ['tile warm', '#station', 'Від батареї 41 % Заряд 200 W Вихід POWER-0084 вистачить до 17:45 · Bluetooth'],
-      ['green tile', '#station', 'Заряджається 78 % Заряд +400 W Вхід POWER-0099 повна о 18:29 · з хмари'],
+      ['calm discharging sea tile', '#station', '41 % Заряд 200 W Вихід POWER-0084 Від батареї вистачить до 17:45 · Bluetooth'],
+      ['charging happy sea tile', '#station', '78 % Заряд +400 W Вхід POWER-0099 Заряджається повна о 18:29 · з хмари'],
     ])
+    expect([...html.matchAll(/<a class="[^>]*--level:(\d+)/g)].map((m) => m[1])).toEqual(['41', '78']) // the water is the charge
     expect(text(html)).toMatch(/Станції і пристрої 2 з 2 на зв’язку/)
     expect(text(html)).toMatch(/Додати станцію виберіть її у списку Bluetooth/)
     expect(text(html)).not.toMatch(/Home Assistant|Мережа/)
     expect(text(await show(HalcyonDevices, { mode: 'detail' }, station()))).toMatch(/Вхід 0 W Вихід 200 W Мережа немає bluetooth: POWER-0084/)
   })
-  test('a station that wants a look says so on its tile; one off line is neither warm nor green', async () => {
-    const low = Object.assign(station(), { status: ref(status({ soc: 12, outTotal: 200, minutesLeft: 12 })) })
+  test('a station that wants a look says so on its tile, with the limit in the water; one off line sleeps, nothing of it lit', async () => {
+    const low = Object.assign(station(), { status: ref(status({ soc: 12, floor: 10, outTotal: 200, minutesLeft: 12 })) })
     const gone = Object.assign(second(), { live: ref(false), lastUpdate: ref(null) })
     const html = await show(HalcyonDevices, { mode: 'simple' }, [low, gone])
-    expect(text(html)).toMatch(/1 з 2 на зв’язку .*Потребує уваги 12 %/)
-    expect(html).toMatch(/<a class="tile" /)
+    expect(text(html)).toMatch(/1 з 2 на зв’язку .*поріг 10 % 12 % Заряд .*Потребує уваги/)
+    const [first, last] = [...html.matchAll(/<a class="([^"]*)"[^>]*>(.*?)<\/a>/gs)]
+    expect(first[1]).toMatch(/worried/)
+    expect(last[1]).toMatch(/asleep/)
+    expect(last[2]).not.toMatch(/class="[^"]*\bon\b/)
   })
   test('no station yet: only the tile to add one', async () => {
     const blank = Object.assign(station(), { status: ref(null), state: ref('idle'), live: ref(false), id: ref(null), deviceName: ref(null), history: ref([]) })

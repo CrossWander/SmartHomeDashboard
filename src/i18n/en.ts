@@ -775,6 +775,8 @@ export default {
   'лише читання': 'read only',
   'Сайт лише дивиться на станцію: вмикати й вимикати — кнопками на самій станції.': 'The site only looks at the station: turn things on and off with the buttons on the station itself.',
   'Сама станція': 'The station itself',
+  'Від станції живляться: {0}': 'Powered by the station: {0}',
+  'Станція зараз нічого не живить': 'The station is powering nothing now',
   'витрачає на себе, приладам це не йде': 'uses this itself, appliances do not get it',
   'інвертор розеток': 'outlet inverter',
   'робить 230 V із батареї; бере своє, поки розетки ввімкнені, навіть порожні': 'makes 230 V from the battery; takes its share while the outlets are on, even with nothing plugged in',
