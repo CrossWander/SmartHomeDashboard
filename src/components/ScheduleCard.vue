@@ -20,7 +20,7 @@ import { tr } from '../i18n/tr'
 
 /** calm: the picture in place of the hours on a day with no outages left; none — always the hours. */
 const props = withDefaults(defineProps<{ stations: Station[]; askQueue?: boolean; calm?: string }>(), { calm: 'none' })
-const { queue, fetched, state, now, f, seen, plans, offPlan, asks, dayIdx, view, fact, factToday, problem, why, footnote, noTomorrow, quiet } = useScheduleDay(() => props.stations)
+const { queue, fetched, now, f, seen, plans, offPlan, asks, dayIdx, view, fact, factToday, problem, why, footnote, noTomorrow, emergency, quiet } = useScheduleDay(() => props.stations)
 
 const editing = ref(false)
 // The queue field is open; what is typed goes with it (a cancelled or folded edit leaves nothing behind).
@@ -172,9 +172,8 @@ const KEYS = [
       </div>
       <FactWeek :now="now" />
       <p v-if="why" class="why">{{ why }}</p>
-      <!-- With today's hours shown, the emergency outages the file declares are tomorrow's. -->
-      <p v-if="noTomorrow && state === 'emergency'" class="foot warn">{{ tr`На завтра оголошено екстрені відключення — графіка немає, світло можуть вимкнути будь-коли.` }}</p>
-      <p v-else-if="noTomorrow" class="foot">{{ tr`Графік на завтра ДТЕК ще не опублікував — він з’явиться тут, щойно вийде.` }}</p>
+      <p v-if="emergency" class="foot warn">{{ emergency }}</p>
+      <p v-if="noTomorrow" class="foot">{{ tr`Графік на завтра ДТЕК ще не опублікував — він з’явиться тут, щойно вийде.` }}</p>
       <p class="foot">{{ footnote }}</p>
     </template>
   </section>

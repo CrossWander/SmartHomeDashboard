@@ -43,7 +43,8 @@ export function parseSchedule(json: unknown, queue: string): ScheduleDays {
 
 /**
  * What the file says beside the days. no-queue: it has no such queue (one with no day yet it has). emergency: emergency
- * outages are declared, the schedule is off — the source then leaves those days out, so they are not used either.
+ * outages are declared, for today or for tomorrow — the file does not say which. The days it has then are the planned
+ * ones (the source puts them in since 2026-12-28), and they may not hold.
  */
 export function fileState(json: unknown, queue: string): 'ok' | 'no-queue' | 'emergency' {
   const region = regionOf(json)

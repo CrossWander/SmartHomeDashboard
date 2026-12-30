@@ -131,7 +131,7 @@ const legend = computed(() => {
         <p v-for="(w, i) in warns" :key="i" class="warn"><HalcyonIcon name="alert" :size="15" />{{ w }}</p>
         <p v-if="note" class="why">{{ note }}</p>
         <template v-if="full">
-          <p v-if="noTomorrow && !emergency" class="foot">{{ tr`Графік на завтра ДТЕК ще не опублікував — він з’явиться тут, щойно вийде.` }}</p>
+          <p v-if="noTomorrow" class="foot">{{ tr`Графік на завтра ДТЕК ще не опублікував — він з’явиться тут, щойно вийде.` }}</p>
           <p class="foot">{{ footnote }}</p>
         </template>
       </template>

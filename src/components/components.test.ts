@@ -1065,7 +1065,7 @@ describe('ScheduleCard', () => {
     expect(failed).toMatch(/Не вдалося завантажити графік\. Спробую знову за 15 хв\./)
     expect(unknown).toMatch(/У графіку ДнЕМ немає черги 14\.1\./)
   })
-  test('emergency outages: no «no schedule yet» but why there is none — for today, and for tomorrow under today\'s hours', async () => {
+  test('emergency outages: why there is no schedule; over one, that it may not hold — of no day, the file names none', async () => {
     vi.useFakeTimers({ now: new Date(2026, 11, 8, 11, 50).getTime() })
     const sch = useSchedule()
     sch.queue.value = '14.1'
@@ -1079,8 +1079,8 @@ describe('ScheduleCard', () => {
     vi.useRealTimers()
     expect(none).toMatch(/Діють екстрені відключення — графіка зараз немає, світло можуть вимкнути будь-коли\./)
     expect(none).not.toMatch(/Графіка на сьогодні ще немає/)
-    expect(today).toMatch(/На завтра оголошено екстрені відключення — графіка немає, світло можуть вимкнути будь-коли\./)
-    expect(today).not.toMatch(/ДТЕК ще не опублікував/)
+    expect(today).toMatch(/Оголошено екстрені відключення — графік може не діяти, світло можуть вимкнути будь-коли\. Графік на завтра ДТЕК ще не опублікував/)
+    expect(today).not.toMatch(/На завтра оголошено/)
   })
 })
 
@@ -1330,9 +1330,11 @@ describe('Halcyon’s «Огляд»', () => {
     expect(barsOf(html)[16]).toEqual(['bar fore none off', '16:00 — без світла, заряд не рахую'])
     expect(html).not.toMatch(/class="limit"/)
   })
-  test('emergency outages called for tomorrow are said when nothing nearer is wrong', async () => {
+  test('emergency outages are said also when both days are published, and of no day', async () => {
     const st = station()
-    expect(text(await show(ScheduleBlock, { show: 'bars', size: 'compact', stations: [st] }, st, { '2026-12-24': off([13, 17]) }, 'emergency'))).toMatch(/На завтра оголошено екстрені відключення/)
+    const t = text(await show(ScheduleBlock, { show: 'bars', size: 'compact', stations: [st] }, st, { '2026-12-24': off([13, 17]), '2026-12-25': off() }, 'emergency'))
+    expect(t).toMatch(/Оголошено екстрені відключення — графік може не діяти/)
+    expect(t).not.toMatch(/[Нн]а завтра/)
   })
   test('what is missing when there is no queue or no schedule', async () => {
     const none = await render(ScheduleBlock, { show: 'bars', size: 'compact', stations: [], askQueue: true })
@@ -1361,7 +1363,7 @@ describe('Halcyon’s «Огляд»', () => {
     test('nothing wrong ahead: why the charge is not counted, or nothing', async () => {
       expect(text(await show(wall, {}, station(), { '2026-12-24': off([13, 17]), '2026-12-25': off() }))).toMatch(/черга 14\.1 Без світла 13:00–17:00 .*зараз 41 %/)
       expect(text(await show(wall, {}))).toMatch(/черга 14\.1 Підключіть станцію — і тут буде її заряд по годинах\. Без світла 13:00–17:00/)
-      expect(text(await show(wall, {}, station(), { '2026-12-24': off([13, 17]) }, 'emergency'))).toMatch(/На завтра оголошено екстрені відключення/)
+      expect(text(await show(wall, {}, station(), { '2026-12-24': off([13, 17]) }, 'emergency'))).toMatch(/Оголошено екстрені відключення/)
     })
     test('no queue, no schedule yet, emergency outages: it says why it is empty', async () => {
       const none = await render(wall, {})
@@ -1658,9 +1660,9 @@ describe('Halcyon’s «Огляд»', () => {
       expect(text(html)).toMatch(/Графік відключень ДТЕК Вкажіть свою чергу .*Показати графік/)
       expect(await render(ScheduleBlock, { stations: [], show: 'bars', size: 'normal' })).not.toMatch(/Графік/)
     })
-    test('emergency outages called for tomorrow are said at every size', async () => {
+    test('emergency outages are said at every size', async () => {
       for (const z of ['compact', 'normal', 'full'])
-        expect(text(await show(ScheduleBlock, { stations: [], askQueue: true, show: 'bars', size: z }, undefined, { '2026-12-24': off([13, 17]) }, 'emergency')), z).toMatch(/На завтра оголошено екстрені відключення/)
+        expect(text(await show(ScheduleBlock, { stations: [], askQueue: true, show: 'bars', size: z }, undefined, { '2026-12-24': off([13, 17]) }, 'emergency')), z).toMatch(/Оголошено екстрені відключення/)
     })
     test.each(SHOWS.flatMap((s) => SIZES.map((z) => [s.id, z.id])))('%s · %s without a station: the light, and why there is no charge', async (s, z) => {
       const html = await view(s, z)
@@ -1742,11 +1744,11 @@ describe('Halcyon’s «Огляд»', () => {
     expect(t).toMatch(/це дані, отримані 21 грудня о 15:19\./)
   })
 
-  test('emergency outages announced for tomorrow are said also when today’s charge falls short', async () => {
+  test('emergency outages are said also when today’s charge falls short', async () => {
     const low = Object.assign(station(), { status: ref(status({ soc: 15, outTotal: 200, minutesLeft: 30 })) })
     const t = text(await show(ScheduleBlock, { show: 'bars', size: 'compact', stations: [low] }, low, { '2026-12-24': off([13, 17]) }, 'emergency'))
     expect(t).toMatch(/Зараз до 17:00 — /)
-    expect(t).toMatch(/На завтра оголошено екстрені відключення/)
+    expect(t).toMatch(/Оголошено екстрені відключення/)
   })
 
   test('a week with nothing recorded has no total, not a zero', async () => {

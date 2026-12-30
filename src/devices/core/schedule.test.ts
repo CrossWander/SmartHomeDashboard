@@ -32,7 +32,7 @@ describe('parseSchedule', () => {
 
 describe('fileState', () => {
   const flagged = (j: ReturnType<typeof json>, cpu: string) => ({ ...j, regions: j.regions.map((r) => (r.cpu === cpu ? { ...r, emergency: true } : r)) })
-  test('emergency outages declared for Dnipro: the schedule is off (the source leaves those days out); another region\'s do not count', () => {
+  test('emergency outages declared for Dnipro, with the planned hours in the file or without; another region\'s do not count', () => {
     expect(fileState(flagged(json({ '2026-12-09': TODAY }), 'dnipro-dnem'), '14.1')).toBe('emergency')
     expect(fileState(flagged(json({}), 'dnipro-dnem'), '14.1')).toBe('emergency') // both days left out
     expect(fileState(flagged(json({ '2026-12-09': TODAY }), 'kiivska-oblast'), '14.1')).toBe('ok')
