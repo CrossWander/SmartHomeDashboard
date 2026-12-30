@@ -1840,6 +1840,27 @@ describe('Halcyon’s «Огляд»', () => {
       expect(lost).toMatch(/Немає зв’язку .*Дані менш ніж хвилину тому/)
       expect(lost).not.toMatch(/оновлено/)
     })
+    test('its icon: a ring of the charge, and what the station does cut out of it; off line neither', async () => {
+      const icon = async (o: Record<string, unknown> = {}) => (await page({}, heard(o))).match(/<header[^>]*class="sthead"[^]*?<\/svg>/)![0]
+      const at = (s: Partial<Status>) => icon({ status: ref(status({ soc: 41, outTotal: 200, minutesLeft: 146, ...s })) })
+      const arc = (svg: string) => svg.match(/stroke-dasharray="([\d.]+) 100"/)?.[1]
+      const runs = await at({})
+      expect(runs).toMatch(/data-level="ok"/)
+      expect(runs).toMatch(/role="img" aria-label="Заряд 41 %"/)
+      expect(arc(runs)).toBe('39.4')
+      expect(runs).toMatch(/class="cut bolt"/)
+      expect(arc(await at({ soc: 100 }))).toBe('100') // closed only when it is full
+      expect(arc(await at({ soc: 99.4 }))).toBe('95.4')
+      expect(await at({ gridHz: 50, acIn: 400, inTotal: 400, minutesToFull: 60 })).toMatch(/data-level="charging"/)
+      const low = await at({ soc: 15, minutesLeft: 50 })
+      expect(low).toMatch(/data-level="warn"/)
+      expect(low).not.toMatch(/bolt/)
+      for (const [state, tone] of [['idle', 'idle'], ['reconnecting', 'offline']]) {
+        const off = await icon({ state: ref(state), live: ref(false) })
+        expect(off).toMatch(new RegExp(`data-level="${tone}".*aria-hidden="true"`, 's'))
+        expect(off).not.toMatch(/bolt|aria-label|class="arc"/) // the charge there was is no charge there is
+      }
+    })
     test('a renamed station still says its model', async () => {
       vi.stubGlobal('localStorage', { getItem: (k: string) => (k === 'smd-station-names' ? JSON.stringify({ names: { 'POWER-0085': 'Кухня' } }) : null), setItem: () => {} })
       expect(text(await page({}, heard({ deviceName: ref('POWER-0085') })))).toMatch(/Кухня Працює від батареї FOSSiBOT F2400 · 2,05 kWh/)

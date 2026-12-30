@@ -4,20 +4,17 @@
 import { computed } from 'vue'
 import type { Tab } from '../../components/DevicePage.vue'
 import { useStationHead } from '../../components/useStationHead'
-import { runwayOf } from '../../devices/core/runway'
 import { useStation } from '../../devices/core/stations'
-import HalcyonIcon from './HalcyonIcon.vue'
 import { num, tr } from '../../i18n/tr'
 
 const props = defineProps<{ mode: 'simple' | 'detail'; metrics: number }>()
 const tab = defineModel<Tab>('tab', { required: true })
 
-const { driver, status, live, source, deviceName } = useStation()
+const { driver, status, source, deviceName } = useStation()
 const { name, health, ago, updated } = useStationHead()
 
-// As the station's tile on «Огляд»: warm while it runs from its battery, green while it charges.
-const kind = computed(() => (status.value && live.value ? { discharging: 'warm', charging: 'green', idle: '' }[runwayOf(status.value, Date.now()).kind] : ''))
-const tone = computed(() => (health.value.level === 'ok' && kind.value === 'warm' ? 'battery' : health.value.level))
+/** The charge on the ring; null off line: what there was then is not what there is. */
+const soc = computed(() => (['idle', 'offline'].includes(health.value.level) ? null : (status.value?.soc ?? null)))
 const what = computed(() =>
   [
     name.value !== driver.model && driver.model,
@@ -45,12 +42,22 @@ const tabs = computed<{ id: Tab; label: string }[]>(() => [
 </script>
 
 <template>
-  <header class="sthead">
-    <span class="ico" :class="kind"><HalcyonIcon name="station" :size="26" /></span>
+  <header class="sthead" :data-level="health.level">
+    <!-- The arc's round ends add 4 % to it: it closes only when the station is full. -->
+    <svg class="ring" width="68" height="68" viewBox="0 0 68 68" v-bind="soc === null ? { 'aria-hidden': true } : { role: 'img', 'aria-label': tr`Заряд ${Math.round(soc)} %` }">
+      <circle class="rim" cx="34" cy="34" r="29.5" pathLength="100" />
+      <circle v-if="soc !== null" class="arc" cx="34" cy="34" r="29.5" pathLength="100" :stroke-dasharray="`${soc >= 100 ? 100 : +(soc * 0.96).toFixed(1)} 100`" />
+      <g class="unit" transform="translate(16.4 16) scale(.55)">
+        <path d="M20 15V9.5q0-4 4-4h16q4 0 4 4V15" fill="none" stroke="currentColor" stroke-width="5.5" /><rect x="5" y="13" width="54" height="46" rx="9" fill="currentColor" />
+        <rect v-if="soc === null" class="cut" x="20" y="33.5" width="24" height="5" rx="2.5" />
+        <path v-else-if="health.level === 'warn'" class="cut" d="M28.5 21h7l-1.2 17h-4.6ZM32 41.7a3.8 3.8 0 1 0 .01 0Z" />
+        <path v-else class="cut bolt" d="M35 19 20 39h9.5l-2.5 14 16-20H33.5Z" />
+      </g>
+    </svg>
     <div class="text">
       <h1>{{ name }}</h1>
       <p class="meta">
-        <span class="state" :class="tone"><HalcyonIcon v-if="tone === 'warn'" name="alert" :size="15" /><i v-else aria-hidden="true"></i>{{ health.word }}</span>
+        <span class="state"><i aria-hidden="true"></i>{{ health.word }}</span>
         <span>{{ what }}</span>
         <span v-if="when">{{ when }}</span>
       </p>
@@ -67,21 +74,30 @@ const tabs = computed<{ id: Tab; label: string }[]>(() => [
 </template>
 
 <style scoped>
-.sthead { display: flex; align-items: center; gap: 14px; }
-.ico { flex: none; display: grid; place-items: center; width: 54px; height: 54px; border-radius: 17px; background: var(--surface-3); color: var(--text-2); }
-.warm { background: linear-gradient(140deg, var(--warn-lit), var(--warn-fill)); color: var(--on-warn); }
-.green { background: linear-gradient(140deg, var(--ok-lit), var(--ok-fill)); color: var(--on-ok); }
+/* One colour of the state, on the ring and on the dot: blue as the water the station floats on, on «Огляд». */
+.sthead { --c: var(--water); display: flex; align-items: center; gap: 14px; }
+.sthead[data-level='charging'] { --c: var(--ok-fill); }
+.sthead[data-level='warn'] { --c: var(--warn-fill); }
+.sthead[data-level='offline'] { --c: var(--err-fill); }
+.sthead[data-level='idle'] { --c: var(--muted-2); }
+
+.ring { flex: none; border-radius: 50%; background: var(--surface-solid); color: var(--text); }
+.rim, .arc { fill: none; stroke: color-mix(in srgb, var(--text) 14%, var(--surface-solid)); stroke-width: 7.5; }
+.arc { stroke: var(--c); stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; transition: stroke-dasharray 0.5s; }
+.cut { fill: var(--surface-solid); }
+:is([data-level='offline'], [data-level='idle']) .rim { stroke: color-mix(in srgb, var(--c) 45%, var(--surface-solid)); stroke-dasharray: 1.7 4.55; stroke-linecap: round; }
+:is([data-level='offline'], [data-level='idle']) .unit { color: var(--muted-2); }
+@media (prefers-reduced-motion: no-preference) { [data-level='charging'] .bolt { animation: pulse 1.8s ease-in-out infinite; } }
+@keyframes pulse { 50% { opacity: 0.45; } }
+
 .text { min-width: 0; }
 h1 { font-size: 26px; font-weight: 660; line-height: 1.2; overflow-wrap: anywhere; }
 p { margin: 2px 0 0; font-size: 13px; }
 .meta { display: flex; flex-wrap: wrap; gap: 2px 14px; color: var(--muted); }
 .reason { color: var(--text-2); }
 
-.state { --tone: var(--muted); display: inline-flex; align-items: center; gap: 7px; font-weight: 600; color: var(--tone); }
-.state i { flex: none; width: 8px; height: 8px; margin: 0 4px; border-radius: 50%; background: var(--fill, currentColor); box-shadow: 0 0 0 4px color-mix(in srgb, var(--fill, currentColor) 20%, transparent); }
-.ok, .charging { --tone: var(--ok); --fill: var(--ok-fill); }
-.battery, .warn { --tone: var(--warn); --fill: var(--warn-fill); }
-.offline { --tone: var(--err); --fill: var(--err-fill); }
+.state { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; color: var(--text); }
+.state i { flex: none; width: 8px; height: 8px; margin: 0 4px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 24%, transparent); }
 
 /* Whole at any width: what has no room in the row goes to the next one. */
 .subtabs { align-self: flex-start; display: flex; flex-wrap: wrap; gap: 2px; max-width: 100%; padding: 4px; border-radius: 24px; background: var(--surface-3); }
