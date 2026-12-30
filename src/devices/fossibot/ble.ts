@@ -45,7 +45,8 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 // Each GATT step after the link is up: Chrome on Windows can leave one unanswered for good after the station drops the
 // link mid-way, and the reads would wait on it forever while the page still says «Підключено».
 const STEP_MS = 10_000
-// How long a refused reconnect listens for the station on the air before it gives up (the next one tries again).
+// How long the station is listened for on the air at a time: a refused reconnect gives up then (the next one tries
+// again), a resume listens afresh.
 const HEAR_MS = 20_000
 const errText = (e: unknown) => (e as Error)?.message || String(e)
 // Known by its name: its words are for the user.
@@ -58,29 +59,34 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
 const MAC_IDS = Array.from({ length: 256 }, (_, i) => (i << 8) | 0x99)
 const MAC_MS = 3000 // a station advertises several times a second; one not heard by then is not waited for
 type Advert = Event & { rssi?: number; manufacturerData?: Map<number, DataView> }
-function macOf(ev: Advert | undefined): string | null {
+function macOf(ev: Advert | null): string | null {
   for (const [id, v] of ev?.manufacturerData ?? []) {
     if ((id & 0xff) !== 0x99 || v.byteLength < 5) continue
     return [id >> 8, ...Array.from({ length: 5 }, (_, i) => v.getUint8(i))].map((x) => x.toString(16).padStart(2, '0').toUpperCase()).join(':')
   }
   return null
 }
-/** The MAC the device advertises, heard within MAC_MS; null when it is not heard or the browser cannot listen. */
-async function hearMac(d: BluetoothDevice): Promise<string | null> {
-  if (!d.watchAdvertisements || d.gatt?.connected) return null // a station on a link does not advertise
-  const watch = new AbortController()
-  let onAdvert: (e: Event) => void = () => {}
+/** The device's next advertisement, heard within `ms`; null: none. Rejects when the browser cannot listen, or on `signal`. */
+async function hear(d: BluetoothDevice, ms: number, signal?: AbortSignal): Promise<Advert | null> {
+  if (!d.watchAdvertisements) throw new Error(tr`немає watchAdvertisements`)
+  const watch = new AbortController() // ends the listening and drops the handlers
+  let timer: ReturnType<typeof setTimeout> | undefined
   try {
-    return await new Promise<string | null>((resolve) => {
-      setTimeout(() => resolve(null), MAC_MS)
-      onAdvert = (e) => resolve(macOf(e as Advert)) // heard without it: the browser does not hand it over, no use waiting
-      d.addEventListener('advertisementreceived', onAdvert)
-      d.watchAdvertisements!({ signal: watch.signal }).catch(() => resolve(null))
+    return await new Promise<Advert | null>((resolve, reject) => {
+      timer = setTimeout(() => resolve(null), ms)
+      signal?.addEventListener('abort', () => reject(new Error(tr`скасовано`)), { signal: watch.signal })
+      d.addEventListener('advertisementreceived', (e) => resolve(e as Advert), { signal: watch.signal })
+      d.watchAdvertisements!({ signal: watch.signal }).catch(reject)
     })
   } finally {
+    clearTimeout(timer)
     watch.abort()
-    d.removeEventListener('advertisementreceived', onAdvert)
   }
+}
+/** The MAC the device advertises, heard within MAC_MS; null when it is not heard or the browser cannot listen. */
+async function hearMac(d: BluetoothDevice): Promise<string | null> {
+  if (d.gatt?.connected) return null // a station on a link does not advertise
+  return macOf(await hear(d, MAC_MS).catch(() => null)) // heard without it: the browser does not hand it over, no use waiting
 }
 const hex = (b: Uint8Array) => Array.from(b.subarray(0, 8), (x) => x.toString(16).padStart(2, '0')).join(' ')
 
@@ -231,26 +237,29 @@ export function createWebBluetoothTransport(): Transport {
       }
       // Otherwise when it turns up: switched on, or brought near.
       logCb(tr`Чекаю станцію ${name}: підключусь, щойно вона з’явиться`)
-      const watch = new AbortController()
-      const heard = await new Promise<'yes' | 'cancelled' | 'failed'>((resolve) => {
-        stop.signal.addEventListener('abort', () => (watch.abort(), resolve('cancelled')), { once: true })
-        d.addEventListener('advertisementreceived', () => resolve('yes'), { once: true })
-        const failed = (why: string) => {
-          logCb(tr`Браузер не чекає станцію: ${why}`)
-          resolve('failed')
-        }
-        if (!d.watchAdvertisements) return failed(tr`немає watchAdvertisements`)
-        d.watchAdvertisements({ signal: watch.signal }).catch((e) => failed(errText(e)))
-      })
-      if (heard === 'cancelled') return 'cancelled'
-      watch.abort() // stops watching
+      // In rounds, each listening afresh. Chrome drops the listening without a word once the page is in another tab or its
+      // window loses focus: a station switched on after that would not be heard until the page is reloaded.
+      let listens = false
       try {
-        if (heard === 'failed') throw new Error(tr`браузер не стежить за станцією`)
-        await open(d, 5, stop.signal)
-        return 'connected'
-      } catch (e) {
-        if (stop.signal.aborted) return 'cancelled'
-        throw e
+        for (;;) {
+          try {
+            const heard = await hear(d, HEAR_MS, stop.signal)
+            listens = true
+            if (!heard) continue
+            await open(d, 5, stop.signal)
+            return 'connected'
+          } catch (e) {
+            if (stop.signal.aborted) return 'cancelled'
+            if (!listens) {
+              logCb(tr`Браузер не чекає станцію: ${errText(e)}`)
+              throw new Error(tr`браузер не стежить за станцією`)
+            }
+            // It refused every try, or Bluetooth is away for a while (the computer has just woken up).
+            logCb(tr`Не вдалося: ${errText(e)}. Повтор через ${HEAR_MS / 1000} с`)
+          }
+          await new Promise<unknown>((r) => (setTimeout(r, HEAR_MS), stop.signal.addEventListener('abort', r, { once: true })))
+          if (stop.signal.aborted) return 'cancelled'
+        }
       } finally {
         if (waiting === stop) waiting = null
       }
@@ -271,20 +280,12 @@ export function createWebBluetoothTransport(): Transport {
       }
       cancelWait()
       const stop = (waiting = new AbortController()) // letting go meanwhile stops it
-      const watch = new AbortController()
       try {
-        const rssi = await new Promise<number | null>((resolve, reject) => {
-          const timer = setTimeout(() => resolve(null), HEAR_MS)
-          stop.signal.addEventListener('abort', () => (clearTimeout(timer), reject(new Error(tr`скасовано`))), { once: true })
-          d.addEventListener('advertisementreceived', (ev) => (clearTimeout(timer), resolve((ev as (Event & { rssi?: number }) | undefined)?.rssi ?? NaN)), { once: true })
-          d.watchAdvertisements!({ signal: watch.signal }).catch((err) => (clearTimeout(timer), reject(err)))
-        })
-        if (rssi === null) throw new Error(tr`станцію не чути ${HEAR_MS / 1000} с`)
-        logCb(Number.isFinite(rssi) ? tr`Чую станцію (сигнал ${rssi} dBm), підключаюсь` : tr`Чую станцію, підключаюсь`)
-        watch.abort()
+        const heard = await hear(d, HEAR_MS, stop.signal)
+        if (!heard) throw new Error(tr`станцію не чути ${HEAR_MS / 1000} с`)
+        logCb(heard.rssi === undefined ? tr`Чую станцію, підключаюсь` : tr`Чую станцію (сигнал ${heard.rssi} dBm), підключаюсь`)
         await open(d, 1, stop.signal)
       } finally {
-        watch.abort()
         if (waiting === stop) waiting = null
       }
     },

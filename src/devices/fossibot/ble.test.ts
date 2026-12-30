@@ -47,7 +47,7 @@ function fakeStation({ connectFails = 0, serviceFails = 0, serviceAlwaysFails = 
     gatt,
     addEventListener: vi.fn((type: string, cb: () => void) => (heard[type] = cb)),
     removeEventListener: vi.fn(),
-    watchAdvertisements: vi.fn(async () => {}),
+    watchAdvertisements: vi.fn(async (_: { signal: AbortSignal }) => {}),
   }
   const requestDevice = vi.fn(async () => device)
   // The user's own station is the last of its name; the others are other stations, a neighbour's F2400 has the same name.
@@ -63,7 +63,7 @@ function fakeStation({ connectFails = 0, serviceFails = 0, serviceAlwaysFails = 
       }))
   vi.stubGlobal('navigator', { bluetooth: { requestDevice, ...(getDevices && { getDevices }) } })
   /** The station turns up: switched on, or brought near. */
-  const advertise = (ev?: unknown) => (heard.advertisementreceived as ((e?: unknown) => void) | undefined)?.(ev)
+  const advertise = (ev: unknown = {}) => (heard.advertisementreceived as ((e?: unknown) => void) | undefined)?.(ev)
   return { gatt, requestDevice, server, device, advertise, others }
 }
 
@@ -143,6 +143,37 @@ test('resume: a station that is off is waited for, and connected once it turns u
   await vi.advanceTimersByTimeAsync(60_000)
   expect(s.device.watchAdvertisements).toHaveBeenCalled()
   expect(s.gatt.connected).toBe(false)
+  s.advertise()
+  await vi.advanceTimersByTimeAsync(2000)
+  await expect(done).resolves.toBe('connected')
+})
+
+test('resume: the browser drops the listening of a page left in the background without a word; the station switched on later is heard all the same', async () => {
+  const s = fakeStation({ allowed: ['POWER-0084'], connectFails: 1 })
+  let listening = false
+  s.device.watchAdvertisements.mockImplementation(async ({ signal }) => {
+    listening = true
+    signal.addEventListener('abort', () => (listening = false))
+  })
+  const done = createWebBluetoothTransport().resume!('POWER-0084', 'mine')
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(listening).toBe(true)
+  listening = false // another tab, or another window
+  await vi.advanceTimersByTimeAsync(10 * 60_000)
+  expect(listening).toBe(true)
+  s.advertise()
+  await vi.advanceTimersByTimeAsync(2000)
+  await expect(done).resolves.toBe('connected')
+})
+
+test('resume: a station that turned up and refused every try is waited for again, and so is one the browser cannot listen for just now', async () => {
+  const s = fakeStation({ allowed: ['POWER-0084'], connectFails: 6 })
+  const done = createWebBluetoothTransport().resume!('POWER-0084', 'mine')
+  await vi.advanceTimersByTimeAsync(1000)
+  s.advertise()
+  s.device.watchAdvertisements.mockRejectedValueOnce(new DOMException('Bluetooth adapter not available.', 'NotFoundError')) // the computer has just woken up
+  await vi.advanceTimersByTimeAsync(60_000)
+  expect(s.gatt.connect).toHaveBeenCalledTimes(6)
   s.advertise()
   await vi.advanceTimersByTimeAsync(2000)
   await expect(done).resolves.toBe('connected')
